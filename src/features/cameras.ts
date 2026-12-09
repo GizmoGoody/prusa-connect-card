@@ -80,7 +80,7 @@ export class PrusaCameras extends PrusaFeature {
         displayField(),
         {
           name: "print_margin", label: "Margin above the print",
-          helper: "Responsive displays this amount of space above the top of the print.",
+          helper: "Print and Nozzle display this amount of space above the top of the print.",
           selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } },
         },
         {
@@ -161,12 +161,12 @@ export class PrusaCameras extends PrusaFeature {
   }
 
   protected override _watched(): string[] {
-    // The Z height, which Bed and Responsive follow
+    // The Z height, which Bed, Print and Nozzle follow
     const z = this._device.roles.axis_z;
     return this._config ? [...this._cameras().map((camera) => camera.entityId), ...(z ? [z] : [])] : [];
   }
 
-  /** What Bed and Responsive follow: what moves in Z on this printer, its Z height now, and the margin above the print. */
+  /** What Bed, Print and Nozzle follow: what moves in Z on this printer, its Z height now, and the margin above the print. */
   private _motion(): Motion {
     const z = Number.parseFloat(this._hass?.states[this._device.roles.axis_z ?? ""]?.state ?? "");
     const margin = this._config?.print_margin;

@@ -3,7 +3,7 @@
 // and Add preset mark a crop area the same way as a custom crop on the
 // dashboard: taps at its left, right, top and bottom edges, in any order,
 // then Done (see features/crops.ts). Top and Bottom keep the printer's Z
-// height, and give Bed and Responsive; a preset is named once it is marked.
+// height, and give Bed, Print and Nozzle; a preset is named once it is marked.
 // All are listed below the view, where a preset can be renamed, and each
 // deleted. Fires crops-changed with the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
@@ -13,7 +13,7 @@ import { boxOf, cameraCrops, MAX_POINTS, shownArea, withCameraCrops, type Camera
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "top" | "bottom" | "preset" | "name";
 // Names the Crop key gives its own presets
-const RESERVED = ["uncropped", "bed", "responsive", "custom"];
+const RESERVED = ["uncropped", "bed", "print", "nozzle", "custom"];
 // What each calibration marks, by what moves in Z (see features/crops.ts)
 const EDGE = "Where the bed leaves the view, tap the view's edge.";
 const MARKS: Record<"bed" | "head", Record<"top" | "bottom", string>> = {
@@ -104,16 +104,16 @@ export class PrusaCropSetup extends LitElement {
     const marked = this._mode === "name" ? this._marked : boxOf(points);
     const calibrations = ([["top", top], ["bottom", bottom]] as const).filter((c): c is ["top" | "bottom", Level] => !!c[1]);
     // The saved crop areas drawn on the view, each labeled (not the one being marked again): Top and
-    // Bottom as marked, which Bed and Responsive are worked out from, and each preset as it shows
+    // Bottom as marked, which Bed, Print and Nozzle are worked out from, and each preset as it shows
     const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, shownArea(p)] as [string, Crop])];
     return html`
       <h3>Crop presets</h3>
       <p>Areas of this camera's view that the Crop control can zoom to.</p>
       <ul>
         ${this.zMoves === "bed"
-          ? html`<li><b>Calibrate top</b> and <b>Calibrate bottom</b>: Mark the bed in the view below, first raised to the nozzle, then lowered all the way. Crop then offers Bed, which follows the bed as it moves, and Responsive, which also takes in the print.</li>`
+          ? html`<li><b>Calibrate top</b> and <b>Calibrate bottom</b>: Mark the bed in the view below, first raised to the nozzle, then lowered all the way. Crop then offers Bed, which follows the bed as it moves; Print, which also takes in the print; and Nozzle, which shows only the top of the print.</li>`
           : html`<li><b>Calibrate bottom</b>: Mark the bed in the view below, across its whole travel. Crop then offers Bed.</li>
-            <li><b>Calibrate top</b>: Mark where the nozzle reaches with the print head raised all the way. Crop then also offers Responsive, which takes in the print too.</li>`}
+            <li><b>Calibrate top</b>: Mark where the nozzle reaches with the print head raised all the way. Crop then also offers Print, which takes in the print too, and Nozzle, which shows only the top of the print.</li>`}
         <li><b>Add preset</b>: Mark any other crop area, such as one side of the bed, and give it a name.</li>
       </ul>
       <p>Presets are saved with the card.</p>

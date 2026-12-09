@@ -1,8 +1,8 @@
-// Crops of a camera's view: Uncropped, Bed and Responsive (once the camera
+// Crops of a camera's view: Uncropped, Bed, Print and Nozzle (once the camera
 // is calibrated in the cameras feature's editor) and the presets made
 // there, kept in the feature's configuration under `crops`, one entry per
 // camera. Every crop area is marked the same way, on the dashboard as in the
-// editor: taps at its far left, far right, top and bottom, in any order, and
+// editor: taps at its left, right, top and bottom edges, in any order, and
 // its sides pass through the outermost taps. A camera sees the bed at an
 // angle, so the bed is not a rectangle in the view; and where the bed leaves
 // the view, the view's edge is tapped.
@@ -15,9 +15,10 @@
 // - The print head (the bed slingers and the HT90): Bottom is the bed,
 //   marked across its travel; Top is where the nozzle tip reaches with the
 //   head raised. The height of any Z is between them.
-// Bed is the bed where it is now; Responsive takes in the print too, from
-// the bed up to the nozzle, with a margin above (the feature's
-// print_margin, in mm).
+// Bed is the bed where it is now; Print takes in the print too, from the
+// bed up to the nozzle, with a margin above (the feature's print_margin, in
+// mm); Nozzle is only the top of the print, where the nozzle is, and the
+// margin above it.
 //
 //   crops:
 //     - camera: camera.core_one_front
@@ -41,7 +42,7 @@ export interface Preset { id: string; name: string; crop: Crop }
 // A calibration: a crop area and the Z height it was marked at (mm)
 export type Level = Crop & { z: number };
 export interface CameraCrops { top?: Level; bottom?: Level; presets: (Crop & { name: string })[] }
-// What the Bed and Responsive crops follow: what moves in Z, the Z height now (mm), and the margin above the print (mm)
+// What the Bed, Print and Nozzle crops follow: what moves in Z, the Z height now (mm), and the margin above the print (mm)
 export interface Motion { zMoves: "bed" | "head"; z?: number; margin: number }
 
 export const UNCROPPED: Crop = { x: 0, y: 0, w: 1, h: 1 };
@@ -147,27 +148,40 @@ export function bedCrop(crops: CameraCrops, { zMoves, z }: Motion): Crop | undef
 }
 
 /**
- * Responsive: the bed where it is now and the print on it, up to the nozzle
- * and the margin above it, or undefined until it can be told. Where the bed
- * moves, the nozzle is where the bed is at Z 0 (the bed raised to it); where
- * the head moves, the nozzle is at the Z height now, above the bed.
+ * Where the nozzle is, and the margin above it, in Z: where the bed moves,
+ * the nozzle is where the bed is at Z 0 (the bed raised to it), and up is
+ * toward Z 0; where the head moves, the nozzle is at the Z height now.
  */
-export function responsiveCrop(crops: CameraCrops, { zMoves, z, margin }: Motion): Crop | undefined {
-  if (!calibrated(crops) || z === undefined) return undefined;
-  const { top, bottom } = crops as Required<CameraCrops>;
-  const bed = zMoves === "bed" ? areaAt(top, bottom, z) : bottom;
-  const above = areaAt(top, bottom, zMoves === "bed" ? -margin : z + margin);
-  return around([bed, above], BED_MARGIN);
+function nozzleOf({ top, bottom }: Required<CameraCrops>, { zMoves, z, margin }: Motion & { z: number }): [Crop, Crop] {
+  const at = zMoves === "bed" ? 0 : z, up = zMoves === "bed" ? -1 : 1;
+  return [areaAt(top, bottom, at), areaAt(top, bottom, at + up * margin)];
 }
 
-/** The presets of a camera, in order: Uncropped, Bed and Responsive (once calibrated), then those made in the editor. */
+/** Print: the bed where it is now and the print on it, up to the nozzle and the margin above it, or undefined until it can be told. */
+export function printCrop(crops: CameraCrops, motion: Motion): Crop | undefined {
+  const { z } = motion;
+  if (!calibrated(crops) || z === undefined) return undefined;
+  const levels = crops as Required<CameraCrops>;
+  const bed = motion.zMoves === "bed" ? areaAt(levels.top, levels.bottom, z) : levels.bottom;
+  return around([bed, nozzleOf(levels, { ...motion, z })[1]], BED_MARGIN);
+}
+
+/** Nozzle: only the top of the print, where the nozzle is, and the margin above it, or undefined until it can be told. */
+export function nozzleCrop(crops: CameraCrops, motion: Motion): Crop | undefined {
+  const { z } = motion;
+  if (!calibrated(crops) || z === undefined) return undefined;
+  return around(nozzleOf(crops as Required<CameraCrops>, { ...motion, z }), BED_MARGIN);
+}
+
+/** The presets of a camera, in order: Uncropped, Bed, Print and Nozzle (once calibrated), then those made in the editor. */
 export function presetsOf(config: Config | undefined, camera: string, motion: Motion): Preset[] {
   const crops = cameraCrops(config, camera);
-  const bed = bedCrop(crops, motion), responsive = responsiveCrop(crops, motion);
+  const bed = bedCrop(crops, motion), print = printCrop(crops, motion), nozzle = nozzleCrop(crops, motion);
   return [
     { id: "uncropped", name: "Uncropped", crop: UNCROPPED },
     ...(bed ? [{ id: "bed", name: "Bed", crop: bed }] : []),
-    ...(responsive ? [{ id: "responsive", name: "Responsive", crop: responsive }] : []),
+    ...(print ? [{ id: "print", name: "Print", crop: print }] : []),
+    ...(nozzle ? [{ id: "nozzle", name: "Nozzle", crop: nozzle }] : []),
     ...crops.presets.map(({ name, ...crop }) => ({ id: `preset:${name}`, name, crop })),
   ];
 }

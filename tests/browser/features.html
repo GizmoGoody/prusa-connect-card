@@ -246,7 +246,7 @@
     await wait(100);
     const cropKey = () => menuOf(presetting);
     const cropOptions = cropKey().options.map((o) => o.label);
-    check("crop presets", cropOptions.join() === "Uncropped,Bed,Responsive,Left half" && cropKey().value === "uncropped", `the presets, the one in use chosen (${cropOptions})`);
+    check("crop presets", cropOptions.join() === "Uncropped,Bed,Print,Nozzle,Left half" && cropKey().value === "uncropped", `the presets, the one in use chosen (${cropOptions})`);
     cropKey().choose("bed");
     await wait(50);
     // Bed at Z 100: halfway between Top and Bottom (32.5 to 67.5 across, 30 to 60 down), with its 2% margin
@@ -256,10 +256,17 @@
     // Bed at Z 200: Bottom (35 to 65 across, 40 to 70 down)
     check("crop presets", Math.abs(scaleOf(presetting) - 1 / 0.34) < 0.02, `and follows the bed as it moves (${scaleOf(presetting)})`);
     presetting.hass = zAt(100);
-    cropKey().choose("responsive");
+    cropKey().choose("print");
     await wait(50);
-    // Responsive at Z 100, 10 mm margin: from the bed now up to Top raised by 10 mm' worth (19 down), with its 2% margin
-    check("crop presets", Math.abs(scaleOf(presetting) - 1 / 0.45) < 0.02, `Responsive: the bed now up to the nozzle, and the margin above (${scaleOf(presetting)})`);
+    // Print at Z 100, 10 mm margin: from the bed now up to Top raised by 10 mm' worth (19 down), with its 2% margin
+    check("crop presets", Math.abs(scaleOf(presetting) - 1 / 0.45) < 0.02, `Print: the bed now up to the nozzle, and the margin above (${scaleOf(presetting)})`);
+    // The top of the area shown, as a share of the view
+    const shownTop = (feature) => { const t = feature.shadowRoot.querySelector("hui-image").style.transform; const y = parseFloat(t.match(/translate\([^,]+,\s*(-?[\d.]+)%/)?.[1] ?? "0"); return -y / 100 / scaleOf(feature); };
+    cropKey().choose("nozzle");
+    await wait(50);
+    // Nozzle: Top (Z 0) and 10 mm' worth above it, with its 2% margin (44.5 across, 17 to 52 down)
+    check("crop presets", Math.abs(scaleOf(presetting) - 1 / 0.445) < 0.02 && Math.abs(shownTop(presetting) - 0.1225) < 0.01,
+      `Nozzle: only the top of the print and the margin above, without the bed (${scaleOf(presetting)}, ${shownTop(presetting)})`);
     const slinger = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.makerspace"],
       crops: [{ camera: "camera.makerspace", bottom: { left: 20, top: 50, width: 60, height: 40, z: 0.2 }, top: { left: 30, top: 10, width: 40, height: 20, z: 200.2 } }] },
       { hass: makeHass({ "sensor.workshop_mk4s_z_position": "100.2" }), entityId: "sensor.workshop_mk4s_state" });
@@ -267,9 +274,12 @@
     menuOf(slinger).choose("bed");
     await wait(50);
     check("crop presets", Math.abs(scaleOf(slinger) - 1 / 0.64) < 0.02, `a bed slinger's Bed: Bottom, whatever Z is (${scaleOf(slinger)})`);
-    menuOf(slinger).choose("responsive");
+    menuOf(slinger).choose("print");
     await wait(50);
-    check("crop presets", Math.abs(scaleOf(slinger) - 1 / 0.66) < 0.02, `its Responsive: the bed up to the nozzle at Z 110.2 (${scaleOf(slinger)})`);
+    check("crop presets", Math.abs(scaleOf(slinger) - 1 / 0.66) < 0.02, `its Print: the bed up to the nozzle at Z 110.2 (${scaleOf(slinger)})`);
+    menuOf(slinger).choose("nozzle");
+    await wait(50);
+    check("crop presets", Math.abs(scaleOf(slinger) - 1 / 0.54) < 0.02, `its Nozzle: the height at Z 100.2 and the margin above (${scaleOf(slinger)})`);
     cropKey().choose("bed");
     await wait(50);
     const bedZoom = presetting.shadowRoot.querySelector("hui-image").style.transform;
