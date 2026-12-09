@@ -192,6 +192,23 @@
     const otherImage = other.shadowRoot.querySelector("hui-image");
     check("cameras, another camera", otherImage?.cameraImage === "camera.makerspace", `shows the camera chosen (${otherImage?.cameraImage})`);
 
+    // Tap behavior: Home Assistant's more info by default, or the action set, for the camera shown
+    let opened;
+    document.addEventListener("hass-more-info", (ev) => (opened = ev.detail.entityId), { once: true });
+    other.shadowRoot.querySelector(".shot").click();
+    await wait(20);
+    check("cameras, tap", opened === "camera.makerspace", `a tap opens the camera's more info by default (${opened})`);
+    const linked = addFeature({ type: "custom:prusa-cameras", cameras: ["camera.makerspace"], tap_action: { action: "url", url_path: "https://example.com/printers/1/cameras" } }, { entityId: "sensor.workshop_mk4s_state" });
+    await wait(200);
+    const before = window.actions.length;
+    linked.shadowRoot.querySelector(".shot").click();
+    await wait(20);
+    const done = window.actions[before];
+    check("cameras, tap", done?.config.tap_action.action === "url" && done.config.entity === "camera.makerspace" && done.action === "tap",
+      `a Tap behavior set is done through Home Assistant's action handling (${JSON.stringify(done?.config)})`);
+    const tapForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
+    check("cameras, tap", tapForm.schema.some((f) => f.name === "tap_action" && f.selector.ui_action?.default_action === "more-info"), "Tap behavior uses Home Assistant's action selector, more info by default");
+
     // Crop: chosen once, kept until Crop is turned off
     const cropping = addFeature({ type: "custom:prusa-cameras", controls: ["custom_crop"] }, {});
     await wait(200);

@@ -13,7 +13,7 @@
 // the picture keep their shape, so a crop can neither collapse nor stretch them.
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ENABLED, TIME_FORMATS } from "../const";
-import { entityName, findDeep, moreInfo, select, type Config, type HomeAssistant } from "../ha";
+import { entityName, findDeep, fire, moreInfo, select, type Config, type HomeAssistant } from "../ha";
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
@@ -73,6 +73,11 @@ export class PrusaCameras extends PrusaFeature {
           selector: select(CAMERA_VIEWS),
         },
         {
+          name: "tap_action", label: "Tap behavior",
+          helper: "What a tap on the picture does: by default, the camera's more info. To watch a camera that Home Assistant only has pictures of, such as a Prusa Connect camera, choose Open URL with the printer's Cameras page in Prusa Connect.",
+          selector: { ui_action: { default_action: "more-info" } },
+        },
+        {
           name: "controls", label: "Controls",
           helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both show only with two or more cameras. Crop: choose a crop preset (set them up under Crop presets, below). Custom crop: tap the left, right, top and bottom edges of the crop area, in any order, then tap Done; tap Custom crop again to go back. The crop chosen lasts in this browser until the page is reloaded.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
@@ -90,7 +95,7 @@ export class PrusaCameras extends PrusaFeature {
         },
       ],
       data: (c: Config) => ({
-        cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto",
+        cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto", tap_action: c.tap_action,
         controls: Array.isArray(c.controls) ? c.controls : this.defaults.filter((id) => offered.some((o) => o.value === id)),
         show: displayOf(c), show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
       }),
@@ -340,10 +345,15 @@ export class PrusaCameras extends PrusaFeature {
     if (this._choosing && this._marks.length) this._showArea([...this._marks.map((m) => m.at), this._placeOf(ev)]);
   };
 
-  /** A tap on the picture: while a crop is being chosen it marks a corner; otherwise it opens the camera. */
+  /**
+   * A tap on the picture: while a crop is being chosen it marks a point;
+   * otherwise it does the feature's Tap behavior, as Home Assistant's
+   * picture cards do (its more info unless one is set).
+   */
   private _tap(ev: MouseEvent): void {
     if (!this._camera) return;
     if (this._choosing) this._cropTap(ev);
+    else if (this._config?.tap_action) fire(this, "hass-action", { config: { entity: this._camera, tap_action: this._config.tap_action }, action: "tap" });
     else moreInfo(this, this._camera);
   }
 

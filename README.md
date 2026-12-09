@@ -94,7 +94,7 @@ The card's own options:
 | Prusa movement | **`speed`**, **`flow`**, **`axis_z`**, **`axis_x`**, **`axis_y`**, `home`, `disable_steppers` | `show`, `only_z_while_printing`, `units` |
 | Prusa lights | `chamber_light`, `chamber_light_brightness` | `off_at_minimum` |
 | Prusa utilities | `beep`, `reset_printer` | `show`, `ask_before_resetting` |
-| Prusa cameras | **`camera_buttons`**, `camera_toggle`, **`crop`** (a selector of the crop presets), **`custom_crop`** (tap the left, right, top and bottom edges of the crop area, then Done) | `cameras` (any camera entities; the printer's own by default), `crops` (each camera's Top and Bottom calibration, which give Bed, Print and Nozzle, and its crop presets, set up in the feature's editor), `print_margin` (how far above the print Print and Nozzle show, in mm; 10 by default), `camera_view`, `show`, `show_last_updated`, `full_width` |
+| Prusa cameras | **`camera_buttons`**, `camera_toggle`, **`crop`** (a selector of the crop presets), **`custom_crop`** (tap the left, right, top and bottom edges of the crop area, then Done) | `cameras` (any camera entities; the printer's own by default), `crops` (each camera's Top and Bottom calibration, which give Bed, Print and Nozzle, and its crop presets, set up in the feature's editor), `print_margin` (how far above the print Print and Nozzle show, in mm; 10 by default), `camera_view`, `tap_action` (what a tap on the picture does, as on Home Assistant's picture cards; more info by default), `show`, `show_last_updated`, `full_width` |
 
 `show` is `icons` (the default), `names`, or `both`.
 

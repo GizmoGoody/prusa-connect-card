@@ -722,6 +722,8 @@ document.addEventListener("hass-action", (ev) => {
   const action = ev.detail.config.tap_action;
   const hass = ev.composedPath()[0]._hass;
   window.actions.push(ev.detail);
+  // Other actions (more-info, navigate, url) are only recorded
+  if (action.action !== "perform-action") return;
   const perform = () => {
     const [domain, service] = action.perform_action.split(".");
     hass.callService(domain, service, action.data, action.target);
