@@ -15,8 +15,9 @@ import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ENABLED, TIME_FORMATS } from "../const";
 import { entityName, findDeep, moreInfo, select, type Config, type HomeAssistant } from "../ha";
 import { deviceOf, type Camera } from "../printer/device";
+import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { boxOf, presetsOf, UNCROPPED, type Crop, type Point, type Preset } from "./crops";
+import { boxOf, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
 import type { Item } from "./keys";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
@@ -78,6 +79,11 @@ export class PrusaCameras extends PrusaFeature {
         },
         displayField(),
         {
+          name: "print_margin", label: "Margin above the print",
+          helper: "The Responsive crop shows this far above the top of the print.",
+          selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } },
+        },
+        {
           name: "show_last_updated", label: "Show the last updated time",
           helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
           selector: { boolean: {} },
@@ -91,10 +97,10 @@ export class PrusaCameras extends PrusaFeature {
       data: (c: Config) => ({
         cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto",
         controls: Array.isArray(c.controls) ? c.controls : this.defaults.filter((id) => offered.some((o) => o.value === id)),
-        show: displayOf(c), show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
+        show: displayOf(c), print_margin: typeof c.print_margin === "number" ? c.print_margin : PRINT_MARGIN, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
       }),
       // Crop presets: the bed's corners and the presets of each camera, on its picture
-      extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass}
+      extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass} .zMoves=${zMovesOf(device.profile.model)} .zEntity=${device.roles.axis_z}
         .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own} .config=${config}
         @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}></prusa-crop-setup>`,
     };
@@ -155,7 +161,19 @@ export class PrusaCameras extends PrusaFeature {
   }
 
   protected override _watched(): string[] {
-    return this._config ? this._cameras().map((camera) => camera.entityId) : [];
+    // The Z height, which Bed and Responsive follow
+    const z = this._device.roles.axis_z;
+    return this._config ? [...this._cameras().map((camera) => camera.entityId), ...(z ? [z] : [])] : [];
+  }
+
+  /** What Bed and Responsive follow: what moves in Z on this printer, its Z height now, and the margin above the print. */
+  private _motion(): Motion {
+    const z = Number.parseFloat(this._hass?.states[this._device.roles.axis_z ?? ""]?.state ?? "");
+    const margin = this._config?.print_margin;
+    return {
+      zMoves: zMovesOf(this._device.profile.model), z: Number.isFinite(z) ? z : undefined,
+      margin: typeof margin === "number" && margin >= 0 ? margin : PRINT_MARGIN,
+    };
   }
 
   /**
@@ -186,7 +204,7 @@ export class PrusaCameras extends PrusaFeature {
 
   /** The shown camera's crop presets. */
   private _presets(): Preset[] {
-    return this._camera ? presetsOf(this._config, this._camera) : [];
+    return this._camera ? presetsOf(this._config, this._camera, this._motion()) : [];
   }
 
   /** The crop preset chosen for the shown camera (Uncropped unless one was chosen, or once it is gone). */
