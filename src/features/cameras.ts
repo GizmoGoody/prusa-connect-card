@@ -79,11 +79,6 @@ export class PrusaCameras extends PrusaFeature {
         },
         displayField(),
         {
-          name: "print_margin", label: "Margin above the print",
-          helper: "Print and Nozzle display this amount of space above the top of the print.",
-          selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } },
-        },
-        {
           name: "show_last_updated", label: "Show the last updated time",
           helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
           selector: { boolean: {} },
@@ -97,12 +92,13 @@ export class PrusaCameras extends PrusaFeature {
       data: (c: Config) => ({
         cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto",
         controls: Array.isArray(c.controls) ? c.controls : this.defaults.filter((id) => offered.some((o) => o.value === id)),
-        show: displayOf(c), print_margin: typeof c.print_margin === "number" ? c.print_margin : PRINT_MARGIN, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
+        show: displayOf(c), show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
       }),
-      // Crop presets: the bed's corners and the presets of each camera, on its picture
+      // Crop presets: each camera's Top and Bottom, the margin above the print, and its presets, on its picture
       extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass} .zMoves=${zMovesOf(device.profile.model)} .zEntity=${device.roles.axis_z}
         .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own} .config=${config}
-        @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}></prusa-crop-setup>`,
+        @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}
+        @margin-changed=${(ev: CustomEvent) => change({ print_margin: ev.detail.margin })}></prusa-crop-setup>`,
     };
   }
 

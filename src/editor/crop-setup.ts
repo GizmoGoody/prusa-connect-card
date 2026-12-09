@@ -5,10 +5,12 @@
 // then Done (see features/crops.ts). Top and Bottom keep the printer's Z
 // height, and give Bed, Print and Nozzle; a preset is named once it is marked.
 // All are listed below the view, where a preset can be renamed, and each
-// deleted. Fires crops-changed with the feature's new `crops`.
+// deleted. The margin above the print, which Print and Nozzle show, is set
+// here too. Fires crops-changed with the feature's new `crops`, and
+// margin-changed with its `print_margin`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, MAX_POINTS, shownArea, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
+import { boxOf, cameraCrops, MAX_POINTS, PRINT_MARGIN, shownArea, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "top" | "bottom" | "preset" | "name";
@@ -74,6 +76,7 @@ export class PrusaCropSetup extends LitElement {
     .hint { margin: 8px 0; color: var(--primary-text-color); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 16px; }
     .naming ha-form { flex: 1 1 200px; }
+    .margin { display: block; margin: 8px 0 16px; }
     .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .row ha-form, .row .name { flex: 1 1 auto; }
     .row .name { padding: 0 16px; }
@@ -136,6 +139,10 @@ export class PrusaCropSetup extends LitElement {
         return html`<div class="row"><span class="name">${label} (Z ${c.z} mm)</span>
           <ha-icon-button .label=${`Delete ${label}`} @click=${() => this._forget(name)}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button></div>`;
       })}
+      <ha-form class="margin" .hass=${this.hass} .data=${{ print_margin: typeof this.config.print_margin === "number" ? this.config.print_margin : PRINT_MARGIN }}
+        .schema=${[{ name: "print_margin", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } } }]}
+        .computeLabel=${() => "Margin above the print"} .computeHelper=${() => "Print and Nozzle display this amount of space above the top of the print."}
+        @value-changed=${this._margin}></ha-form>
       ${presets.map((p, i) => html`<div class="row">
         <ha-form .hass=${this.hass} .data=${{ name: this._drafts.get(i) ?? p.name }} .schema=${[{ name: "name", required: true, selector: { text: {} } }]}
           .computeLabel=${() => "Name"} .computeError=${() => "Another preset has this name"}
@@ -256,6 +263,15 @@ export class PrusaCropSetup extends LitElement {
     const crops = this._crops;
     this._save({ ...crops, presets: [...crops.presets, { name, ...this._marked }] });
     this._start("idle");
+  };
+
+  /** The margin above the print, for the feature's print_margin (left out when it is the default or cleared). */
+  private _margin = (ev: CustomEvent) => {
+    ev.stopPropagation();
+    const margin = ev.detail.value.print_margin;
+    const kept = typeof margin === "number" && margin >= 0 && margin !== PRINT_MARGIN ? margin : undefined;
+    this.config = { ...this.config, print_margin: kept };
+    fire(this, "margin-changed", { margin: kept });
   };
 
   private _forget(level: "top" | "bottom"): void {
