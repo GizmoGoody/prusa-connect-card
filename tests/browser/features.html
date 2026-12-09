@@ -339,7 +339,7 @@
       }
       return !!field;
     };
-    const asked = await addPreset("Front", [[0.5, 0.2], [0.9, 0.6]]);
+    const asked = await addPreset("Front", [[0.5, 0.2], [0.9, 0.4]]);
     let made = entry()?.presets;
     check("crop setup", asked && made?.length === 1 && made[0].name === "Front" && Math.abs(made[0].width - 40) < 2 && entry().top && entry().bottom,
       `Done asks for the preset's name, and the preset is saved, Top and Bottom kept (${JSON.stringify(made)})`);
@@ -348,6 +348,9 @@
     check("crop setup", made?.map((p) => p.name).join() === "Front,Back", `a second preset is added beside the first (${made?.map((p) => p.name)})`);
     const setupRows = () => [...setup.shadowRoot.querySelectorAll(".row")];
     check("crop setup", setupRows().length === 4 && setupRows().every((r) => r.querySelector("ha-icon-button")), "Top, Bottom and each preset are listed, each with Delete");
+    const front = setup.shadowRoot.querySelectorAll(".picture rect.saved")[2];
+    check("crop setup", Math.abs(front.getAttribute("y") - 0.1) < 0.02 && Math.abs(front.getAttribute("height") - 0.4) < 0.02 && Math.abs(front.getAttribute("width") - 0.4) < 0.02,
+      `a preset is drawn as the area that shows: heightened to the view's shape, centered on what was marked (y ${front.getAttribute("y")}, height ${front.getAttribute("height")})`);
     const tags = [...setup.shadowRoot.querySelectorAll(".picture .tag")];
     check("crop setup", tags.map((t) => t.textContent.trim()).join() === "top,bottom,Front,Back" && tags.every((t) => getComputedStyle(t).textTransform === "uppercase"),
       `each saved crop area is labeled in capitals inside its top edge (${tags.map((t) => t.textContent.trim())})`);

@@ -110,6 +110,18 @@ export function boxOf(points: Point[]): Crop | undefined {
   return w >= MIN_CROP && h >= MIN_CROP ? { x, y, w, h } : undefined;
 }
 
+/**
+ * The part of the view that shows for a crop: the view zooms the same in
+ * both directions, so the whole crop shows, widened or heightened to the
+ * view's shape, centered on the crop as far as the view reaches.
+ */
+export function shownArea(crop: Crop): Crop {
+  const size = Math.max(crop.w, crop.h);
+  if (size >= 1) return UNCROPPED;
+  const start = (from: number, length: number) => Math.min(1 - size, Math.max(0, from + length / 2 - size / 2));
+  return { x: start(crop.x, crop.w), y: start(crop.y, crop.h), w: size, h: size };
+}
+
 /** Whether Top and Bottom are far enough apart in Z to tell the height of any Z. */
 export const calibrated = ({ top, bottom }: CameraCrops): boolean => !!top && !!bottom && Math.abs(bottom.z - top.z) >= MIN_TRAVEL;
 

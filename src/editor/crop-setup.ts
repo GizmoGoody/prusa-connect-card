@@ -8,7 +8,7 @@
 // deleted. Fires crops-changed with the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, MAX_POINTS, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
+import { boxOf, cameraCrops, MAX_POINTS, shownArea, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "top" | "bottom" | "preset" | "name";
@@ -103,8 +103,9 @@ export class PrusaCropSetup extends LitElement {
       : this._mode === "preset" ? `${PRESET_MARK} Then tap Done.${counted}` : "";
     const marked = this._mode === "name" ? this._marked : boxOf(points);
     const calibrations = ([["top", top], ["bottom", bottom]] as const).filter((c): c is ["top" | "bottom", Level] => !!c[1]);
-    // The saved crop areas drawn on the view, each labeled (not the one being marked again)
-    const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, p] as [string, Crop])];
+    // The saved crop areas drawn on the view, each labeled (not the one being marked again): Top and
+    // Bottom as marked, which Bed and Responsive are worked out from, and each preset as it shows
+    const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, shownArea(p)] as [string, Crop])];
     return html`
       <h3>Crop presets</h3>
       <p>Areas of this camera's view that the Crop control can zoom to.</p>

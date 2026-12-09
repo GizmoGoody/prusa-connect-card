@@ -17,7 +17,7 @@ import { entityName, findDeep, moreInfo, select, type Config, type HomeAssistant
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { boxOf, MAX_POINTS, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
+import { boxOf, MAX_POINTS, presetsOf, shownArea, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
 import type { Item } from "./keys";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
@@ -444,14 +444,13 @@ export class PrusaCameras extends PrusaFeature {
   private _applyCrop(): void {
     const image = this._image;
     if (!image) return;
-    const crop = this._shownCrop();
-    if (crop.w >= 1 && crop.h >= 1) {
+    const shown = shownArea(this._shownCrop());
+    if (shown.w >= 1) {
       image.style.transform = "";
       return;
     }
-    const scale = Math.min(1 / crop.w, 1 / crop.h);
-    const shift = (center: number) => Math.min(0, Math.max(1 - scale, 0.5 - scale * center));
-    image.style.transform = `translate(${shift(crop.x + crop.w / 2) * 100}%, ${shift(crop.y + crop.h / 2) * 100}%) scale(${scale})`;
+    const scale = 1 / shown.w;
+    image.style.transform = `translate(${-shown.x * scale * 100}%, ${-shown.y * scale * 100}%) scale(${scale})`;
   }
 
   /** Home Assistant's image of the camera shown, made once for each camera, as its picture cards have it. */
