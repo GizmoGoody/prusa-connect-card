@@ -63,6 +63,8 @@ export interface FeatureForm {
   pending: string[];
   schema: Config[];
   data: (config: Config) => Config;
+  // Set up below the form, where a form will not do (the cameras' crop presets): change merges its keys into the configuration
+  extra?: (editor: { config: Config; change: (patch: Config) => void }) => TemplateResult;
 }
 
 /**

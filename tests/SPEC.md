@@ -72,9 +72,11 @@ The tests are in two places:
 | G-5 | Colors: a color for each heater, chosen as Home Assistant's own editor chooses a line's color. The target is the same color, dimmed. | feedback.html |
 | G-6 | The history shows any of the printer's entities, in one list (its state and each heater's reading and target by default), and the editor lists every one shown, to reorder or remove, in the same dropdown as the other features' controls. Entities without a unit are Home Assistant's own bars, always above the graph, on the same hours and axis; the editor does not claim the list orders them. A heater keeps its short name and color. The feature grows by each bar, so the graph keeps its height. | features.html "history, entities" |
 | C-1 | Cameras shows any camera entity. The default is the printer's own. | features.html "cameras" |
-| C-2 | Crop is set with two taps on the picture. It is never set in the editor, and kept only for the session. | features.html "crop" |
-| C-3 | Once a crop is set, it is not asked for again, and the Crop key stays on. It stays until Crop is turned off. As in the xTool card, the picture fills its box (cover); a crop only zooms it, the same both ways, so neither the box nor the picture ever changes shape. | features.html "crop", feedback.html |
-| C-4 | With Crop off, the whole picture shows, in the same box. | features.html "crop", feedback.html |
+| C-2 | Custom crop is set with two taps on the picture. It is kept only for the session. | features.html "crop" |
+| C-3 | Once a crop is set, it is not asked for again, and the Custom crop key stays on. It stays until Custom crop is turned off. As in the xTool card, the picture fills its box (cover); a crop only zooms it, the same both ways, so neither the box nor the picture ever changes shape. | features.html "crop", feedback.html |
+| C-4 | With Custom crop off, the chosen preset shows (Uncropped: the whole picture), in the same box. | features.html "crop", feedback.html |
+| C-5 | The Crop key always shows the chosen preset's name (Custom while a custom crop shows), as in the xTool card. A tap lists the presets in place of the keys: Uncropped, Bed once the camera is calibrated, then those made in the editor. | features.html "crop presets" |
+| C-6 | The cameras feature's editor sets up presets for each of its cameras, on the camera's picture: four taps on the bed's corners (front left, front right, back right, back left) calibrate the Bed preset; two taps add a named preset, which can be renamed or deleted. They are saved in the feature's `crops` option. | features.html "crop setup" |
 | E-1 | Controls the integration does not offer yet are listed as not offered yet. The editor links to issue #14 and asks people to add their support. | features.html "feature editor" |
 | E-2 | A feature changed in the card's YAML while its editor is open shows the change when the visual editor comes back, and the change is kept. | editor.html "feature editor" |
 

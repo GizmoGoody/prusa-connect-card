@@ -93,9 +93,9 @@
     check("F-2 fan turns", fanKeys[2].querySelector(".spin") !== null, "the fan's icon turns while it runs");
 
     // Crop: the box keeps its shape through new pictures and updates
-    const cropping = addFeature({ type: "custom:prusa-cameras", controls: ["crop"] }, {});
+    const cropping = addFeature({ type: "custom:prusa-cameras", controls: ["custom_crop"] }, {});
     await wait(200);
-    keyNamed(cropping, "crop").click();
+    keyNamed(cropping, "custom_crop").click();
     await wait(50);
     const shot = cropping.shadowRoot.querySelector(".shot");
     const view = () => cropping.shadowRoot.querySelector(".view");
@@ -107,7 +107,7 @@
     const height = view().getBoundingClientRect().height;
     const picture = cropping.shadowRoot.querySelector("hui-image");
     const zoom = picture.style.transform;
-    check("C-3 crop key", keyNamed(cropping, "crop").getAttribute("aria-pressed") === "true", "the Crop key stays on once the crop is set");
+    check("C-3 crop key", keyNamed(cropping, "custom_crop").getAttribute("aria-pressed") === "true", "the Crop key stays on once the crop is set");
     check("C-3 not stretched", /^translate\([-\d.]+%, [-\d.]+%\) scale\([\d.]+\)$/.test(zoom) && picture.fitMode === "cover",
       `the crop only zooms the picture, the same both ways, as the xTool card's fills its box (${zoom}, ${picture.fitMode})`);
     for (let i = 0; i < 3; i++) {
@@ -116,7 +116,7 @@
     }
     check("C-3 steady", picture.style.transform === zoom && cropping.shadowRoot.querySelector("hui-image") === picture && view().getBoundingClientRect().height === height,
       `the same picture, zoom and box through updates (${picture.style.transform}, ${view().getBoundingClientRect().height}px)`);
-    keyNamed(cropping, "crop").click();
+    keyNamed(cropping, "custom_crop").click();
     await wait(50);
     check("C-4 crop off", picture.style.transform === "" && view().getBoundingClientRect().height === height,
       `Crop off: the whole picture, in the same box (${view().getBoundingClientRect().height}px)`);

@@ -22,6 +22,7 @@ import { define } from "./ha";
 import { PrusaConnectCard } from "./card/card";
 import { PrusaConnectCardEditor } from "./editor/card-editor";
 import { PrusaFeatureEditor } from "./editor/feature-editor";
+import { PrusaCropSetup } from "./editor/crop-setup";
 import { PrusaField } from "./features/field";
 import { FEATURES } from "./features";
 import { deviceOf, isPrusa } from "./printer/device";
@@ -30,6 +31,7 @@ if (!customElements.get(CARD_TYPE)) {
   define("prusa-field", PrusaField);
   for (const [tag, feature] of Object.entries(FEATURES)) define(tag, feature);
   define(FEATURE_EDITOR_TYPE, PrusaFeatureEditor);
+  define("prusa-crop-setup", PrusaCropSetup);
   define(CARD_TYPE, PrusaConnectCard);
   define(EDITOR_TYPE, PrusaConnectCardEditor);
 

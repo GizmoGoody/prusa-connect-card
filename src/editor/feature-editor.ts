@@ -53,7 +53,7 @@ export class PrusaFeatureEditor extends LitElement {
       Not offered by the Prusa Connect integration yet: ${pending.join(", ")}. They show here once it offers them. Add your support to
       <a href=${PENDING_URL} target="_blank" rel="noreferrer">the request for them</a> on the integration's repository.</ha-alert>` : nothing}
       <ha-form .hass=${this._hass} .schema=${form.schema} .data=${form.data(this._config!)} .computeLabel=${label} .computeHelper=${helper}
-        @value-changed=${this._changed}></ha-form>`;
+        @value-changed=${this._changed}></ha-form>${form.extra?.({ config: this._config!, change: this._patch }) ?? nothing}`;
   }
 
   /** Only what differs from the feature's defaults is written. */
@@ -61,7 +61,10 @@ export class PrusaFeatureEditor extends LitElement {
     ev.stopPropagation();
     const form = this._form();
     if (!form) return;
-    const value: Config = { ...ev.detail.value };
+    // The form's values, and what is set up outside it (extra) kept
+    const shown = form.data(this._config!);
+    const outside = Object.fromEntries(Object.entries(this._config!).filter(([key]) => key !== "type" && !(key in shown)));
+    const value: Config = { ...outside, ...ev.detail.value };
     const defaults = form.data({ type: this._config!.type });
     for (const [key, option] of Object.entries(value)) {
       if ((key in defaults && same(option, defaults[key])) || option === undefined || option === "") delete value[key];
@@ -70,4 +73,15 @@ export class PrusaFeatureEditor extends LitElement {
     fire(this, "config-changed", { config: this._config });
     this.requestUpdate();
   }
+
+  /** A change set up outside the form (see FeatureForm.extra): its keys, an empty one left out. */
+  private _patch = (patch: Config): void => {
+    const config: Config = { ...this._config, ...patch };
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined || (typeof value === "object" && value && !Object.keys(value).length)) delete config[key];
+    }
+    this._config = config;
+    fire(this, "config-changed", { config });
+    this.requestUpdate();
+  };
 }
