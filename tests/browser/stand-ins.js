@@ -662,6 +662,36 @@ customElements.define("hui-tile-card-editor", class extends HTMLElement {
   }
 });
 
+// ha-control-select-menu: Home Assistant's select menu, as its select
+// feature shows one: the option in use, and wa-select with the item chosen
+customElements.define("ha-control-select-menu", class extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this.options = [];
+  }
+
+  set value(value) {
+    this._value = value;
+    queueMicrotask(() => this._render());
+  }
+
+  get value() {
+    return this._value;
+  }
+
+  _render() {
+    const option = (this.options ?? []).find((o) => o.value === this._value);
+    this.shadowRoot.innerHTML = `<button ${this.disabled ? "disabled" : ""}><slot name="icon"></slot><span class="value"></span></button>`;
+    this.shadowRoot.querySelector(".value").textContent = option?.label ?? "";
+  }
+
+  /** Choose an option, as a tap on it in the list does. */
+  choose(value) {
+    this.dispatchEvent(new CustomEvent("wa-select", { detail: { item: { value } }, bubbles: true, composed: true }));
+  }
+});
+
 // ha-form and ha-expansion-panel: hold what they are given
 customElements.define("ha-form", class extends HTMLElement {});
 customElements.define("ha-expansion-panel", class extends HTMLElement {});

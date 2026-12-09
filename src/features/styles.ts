@@ -119,6 +119,14 @@ export const featureStyles = [rowStyles, css`
   /* A key that opens a menu (Presets): the browser's own list, over the whole key */
   .key select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
   .key select:disabled { cursor: default; }
+  /* A selector: Home Assistant's select menu, styled as its select feature styles it */
+  ha-control-select-menu.select {
+    box-sizing: border-box; display: block; width: 100%; min-width: 0;
+    --control-select-menu-height: var(--feature-height, 42px);
+    --control-select-menu-border-radius: var(--feature-border-radius, 12px);
+    --control-select-menu-focus-color: var(--feature-color, ${enabled});
+    line-height: var(--ha-line-height-condensed, 1.2);
+  }
   /* A fan's icon turns while it runs, faster at a higher speed */
   .spin { animation: prusa-spin var(--spin, 1.2s) linear infinite; }
   @keyframes prusa-spin { to { transform: rotate(360deg); } }

@@ -4,7 +4,7 @@ import { css, unsafeCSS } from "lit";
 
 // The narrowest each kind of item in a row may be (px): a key as Home
 // Assistant's tile icon; a field, read-out and slider need room for their numbers
-export const ITEM_MIN = { key: 36, readout: 72, field: 72, slider: 72, wide: 120 };
+export const ITEM_MIN = { key: 36, readout: 72, field: 72, slider: 72, wide: 120, select: 120 };
 
 /** An item's narrowest width (px). */
 const itemMin = (el: Element): number => Number((el as HTMLElement).dataset.min) || ITEM_MIN.key;
@@ -113,6 +113,7 @@ export const rowStyles = css`
   .row [data-dropped] { display: none !important; }
   .row .key { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.key)}px; }
   .row .slide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.slider)}px; }
+  .row .select { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
   .row .field { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.field)}px; }
   .row .field.readout.wide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.wide)}px; }
 `;

@@ -206,6 +206,7 @@ export class PrusaElement extends LitElement {
 
   protected _config?: Config;
   protected _hass?: HomeAssistant;
+  protected _awaitingMenu = false;
   protected _context?: FeatureContext;
 
   // The class's statics, from an instance
@@ -374,6 +375,7 @@ export class PrusaFeature extends PrusaElement {
         .reading=${b.reading} .hass=${this._hass} .active=${phaseNow(this._hass, this._entityId) !== "off"}
         .colors=${b.reading ? (this._colors ??= this._heaterColors())[b.field.replace(/_and_target$/, "")] : undefined}></prusa-field>`;
     }
+    if (b.select) return this._select(b);
     const display = this._type.display ? displayOf(this._config) : "icons";
     const color = b.color ? cssColor(b.color) : ENABLED;
     const { showIcon, showText } = faceOf(b, b.readout ? "both" : display);
@@ -404,13 +406,36 @@ export class PrusaFeature extends PrusaElement {
         aria-label=${b.label ?? ""} @click=${(ev: Event) => ev.stopPropagation()} @change=${(ev: Event) => {
           const menu = ev.target as HTMLSelectElement;
           b.choose?.(menu.value);
-          if (b.chosen === undefined) menu.value = "";
-        }}>${b.chosen === undefined ? html`<option value="">${b.text}</option>` : nothing}${b.menu.map((o) =>
-          html`<option value=${o.value} ?selected=${o.value === b.chosen}>${o.label}</option>`)}</select></label>`;
+          menu.value = "";
+        }}><option value="">${b.text}</option>${b.menu.map((o) => html`<option value=${o.value}>${o.label}</option>`)}</select></label>`;
     }
     return html`<button type="button" class="key" data-key=${b.key} data-min=${ITEM_MIN.key} data-color=${color} title=${b.label ?? ""}
       aria-label=${b.label ?? ""} aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)} ?disabled=${!!b.disabled}
       style=${style} @click=${press}>${showIcon ? icon : nothing}${text}</button>`;
+  }
+
+  /**
+   * A selector: Home Assistant's select menu, the one its select feature
+   * shows. Home Assistant loads it with that feature, so until it is
+   * defined, that feature is made (hidden) to load it.
+   */
+  private _select(b: Item): TemplateResult {
+    const select = b.select!;
+    if (!customElements.get("ha-control-select-menu")) {
+      if (!this._awaitingMenu) {
+        this._awaitingMenu = true;
+        customElements.whenDefined("ha-control-select-menu").then(() => this.requestUpdate());
+      }
+      return html`<hui-card-feature hidden style="display: none" .hass=${this._hass} .context=${{ entity_id: this._entityId }}
+        .feature=${{ type: "select-options" }}></hui-card-feature>`;
+    }
+    return html`<ha-control-select-menu class="select" data-key=${b.key} data-min=${ITEM_MIN.select} show-arrow hide-label
+      title=${b.label ?? ""} .label=${b.label ?? ""} .value=${select.value} .options=${select.options} .disabled=${!!b.disabled}
+      @click=${(ev: Event) => ev.stopPropagation()} @wa-select=${(ev: CustomEvent) => {
+        ev.stopPropagation();
+        const value = ev.detail?.item?.value ?? ev.detail?.value;
+        if (value && value !== select.value) select.choose(value);
+      }}><ha-icon slot="icon" .icon=${b.icon}></ha-icon></ha-control-select-menu>`;
   }
 
   /** A key's text: a fan's mode beside its icon, or a heater's reading (with Off under it, and its arrow). */

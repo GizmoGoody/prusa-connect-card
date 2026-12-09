@@ -1,13 +1,14 @@
 // Crop presets, set up in the cameras feature's editor on the camera's
-// whole view (Home Assistant's hui-image). Calibrate bed and Add preset are
-// marked the same way as a custom crop on the dashboard: points tapped
-// around the area, in any order, then Done (see features/crops.ts). The bed
+// whole view (Home Assistant's hui-image). Calibrate bed and Add preset mark
+// a crop area the same way as a custom crop on the dashboard: taps at its
+// far left, far right, top and bottom, in any order, then Done (see
+// features/crops.ts). The bed
 // gives the Bed preset; a preset is named once it is marked. Both are listed
 // below the view, where a preset can be renamed, and either deleted. Fires
 // crops-changed with the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, outline, withCameraCrops, type CameraCrops, type Crop, type Point } from "../features/crops";
+import { boxOf, cameraCrops, withCameraCrops, type CameraCrops, type Crop, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "bed" | "preset" | "name";
@@ -46,6 +47,7 @@ export class PrusaCropSetup extends LitElement {
     .picture hui-image { display: block; }
     svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
     .bed { fill: rgba(33, 150, 243, .15); stroke: var(--info-color, #2196f3); stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .marking { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 2; vector-effect: non-scaling-stroke; }
     .preset { fill: none; stroke: var(--warning-color, #ff9800); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
     .point { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
     .hint { margin: 8px 0; color: var(--primary-text-color); }
@@ -74,15 +76,15 @@ export class PrusaCropSetup extends LitElement {
     const marking = this._mode === "bed" || this._mode === "preset";
     const counted = points.length ? ` ${points.length === 1 ? "1 point" : `${points.length} points`} so far.` : "";
     const hint = this._mode === "bed"
-      ? `Tap around the bed, in any order: its corners and, where the bed leaves the view, the edge of the view. Then press Done.${counted}`
-      : this._mode === "preset" ? `Tap around the area to show, in any order (two opposite corners are enough). Then press Done.${counted}` : "";
+      ? `Tap the bed's far left, far right, top and bottom, in any order; where the bed leaves the view, tap the view's edge. The crop area's sides pass through the outermost taps. Then press Done.${counted}`
+      : this._mode === "preset" ? `Tap the far left, far right, top and bottom of the crop area, in any order. Its sides pass through the outermost taps. Then press Done.${counted}` : "";
     const marked = this._mode === "name" ? this._marked : boxOf(points);
     return html`
       <h3>Crop presets</h3>
       <p>Areas of this camera's view that the Crop key can zoom to.</p>
       <ul>
-        <li><b>Calibrate bed</b>: Outline the bed in the view below to add Bed to the Crop key.</li>
-        <li><b>Add preset</b>: Outline any other area, such as one side of the bed, and give it a name.</li>
+        <li><b>Calibrate bed</b>: Mark the bed's crop area in the view below to add Bed to the Crop key.</li>
+        <li><b>Add preset</b>: Mark any other crop area, such as one side of the bed, and give it a name.</li>
       </ul>
       <p>Presets are saved with the card.</p>
       ${this.cameras.length > 1 ? html`<ha-form .hass=${this.hass} .data=${{ camera }}
@@ -91,10 +93,9 @@ export class PrusaCropSetup extends LitElement {
       <div class="picture ${marking ? "tapping" : ""}" @click=${this._tap}>
         ${image ?? nothing}
         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-          ${bed && this._mode !== "bed" ? svg`<polygon class="bed" points=${outline(bed).map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
+          ${bed && this._mode !== "bed" ? svg`<rect class="bed" x=${bed.x} y=${bed.y} width=${bed.w} height=${bed.h}></rect>` : nothing}
           ${presets.map((p) => svg`<rect class="preset" x=${p.x} y=${p.y} width=${p.w} height=${p.h}></rect>`)}
-          ${marking && points.length > 1 ? svg`<polygon class="bed" points=${outline(points).map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
-          ${marked ? svg`<rect class="preset" x=${marked.x} y=${marked.y} width=${marked.w} height=${marked.h}></rect>` : nothing}
+          ${marked ? svg`<rect class="marking" x=${marked.x} y=${marked.y} width=${marked.w} height=${marked.h}></rect>` : nothing}
           ${marking ? points.map((p) => svg`<circle class="point" cx=${p[0]} cy=${p[1]} r="0.008"></circle>`) : nothing}
         </svg>
       </div>
@@ -183,12 +184,12 @@ export class PrusaCropSetup extends LitElement {
     this._points = this._points.slice(0, -1);
   };
 
-  /** Done: the bed is saved; a preset is the box around its points, and asks for its name. */
+  /** Done: the crop area through the outermost taps; the bed is saved, and a preset asks for its name. */
   private _done = async () => {
     const box = boxOf(this._points);
     if (!box) return;
     if (this._mode === "bed") {
-      this._save({ ...this._crops, bed: this._points });
+      this._save({ ...this._crops, bed: box });
       this._start("idle");
       return;
     }
