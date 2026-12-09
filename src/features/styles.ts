@@ -98,8 +98,9 @@ export const featureStyles = [rowStyles, css`
   .field.pair .target { display: flex; justify-content: center; min-width: 0; font-size: 11px; font-weight: 400; }
   .field.pair .target input { flex: 0 1 auto; text-align: center; }
   .field.pair .target input::placeholder { color: inherit; opacity: 1; text-transform: uppercase; letter-spacing: .03em; }
+  :host { --prusa-key-padding: 4px; }
   .key {
-    min-width: 0; height: 100%; padding: 0 4px; border: 0; cursor: pointer; box-sizing: border-box;
+    min-width: 0; height: 100%; padding: 0 var(--prusa-key-padding); border: 0; cursor: pointer; box-sizing: border-box;
     position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 6px;
     border-radius: var(--feature-border-radius, 12px);
     background: var(--prusa-feature-backing, var(--prusa-feature-scrim, transparent));

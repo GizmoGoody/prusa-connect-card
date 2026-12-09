@@ -416,7 +416,7 @@ export class PrusaFeature extends PrusaElement {
 
   /**
    * A selector: Home Assistant's select menu, the one its select feature
-   * shows. Home Assistant loads it with that feature, so until it is
+   * shows, words only (as the xTool card's), whatever Show is. Home Assistant loads it with that feature, so until it is
    * defined, that feature is made (hidden) to load it.
    */
   private _select(b: Item): TemplateResult {
@@ -435,7 +435,7 @@ export class PrusaFeature extends PrusaElement {
         ev.stopPropagation();
         const value = ev.detail?.item?.value ?? ev.detail?.value;
         if (value && value !== select.value) select.choose(value);
-      }}><ha-icon slot="icon" .icon=${b.icon}></ha-icon></ha-control-select-menu>`;
+      }}></ha-control-select-menu>`;
   }
 
   /** A key's text: a fan's mode beside its icon, or a heater's reading (with Off under it, and its arrow). */

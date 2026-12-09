@@ -113,7 +113,8 @@ export const rowStyles = css`
   .row [data-dropped] { display: none !important; }
   .row .key { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.key)}px; }
   .row .slide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.slider)}px; }
-  .row .select { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
+  /* A key's padding is its least size, so a selector starts from the same, to be as wide as a key */
+  .row .select { flex: 1 1 calc(2 * var(--prusa-key-padding, 4px)); min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
   .row .field { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.field)}px; }
   .row .field.readout.wide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.wide)}px; }
 `;

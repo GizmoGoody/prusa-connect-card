@@ -253,6 +253,9 @@
     keyNamed(presetting, "custom_crop").click();
     await wait(50);
     check("crop presets", cropKey().value === "bed", "and goes back to it");
+    const selectBox = cropKey().getBoundingClientRect(), customBox = keyNamed(presetting, "custom_crop").getBoundingClientRect();
+    check("crop presets", !cropKey().querySelector("ha-icon") && Math.abs(selectBox.width - customBox.width) < 1,
+      `words only, and as wide as the key beside it, on the half-width boundary (${selectBox.width} / ${customBox.width}px)`);
 
     // The setup, in the feature's editor: the bed and presets marked by taps around them, then Done; a preset is then named
     const setupForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
