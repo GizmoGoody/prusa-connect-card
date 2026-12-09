@@ -5,6 +5,7 @@ import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import { fire, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
 import { PREVIEW_OPEN } from "../card/card";
+import { noteFeatures } from "./features-sync";
 import {
   DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, minimal, OWN_KEYS,
   PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, tileConfig,
@@ -112,6 +113,7 @@ export class PrusaConnectCardEditor extends LitElement {
   }
 
   setConfig(config: Config): void {
+    noteFeatures(this._config?.features, config.features);
     this._config = minimal(config, this._hass);
     this._setTileEditorHass();
     this._setTileEditorConfig();

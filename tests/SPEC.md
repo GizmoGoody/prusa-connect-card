@@ -76,6 +76,7 @@ The tests are in two places:
 | C-3 | Once a crop is set, it is not asked for again, and the Crop key stays on. It stays until Crop is turned off. As in the xTool card, the picture fills its box (cover); a crop only zooms it, the same both ways, so neither the box nor the picture ever changes shape. | features.html "crop", feedback.html |
 | C-4 | With Crop off, the whole picture shows, in the same box. | features.html "crop", feedback.html |
 | E-1 | Controls the integration does not offer yet are listed as not offered yet. The editor links to issue #14 and asks people to add their support. | features.html "feature editor" |
+| E-2 | A feature changed in the card's YAML while its editor is open shows the change when the visual editor comes back, and the change is kept. | editor.html "feature editor" |
 
 ## Editor
 | ID | Behavior | Checked in |

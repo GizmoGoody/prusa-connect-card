@@ -3,6 +3,7 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
 import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
 import { FEATURES } from "../features";
+import { latestOf } from "./features-sync";
 
 const label = (s: Config) => s.label ?? s.name;
 const helper = (s: Config) => s.helper;
@@ -31,8 +32,12 @@ export class PrusaFeatureEditor extends LitElement {
   }
 
   setConfig(config: Config): void {
-    this._config = config;
+    // Changed in the card's YAML since Home Assistant took its copy: the
+    // latest, told back to Home Assistant so its copy is current too
+    const latest = latestOf(config);
+    this._config = latest ?? config;
     this.requestUpdate();
+    if (latest) this.updateComplete.then(() => fire(this, "config-changed", { config: latest }));
   }
 
   private _form() {

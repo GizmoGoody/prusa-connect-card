@@ -66,6 +66,27 @@
     check("tile editor", tile && !/"name":"icon"|"name":"show_entity_picture"|"name":"entity"/.test(tile.schemaNames), "without the entity, icon and picture options");
     check("tile editor", tile?.config && !("style" in tile.config), "it gets only the tile card's options");
 
+    // A feature changed in the card's YAML while its editor is open: the
+    // editor Home Assistant reopens with its old copy takes the latest
+    const before = { type: "custom:prusa-history", entities: ["sensor.office_core_one_state", "camera.office_core_one_camera_chamber"] };
+    const after = { type: "custom:prusa-history", entities: ["sensor.office_core_one_state"] };
+    editor.setConfig({ ...fired, features: [before] });
+    editor.setConfig({ ...fired, features: [after] });
+    const featureEditor = document.createElement("prusa-feature-editor");
+    let featureFired;
+    featureEditor.addEventListener("config-changed", (ev) => (featureFired = ev.detail.config));
+    featureEditor.hass = makeHass();
+    featureEditor.context = { entity_id: "sensor.office_core_one_state" };
+    document.getElementById("cards").append(featureEditor);
+    featureEditor.setConfig(before);
+    await wait(100);
+    check("feature editor", JSON.stringify(featureFired) === JSON.stringify(after),
+      `a change in the card's YAML reaches an open feature's editor (${JSON.stringify(featureFired)})`);
+    featureFired = undefined;
+    featureEditor.setConfig(after);
+    await wait(50);
+    check("feature editor", featureFired === undefined, "and nothing more once it is current");
+
     // Every option the card adds is checked by setConfig
     let error;
     try { document.createElement("prusa-connect-card").setConfig({ entity: "sensor.office_core_one_state", style: "core" }); } catch (err) { error = err.message; }
