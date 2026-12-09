@@ -1,11 +1,11 @@
 # Checks every push and pull request: typecheck, unit tests, the build, and
 # the browser tests against the built card. The alpha workflow runs it too,
-# before it publishes (pushes to card run it there, not here).
+# before it publishes.
 name: CI
 
 on:
   push:
-    branches-ignore: [card]
+    branches: ["**"]
   pull_request:
   workflow_call:
 

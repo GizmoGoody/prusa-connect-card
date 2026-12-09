@@ -89,7 +89,7 @@ The card's own options:
 | --- | --- | --- |
 | Prusa print | **`pause_resume`**, `pause`, `resume`, **`stop`**, **`progress`**, **`time_remaining`**, `time_printing`, `finish_time`, `job_name` | `show`, `ask_before_stopping` |
 | Prusa temperatures | **`tool_N_nozzle_temperature_and_target`**, `tool_N_nozzle_temperature`, `tool_N_nozzle_target_temperature`, the same for `bed` and `chamber`, **`chamber_fan`**, **`presets`**, **`cool_down`** | `show`, `animate_fan` |
-| Prusa history | the heaters' readings and targets, as `entities` | `timeline` (any entities, each a bar above the graph over the same hours, the first on top; the printer's state by default, `[]` for none); the history graph card's `hours_to_show`, `expand_legend`, `min_y_axis`, `max_y_axis`, `fit_y_data`; `colors` (a color for each heater, such as `bed_temperature: green`; its target is the same color, dimmed, and the heater's field in Prusa temperatures uses them too); `full_width` |
+| Prusa history | `entities`: any entities, as in the history graph card (the printer's state and each heater's reading and target by default). Those with a unit are lines; the others are bars above the graph, over the same hours, the first on top | the history graph card's `hours_to_show`, `expand_legend`, `min_y_axis`, `max_y_axis`, `fit_y_data`; `colors` (a color for each heater, such as `bed_temperature: green`; its target is the same color, dimmed, and the heater's field in Prusa temperatures uses them too); `full_width` |
 | Prusa nozzles | per tool: **`material`**, **`nozzle_diameter`**, `nozzle_high_flow`, `nozzle_hardened`, **`active`**, **`print_fan_speed`**, `heatbreak_fan_speed` | `show`, `animate_fan` |
 | Prusa movement | **`speed`**, **`flow`**, **`axis_z`**, **`axis_x`**, **`axis_y`**, `home`, `disable_steppers` | `show`, `only_z_while_printing`, `units` |
 | Prusa lights | `chamber_light`, `chamber_light_brightness` | `off_at_minimum` |
@@ -160,7 +160,7 @@ npm run test:browser # browser tests (tests/browser), on the built card
 
 The browser tests load the card in a headless browser, with stand-ins for the parts of Home Assistant's frontend it uses (a CORE One, an MK4S, a five-tool XL and a CORE One with the controls the integration does not offer yet). They need Python and Chrome, Chromium or Edge. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check.
 
-GitHub Actions runs every check on each push. A push to the `card` branch also publishes an alpha pre-release.
+GitHub Actions runs every check on each push. Pushing a tag such as `v0.1.0-alpha.21` publishes that alpha pre-release, with every commit since the alpha before as its notes.
 
 ## License
 
