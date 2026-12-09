@@ -296,10 +296,9 @@
       tapSetup(...a); await wait(20); tapSetup(...b); await wait(20);
       pressSetup("Done");
       await wait(50);
-      const field = setup.shadowRoot.querySelector(".naming ha-textfield");
+      const field = setup.shadowRoot.querySelector(".naming ha-form");
       if (field) {
-        field.value = name;
-        field.dispatchEvent(new Event("input"));
+        field.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { name } } }));
         await wait(20);
         pressSetup("Save");
         await wait(50);

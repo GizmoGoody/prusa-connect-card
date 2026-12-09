@@ -17,7 +17,7 @@ const RESERVED = ["uncropped", "bed", "custom"];
 export class PrusaCropSetup extends LitElement {
   static override properties = {
     hass: { attribute: false }, cameras: { attribute: false }, config: { attribute: false },
-    _camera: { state: true }, _mode: { state: true }, _points: { state: true }, _name: { state: true },
+    _camera: { state: true }, _mode: { state: true }, _points: { state: true }, _name: { state: true }, _drafts: { state: true },
   };
 
   hass?: HomeAssistant;
@@ -30,6 +30,8 @@ export class PrusaCropSetup extends LitElement {
   // A preset marked, waiting for its name
   private _marked?: Crop;
   private _name = "";
+  // Names typed in the list that are not saved yet (empty or already used), by preset
+  private _drafts = new Map<number, string>();
   private _image?: Image;
   private _loading = false;
 
@@ -48,9 +50,9 @@ export class PrusaCropSetup extends LitElement {
     .point { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
     .hint { margin: 8px 0; color: var(--primary-text-color); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 16px; }
-    .naming ha-textfield { flex: 1 1 200px; }
+    .naming ha-form { flex: 1 1 200px; }
     .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .row ha-textfield, .row .name { flex: 1 1 auto; }
+    .row ha-form, .row .name { flex: 1 1 auto; }
     .row .name { padding: 0 16px; }
   `;
 
@@ -101,7 +103,10 @@ export class PrusaCropSetup extends LitElement {
       ${bed ? html`<div class="row"><span class="name">Bed</span>
         <ha-icon-button .label=${"Delete Bed"} @click=${this._deleteBed}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button></div>` : nothing}
       ${presets.map((p, i) => html`<div class="row">
-        <ha-textfield label="Name" .value=${p.name} @change=${(ev: Event) => this._rename(i, ev.target as HTMLInputElement)}></ha-textfield>
+        <ha-form .hass=${this.hass} .data=${{ name: this._drafts.get(i) ?? p.name }} .schema=${[{ name: "name", required: true, selector: { text: {} } }]}
+          .computeLabel=${() => "Name"} .computeError=${() => "Another preset has this name"}
+          .error=${this._drafts.has(i) && this._drafts.get(i)!.trim() ? { name: "taken" } : undefined}
+          @value-changed=${(ev: CustomEvent) => this._rename(i, ev.detail.value.name ?? "")}></ha-form>
         <ha-icon-button .label=${`Delete ${p.name}`} @click=${() => this._delete(i)}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button>
       </div>`)}`;
   }
@@ -117,10 +122,11 @@ export class PrusaCropSetup extends LitElement {
       const name = this._name.trim();
       const taken = !this._free(name);
       return html`<div class="actions naming">
-        <ha-textfield label="Preset name" .value=${this._name}
-          .validationMessage=${taken ? "Another preset has this name" : ""} .invalid=${taken}
-          @input=${(ev: Event) => (this._name = (ev.target as HTMLInputElement).value)}
-          @keydown=${(ev: KeyboardEvent) => ev.key === "Enter" && this._addPreset()}></ha-textfield>
+        <ha-form .hass=${this.hass} .data=${{ name: this._name }} .schema=${[{ name: "name", required: true, selector: { text: {} } }]}
+          .computeLabel=${() => "Preset name"} .computeError=${() => "Another preset has this name"}
+          .error=${taken && name ? { name: "taken" } : undefined}
+          @value-changed=${(ev: CustomEvent) => (this._name = ev.detail.value.name ?? "")}
+          @keydown=${(ev: KeyboardEvent) => ev.key === "Enter" && this._addPreset()}></ha-form>
         <ha-button ?disabled=${!name || taken} @click=${this._addPreset}>Save</ha-button>
         <ha-button appearance="plain" @click=${() => this._start("idle")}>Cancel</ha-button>
       </div>`;
@@ -191,7 +197,7 @@ export class PrusaCropSetup extends LitElement {
     this._points = [];
     // The name field takes the keyboard as soon as it shows
     await this.updateComplete;
-    (this.renderRoot.querySelector(".naming ha-textfield") as HTMLElement | null)?.focus();
+    (this.renderRoot.querySelector(".naming ha-form") as HTMLElement | null)?.focus();
   };
 
   /** Whether a name is free for a preset (not the Crop key's own, nor another preset's but the one renamed). */
@@ -210,18 +216,20 @@ export class PrusaCropSetup extends LitElement {
 
   private _deleteBed = () => this._save({ ...this._crops, bed: undefined });
 
-  /** A preset renamed: kept unless the name is empty or taken, when the field shows the name again. */
-  private _rename(index: number, field: HTMLInputElement): void {
-    const name = field.value.trim();
+  /** A preset renamed: saved as it is typed, unless the name is empty or already used, which waits in the field. */
+  private _rename(index: number, typed: string): void {
+    const name = typed.trim();
     const crops = this._crops;
     if (!name || !this._free(name, index)) {
-      field.value = crops.presets[index].name;
+      this._drafts = new Map(this._drafts).set(index, typed);
       return;
     }
+    this._drafts = new Map([...this._drafts].filter(([i]) => i !== index));
     this._save({ ...crops, presets: crops.presets.map((p, i) => (i === index ? { ...p, name } : p)) });
   }
 
   private _delete(index: number): void {
+    this._drafts = new Map();
     const crops = this._crops;
     this._save({ ...crops, presets: crops.presets.filter((_, i) => i !== index) });
   }
