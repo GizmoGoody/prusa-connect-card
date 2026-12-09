@@ -165,8 +165,9 @@
       `a heater's short id still works; no bars, no extra height (${legacyGraph.entities.map((e) => e.entity)})`);
     const historyEditor = customElements.get("prusa-history").editor(makeHass(), "sensor.office_core_one_state");
     const shownList = historyEditor.data({}).entities;
-    check("history, entities", historyEditor.schema[0].selector.entity?.multiple && shownList[0] === "sensor.office_core_one_state" && shownList.includes("number.office_core_one_bed_target_temperature"),
-      `the editor lists every entity shown, any entity can be added (${shownList})`);
+    check("history, entities", historyEditor.schema[0].selector.select?.options.every((o) => o.value.startsWith("sensor.office_core_one") || o.value.includes("office_core_one") || !o.value.includes("."))
+      && historyEditor.schema[0].selector.select.options.some((o) => o.value === "sensor.office_core_one_state") && !/first on top/.test(historyEditor.schema[0].helper) && shownList[0] === "sensor.office_core_one_state" && shownList.includes("number.office_core_one_bed_target_temperature"),
+      `the editor lists every entity shown, and offers only the printer's (${shownList})`);
     const xlHistory = addFeature({ type: "custom:prusa-history" }, { entityId: "sensor.garage_xl_state" });
     await wait(100);
     const xlGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();

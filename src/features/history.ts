@@ -1,7 +1,7 @@
-// Prusa history: Home Assistant's own history graph card of any entities,
-// as its own entities list takes them (the printer's state and each
-// heater's reading and target by default): those without a unit are bars
-// above the graph, on the same hours. Its options (hours_to_show,
+// Prusa history: Home Assistant's own history graph card of the printer's
+// entities (its state and each heater's reading and target by default):
+// those without a unit are bars, which Home Assistant always draws above
+// the graph, on the same hours. Its options (hours_to_show,
 // expand_legend, min_y_axis, max_y_axis, fit_y_data) are in the same editor
 // fields as its own editor. Each heater is in its color (Prusa Connect's
 // palette, or the one given under Colors), its target the same color
@@ -53,13 +53,18 @@ export class PrusaHistory extends PrusaElement {
   static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {
     const device = deviceOf(hass, entityId);
     const heaters = heaterIds(device);
+    // Every entity of the printer, then the heaters the integration will offer
+    const own = device.entities.map((e) => e.entity_id).filter((id) => hass.states[id])
+      .map((id) => ({ value: id, label: entityName(hass, id) ?? id }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const pending = this.offered(device, hass).filter((o) => !device.roles[o.value]);
     return {
       pending: this.pendingOf(device),
       schema: [
         {
           name: "entities", label: "Entities",
-          helper: "Any entities, as in Home Assistant's history graph card. Those with a unit are lines in the graph; the others are bars above it, over the same hours, the first on top.",
-          selector: { entity: { multiple: true, reorder: true } },
+          helper: "Any of the printer's entities. Those with a unit are lines in the graph; the others are bars, which Home Assistant always draws above the graph, over the same hours.",
+          selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: [...own, ...pending] } },
         },
         {
           name: "", type: "grid", schema: [
