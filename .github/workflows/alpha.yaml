@@ -47,3 +47,18 @@ jobs:
           git log -1 --format=%B > notes.md
           gh release create "v${VERSION}" dist/prusa-connect-card.js \
             --target "${GITHUB_SHA}" --prerelease --title "v${VERSION}" --notes-file notes.md
+
+      # The Marketplace offers the first pre-release in GitHub's list of
+      # releases, not the highest version. GitHub once listed alpha.9 above
+      # alpha.10 to alpha.17, so those were never offered. Fail loudly if the
+      # new alpha is not first.
+      - name: Check the Marketplace sees it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          first="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=1" -q '.[0].tag_name')"
+          if [ "${first}" != "v${VERSION}" ]; then
+            echo "::error::GitHub lists ${first} first, so the Marketplace will offer it instead of v${VERSION}"
+            exit 1
+          fi
