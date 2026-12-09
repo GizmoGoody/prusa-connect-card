@@ -1,17 +1,16 @@
 // Crop presets, set up in the cameras feature's editor on the camera's own
-// picture (Home Assistant's hui-image, the whole picture): Calibrate bed
-// takes four taps on the bed's corners, which give the Bed preset; Add
-// preset takes two taps on opposite corners, and the preset is named in the
+// picture (Home Assistant's hui-image, the whole picture). Calibrate bed and
+// Add preset are marked the same way as a custom crop on the dashboard:
+// points tapped around the part, in any order, then Done (see
+// features/crops.ts). The bed gives the Bed preset; a preset is named in the
 // list below, where it can be renamed or deleted. Fires crops-changed with
-// the feature's new `crops` (see features/crops.ts).
+// the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { BED_CORNERS, cameraCrops, type Crop, type Point } from "../features/crops";
+import { boxOf, cameraCrops, outline, rounded, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "bed" | "preset";
-// A preset narrower than this share of the picture is a slip
-const MIN_PRESET = 0.02;
 
 export class PrusaCropSetup extends LitElement {
   static override properties = {
@@ -40,6 +39,8 @@ export class PrusaCropSetup extends LitElement {
     .preset { fill: none; stroke: var(--warning-color, #ff9800); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
     .point { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
     .hint { margin: 8px 0; color: var(--primary-text-color); }
+    ul { margin: 0 0 12px; padding-inline-start: 20px; color: var(--secondary-text-color); }
+    li { margin-bottom: 4px; }
     .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
     .preset-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
     .preset-row ha-form { flex: 1 1 auto; }
@@ -56,20 +57,30 @@ export class PrusaCropSetup extends LitElement {
     const { bed, presets } = cameraCrops(this.crops, camera);
     const image = this._imageOf(camera);
     const points = this._points;
-    const hint = this._mode === "bed" ? `Tap the bed's ${BED_CORNERS[points.length]} corner (${points.length + 1} of 4).`
-      : this._mode === "preset" ? (points.length ? "Tap the opposite corner." : "Tap a corner of the preset.") : "";
+    const marking = this._mode !== "idle";
+    const counted = points.length ? ` ${points.length === 1 ? "1 point" : `${points.length} points`} so far.` : "";
+    const hint = this._mode === "bed"
+      ? `Tap points around the bed, in any order: its corners, and where it runs out of the picture, the picture's edge. Then press Done.${counted}`
+      : this._mode === "preset" ? `Tap points around the part to show, in any order (two opposite corners are enough). Then press Done.${counted}` : "";
+    const marked = boxOf(points);
     return html`
       <h3>Crop presets</h3>
-      <p>The Crop key lists them: Uncropped, Bed once the camera is calibrated, and the presets made here. They are saved with the card, for everyone who sees it.</p>
+      <p>The parts of this camera's picture that the Crop key on the card can zoom to. It always offers Uncropped, the whole picture.</p>
+      <ul>
+        <li><b>Calibrate bed</b>: mark the bed on the picture below, and the Crop key offers Bed.</li>
+        <li><b>Add preset</b>: mark any other part, such as one side of the bed, then name it in the list below.</li>
+      </ul>
+      <p>Presets are saved with the card, for everyone who sees it.</p>
       ${this.cameras.length > 1 ? html`<ha-form .hass=${this.hass} .data=${{ camera }}
         .schema=${[{ name: "camera", selector: select(this.cameras.map((id) => [id, entityName(this.hass, id) ?? id])) }]}
         .computeLabel=${() => "Camera"} @value-changed=${this._pickCamera}></ha-form>` : nothing}
-      <div class="picture ${this._mode !== "idle" ? "tapping" : ""}" @click=${this._tap}>
+      <div class="picture ${marking ? "tapping" : ""}" @click=${this._tap}>
         ${image ?? nothing}
         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-          ${bed && this._mode !== "bed" ? svg`<polygon class="bed" points=${bed.map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
+          ${bed && this._mode !== "bed" ? svg`<polygon class="bed" points=${outline(bed).map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
           ${presets.map((p) => svg`<rect class="preset" x=${p.x} y=${p.y} width=${p.w} height=${p.h}></rect>`)}
-          ${this._mode === "bed" && points.length > 1 ? svg`<polyline class="bed" points=${points.map((p) => p.join(",")).join(" ")}></polyline>` : nothing}
+          ${marking && points.length > 1 ? svg`<polygon class="bed" points=${outline(points).map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
+          ${marked ? svg`<rect class="preset" x=${marked.x} y=${marked.y} width=${marked.w} height=${marked.h}></rect>` : nothing}
           ${points.map((p) => svg`<circle class="point" cx=${p[0]} cy=${p[1]} r="0.008"></circle>`)}
         </svg>
       </div>
@@ -79,7 +90,10 @@ export class PrusaCropSetup extends LitElement {
           <ha-button @click=${() => this._start("bed")}>${bed ? "Calibrate bed again" : "Calibrate bed"}</ha-button>
           <ha-button @click=${() => this._start("preset")}>Add preset</ha-button>
           ${bed ? html`<ha-button @click=${this._forgetBed}>Forget the bed</ha-button>` : nothing}`
-        : html`<ha-button @click=${() => this._start("idle")}>Cancel</ha-button>`}
+        : html`
+          <ha-button ?disabled=${!marked} @click=${this._done}>Done</ha-button>
+          <ha-button appearance="plain" ?disabled=${!points.length} @click=${this._undo}>Undo the last point</ha-button>
+          <ha-button appearance="plain" @click=${() => this._start("idle")}>Cancel</ha-button>`}
       </div>
       ${presets.map((p, i) => html`<div class="preset-row">
         <ha-form .hass=${this.hass} .data=${{ name: p.name }} .schema=${[{ name: "name", selector: { text: {} } }]}
@@ -118,29 +132,32 @@ export class PrusaCropSetup extends LitElement {
     this._points = [];
   }
 
-  /** A tap on the picture, as shares of its width and height, while calibrating or adding a preset. */
+  /** A tap on the picture, as shares of its width and height, while the bed or a preset is marked. */
   private _tap = (ev: MouseEvent) => {
     if (this._mode === "idle") return;
     const box = (this._image ?? (ev.currentTarget as HTMLElement)).getBoundingClientRect();
     if (!box.width || !box.height) return;
-    const point: Point = [(ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height];
-    if (point.some((n) => n < 0 || n > 1)) return;
-    const points = [...this._points, point];
-    if (this._mode === "bed" && points.length === 4) {
-      this._save({ bed: points.map((p) => p.map((n) => Math.round(n * 1000) / 1000) as Point) });
-      this._start("idle");
-    } else if (this._mode === "preset" && points.length === 2) {
-      const [a, b] = points;
-      const crop: Crop = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(b[0] - a[0]), h: Math.abs(b[1] - a[1]) };
-      if (crop.w >= MIN_PRESET && crop.h >= MIN_PRESET) {
-        const { presets } = cameraCrops(this.crops, this._shown!);
-        const rounded = Object.fromEntries(Object.entries(crop).map(([k, n]) => [k, Math.round(n * 1000) / 1000]));
-        this._save({ presets: [...presets, { name: `Preset ${presets.length + 1}`, ...rounded }] });
-      }
-      this._start("idle");
+    const point = [(ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height].map((n) => rounded(Math.min(1, Math.max(0, n)))) as Point;
+    this._points = [...this._points, point];
+  };
+
+  private _undo = () => {
+    this._points = this._points.slice(0, -1);
+  };
+
+  /** Done: the bed's points are saved as they are; a preset is the box around its points, named in the list. */
+  private _done = () => {
+    const points = this._points;
+    const box = boxOf(points);
+    if (!box) return;
+    if (this._mode === "bed") {
+      this._save({ bed: points });
     } else {
-      this._points = points;
+      const { presets } = cameraCrops(this.crops, this._shown!);
+      const crop = Object.fromEntries(Object.entries(box).map(([k, n]) => [k, rounded(n)]));
+      this._save({ presets: [...presets, { name: `Preset ${presets.length + 1}`, ...crop }] });
     }
+    this._start("idle");
   };
 
   private _forgetBed = () => this._save({ bed: undefined });

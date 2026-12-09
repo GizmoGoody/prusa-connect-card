@@ -5,8 +5,9 @@
 // (Live), filling its box as the xTool card's does (cover). Crop, as the
 // xTool card's: the key shows the crop preset shown (Uncropped, Bed once
 // the camera is calibrated, and the presets made in the feature's editor;
-// see crops.ts), and a tap lists them to choose another. Custom crop: two
-// taps on the picture choose the part shown, until it is turned off. Both
+// see crops.ts), and a tap lists them to choose another. Custom crop: points
+// tapped around the part to show, in any order, then Done (the same key),
+// as presets are marked in the editor; it stays until it is turned off. Both
 // are kept in this browser's memory until the page is reloaded (the camera
 // is not changed). A crop only zooms the picture in its box: the box and
 // the picture keep their shape, so a crop can neither collapse nor stretch them.
@@ -15,7 +16,7 @@ import { ENABLED, TIME_FORMATS } from "../const";
 import { entityName, findDeep, moreInfo, select, type Config, type HomeAssistant } from "../ha";
 import { deviceOf, type Camera } from "../printer/device";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { presetsOf, UNCROPPED, type Crop, type Preset } from "./crops";
+import { boxOf, presetsOf, UNCROPPED, type Crop, type Point, type Preset } from "./crops";
 import type { Item } from "./keys";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
@@ -24,8 +25,6 @@ const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
 const CROPS = new Map<string, Crop>();
 const CROPPING = new Set<string>();
 const CHOSEN = new Map<string, string>();
-// A crop narrower than this share of the picture is a slip, not a crop
-const MIN_CROP = 0.02;
 // A tap moves the pointer less than this between press and release (px)
 const TAP_SLOP = 10;
 type Image = HTMLElement & {
@@ -72,7 +71,7 @@ export class PrusaCameras extends PrusaFeature {
         },
         {
           name: "controls", label: "Controls",
-          helper: "Crop: shows the crop preset, and a tap lists the presets (set them up under Crop presets, below). Custom crop: tap two corners on the picture to show only that part; tap Custom crop again to go back. Both last in this browser until the page is reloaded.",
+          helper: "Crop: shows the crop preset in use; a tap lists the presets to choose another (set them up under Crop presets, below). Custom crop: tap points around the part of the picture to show, in any order, then tap Done; tap Custom crop again to go back. The choice lasts in this browser until the page is reloaded.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
@@ -114,6 +113,10 @@ export class PrusaCameras extends PrusaFeature {
       border: 2px solid ${unsafeCSS(ENABLED)}; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 100vmax rgba(0, 0, 0, .35);
     }
     .area[hidden] { display: none; }
+    .mark {
+      position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none;
+      background: ${unsafeCSS(ENABLED)}; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, .6);
+    }
     .hint, .time {
       position: absolute; left: 0; right: 0; text-align: start; pointer-events: none;
       font-size: var(--ha-font-size-s, 12px); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
@@ -128,7 +131,8 @@ export class PrusaCameras extends PrusaFeature {
   private _image?: Image;
   private _stamp?: Stamp;
   private _pictureAt?: Date;
-  private _first?: { x: number; y: number; at: Place };
+  // The points tapped for a custom crop so far: in the picture (shares) and in its box (px)
+  private _marks: { point: Point; at: Place }[] = [];
   // The picture's size, the last one known (for taps while the next picture loads)
   private _natural?: { width: number; height: number };
   private _area?: Place & { width: number; height: number };
@@ -232,18 +236,23 @@ export class PrusaCameras extends PrusaFeature {
         if (!current) return [];
         const name = CROPPING.has(current) && CROPS.has(current) ? "Custom" : this._preset()?.name ?? "Uncropped";
         return [{
-          key: "crop", icon: "mdi:crop", text: name, alwaysText: true, pressed: false, disabled: !this._usable(current),
+          key: "crop", icon: "mdi:crop", text: name, pressed: false, disabled: !this._usable(current),
           label: `Crop: ${name}. Tap to choose another`, action: () => this._listPresets(),
         }];
       },
-      // On: taps on the picture choose a crop of its own, until it is turned off
+      // On: points tapped on the picture, then Done, choose a crop of its own, until it is turned off
       custom_crop: () => {
         if (!current) return [];
+        if (this._choosing) {
+          return [{
+            key: "custom_crop", icon: "mdi:check", text: "Done", pressed: true, disabled: !this._usable(current),
+            label: "Custom crop: tap points around the part to show, then tap Done", action: () => this._toggleCropping(),
+          }];
+        }
         const on = CROPPING.has(current);
         return [{
           key: "custom_crop", icon: "mdi:crop-free", text: "Custom crop", pressed: on, disabled: !this._usable(current),
-          label: on ? "Custom crop: on. Tap two corners on the picture; tap Custom crop again to go back" : "Custom crop",
-          action: () => this._toggleCropping(),
+          label: on ? "Custom crop: on. Tap to go back" : "Custom crop", action: () => this._toggleCropping(),
         }];
       },
     };
@@ -257,7 +266,7 @@ export class PrusaCameras extends PrusaFeature {
     if (current !== this._camera) {
       this._camera = current;
       this._pictureAt = undefined;
-      this._first = undefined;
+      this._marks = [];
       this._area = undefined;
       this._listing = false;
     }
@@ -265,14 +274,16 @@ export class PrusaCameras extends PrusaFeature {
     this._showNothing(cameras.length === 0);
     const image = this._showCamera();
     const choosing = this._choosing;
-    const hint = !choosing ? "" : this._first ? "Tap the opposite corner of the crop area" : "Tap a corner to start selection of a crop area";
+    const marks = this._marks;
+    const hint = !choosing ? "" : marks.length < 2 ? "Tap points around the part to show, in any order, then tap Done"
+      : `${marks.length} points. Tap more, or tap Done`;
     const area = this._area;
     const label = this._camera ? `${entityName(this._hass, this._camera) ?? "Camera"}: ${CROPPING.has(this._camera) ? "crop" : "open"}` : "";
     return html`<button type="button" class="shot ${choosing ? "cropping" : ""}" aria-label=${label}
       @pointerdown=${this._pointerDown} @pointerup=${this._pointerUp} @click=${this._click} @pointermove=${this._pointerMove}
       ><div class="view">${image ?? nothing}</div><span class="area" ?hidden=${!area}
         style=${area ? `left:${area.left}px;top:${area.top}px;width:${area.width}px;height:${area.height}px` : ""}></span
-      ><span class="hint">${hint}</span><span class="time">${this._time()}</span></button>${rows}`;
+      >${choosing ? marks.map((m) => html`<span class="mark" style="left:${m.at.left}px;top:${m.at.top}px"></span>`) : nothing}<span class="hint">${hint}</span><span class="time">${this._time()}</span></button>${rows}`;
   }
 
   protected override updated(): void {
@@ -307,9 +318,9 @@ export class PrusaCameras extends PrusaFeature {
     else this._tap(ev);
   };
 
-  // After the first corner, the rectangle follows the pointer
+  // Once a point is tapped, the box around the points reaches to the pointer
   private _pointerMove = (ev: PointerEvent) => {
-    if (this._first) this._showArea(this._first.at, this._placeOf(ev));
+    if (this._choosing && this._marks.length) this._showArea([...this._marks.map((m) => m.at), this._placeOf(ev)]);
   };
 
   /** A tap on the picture: while a crop is being chosen it marks a corner; otherwise it opens the camera. */
@@ -330,26 +341,30 @@ export class PrusaCameras extends PrusaFeature {
     CHOSEN.set(camera, id);
     CROPPING.delete(camera);
     CROPS.delete(camera);
-    this._first = undefined;
+    this._marks = [];
     this._area = undefined;
     this._listing = false;
     this.requestUpdate();
   }
 
   /**
-   * Custom crop on: two taps on the picture choose the part shown, which
-   * stays until it is turned off. Off: the crop preset again, and the custom
-   * crop is forgotten.
+   * Custom crop on: points tapped on the picture, then Done (this key),
+   * choose the part shown, which stays until it is turned off. Done with too
+   * few points to make a crop goes back, as does Off: the crop preset again,
+   * and the custom crop is forgotten.
    */
   private _toggleCropping(): void {
     const camera = this._camera!;
-    if (CROPPING.has(camera)) {
+    const crop = this._choosing ? boxOf(this._marks.map((m) => m.point)) : undefined;
+    if (crop) {
+      CROPS.set(camera, crop);
+    } else if (CROPPING.has(camera)) {
       CROPPING.delete(camera);
       CROPS.delete(camera);
     } else {
       CROPPING.add(camera);
     }
-    this._first = undefined;
+    this._marks = [];
     this._area = undefined;
     this.requestUpdate();
   }
@@ -366,8 +381,11 @@ export class PrusaCameras extends PrusaFeature {
     return { left: (ev.clientX - box.left) / scale, top: (ev.clientY - box.top) / scale };
   }
 
-  private _showArea(a: Place, b: Place): void {
-    this._area = { left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), width: Math.abs(b.left - a.left), height: Math.abs(b.top - a.top) };
+  /** The box around places in the picture box. */
+  private _showArea(places: Place[]): void {
+    const lefts = places.map((p) => p.left), tops = places.map((p) => p.top);
+    const left = Math.min(...lefts), top = Math.min(...tops);
+    this._area = { left, top, width: Math.max(...lefts) - left, height: Math.max(...tops) - top };
     this.requestUpdate();
   }
 
@@ -394,22 +412,12 @@ export class PrusaCameras extends PrusaFeature {
     return x < 0 || x > 1 || y < 0 || y > 1 ? undefined : { x, y };
   }
 
-  // First tap: a corner; second tap: the opposite corner, which sets the crop
+  // Each tap marks a point; the box around them shows as they are tapped
   private _cropTap(ev: MouseEvent): void {
     const point = this._pointOf(ev);
     if (!point) return;
-    const at = this._placeOf(ev);
-    if (!this._first) {
-      this._first = { ...point, at };
-      this._showArea(at, at);
-      return;
-    }
-    const first = this._first;
-    this._first = undefined;
-    this._area = undefined;
-    const crop = { x: Math.min(first.x, point.x), y: Math.min(first.y, point.y), w: Math.abs(point.x - first.x), h: Math.abs(point.y - first.y) };
-    if (crop.w >= MIN_CROP && crop.h >= MIN_CROP) CROPS.set(this._camera!, crop);
-    this.requestUpdate();
+    this._marks = [...this._marks, { point: [point.x, point.y], at: this._placeOf(ev) }];
+    this._showArea(this._marks.map((m) => m.at));
   }
 
   /**

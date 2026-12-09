@@ -103,6 +103,9 @@
     const tapAt = (u, v) => shot.dispatchEvent(new MouseEvent("click", { clientX: box.left + u * box.width, clientY: box.top + v * box.height, bubbles: true }));
     tapAt(0.1, 0.1);
     tapAt(0.6, 0.9);
+    tapAt(0.3, 0.5);
+    await wait(50);
+    keyNamed(cropping, "custom_crop").click();
     await wait(50);
     const height = view().getBoundingClientRect().height;
     const picture = cropping.shadowRoot.querySelector("hui-image");
