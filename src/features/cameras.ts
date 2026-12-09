@@ -39,6 +39,8 @@ export class PrusaCameras extends PrusaFeature {
   static override pickerName = "Prusa cameras";
   static override controls = ["camera_buttons", "camera_toggle", "crop", "custom_crop"];
   static override defaults = ["camera_buttons", "crop", "custom_crop"];
+  // As the xTool card's camera controls: keys with keys, and a selector on its own, in cells of two columns
+  static override sections = true;
 
   // Any printer can show a camera: its own, or any other camera entity
   static override supports(): boolean {
@@ -252,7 +254,13 @@ export class PrusaCameras extends PrusaFeature {
         }];
       },
     };
-    return [this._chosen().flatMap((id) => keys[id]?.() ?? [])];
+    const cells: Item[][] = [];
+    for (const item of this._chosen().flatMap((id) => keys[id]?.() ?? [])) {
+      const last = cells.at(-1);
+      if (last && !item.select && !last[0].select) last.push(item);
+      else cells.push([item]);
+    }
+    return cells;
   }
 
   protected override render(): TemplateResult {

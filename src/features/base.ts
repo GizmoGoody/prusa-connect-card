@@ -311,6 +311,8 @@ export class PrusaFeature extends PrusaElement {
   static override display = true;
   // Rows that wrap onto more lines, rather than leaving items out
   static wraps = false;
+  // Rows as cells of two columns, half the width each unless they need the whole (see fitRow)
+  static sections = false;
   static override styles: CSSResultGroup = featureStyles;
 
   private _fitter = new RowFitter();
@@ -343,8 +345,8 @@ export class PrusaFeature extends PrusaElement {
     this.style.setProperty("--prusa-cooling", tints.cooling);
     const lines = this._lines().filter((line) => line.length);
     this._showNothing(lines.length === 0);
-    const wraps = (this.constructor as typeof PrusaFeature).wraps;
-    return html`<span class="color-probe" hidden></span><div class="rows" role="group" aria-label=${this._type.label}>${lines.map((line) => html`
+    const { wraps, sections } = this.constructor as typeof PrusaFeature;
+    return html`<span class="color-probe" hidden></span><div class="rows ${sections ? "sections" : ""}" role="group" aria-label=${this._type.label}>${lines.map((line) => html`
       <div class="row ${wraps ? "wraps" : ""}">${repeat(line, (b) => b.key, (b) => this._item(b))}</div>`)}</div>`;
   }
 
@@ -416,7 +418,8 @@ export class PrusaFeature extends PrusaElement {
 
   /**
    * A selector: Home Assistant's select menu, the one its select feature
-   * shows, words only (as the xTool card's), whatever Show is. Home Assistant loads it with that feature, so until it is
+   * shows, words only (as the xTool card's), whatever Show is, in a slide
+   * as the xTool card holds Home Assistant's select feature. Home Assistant loads it with that feature, so until it is
    * defined, that feature is made (hidden) to load it.
    */
   private _select(b: Item): TemplateResult {
@@ -429,13 +432,13 @@ export class PrusaFeature extends PrusaElement {
       return html`<hui-card-feature hidden style="display: none" .hass=${this._hass} .context=${{ entity_id: this._entityId }}
         .feature=${{ type: "select-options" }}></hui-card-feature>`;
     }
-    return html`<ha-control-select-menu class="select" data-key=${b.key} data-min=${ITEM_MIN.select} show-arrow hide-label
+    return html`<div class="slide select" data-key=${b.key} data-min=${ITEM_MIN.select}><ha-control-select-menu show-arrow hide-label
       title=${b.label ?? ""} .label=${b.label ?? ""} .value=${select.value} .options=${select.options} .disabled=${!!b.disabled}
       @click=${(ev: Event) => ev.stopPropagation()} @wa-select=${(ev: CustomEvent) => {
         ev.stopPropagation();
         const value = ev.detail?.item?.value ?? ev.detail?.value;
         if (value && value !== select.value) select.choose(value);
-      }}></ha-control-select-menu>`;
+      }}></ha-control-select-menu></div>`;
   }
 
   /** A key's text: a fan's mode beside its icon, or a heater's reading (with Off under it, and its arrow). */

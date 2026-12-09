@@ -234,13 +234,14 @@
     const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim();
     const bare = addFeature({ type: "custom:prusa-cameras", controls: ["crop"] }, {});
     await wait(100);
-    check("crop presets", keyNamed(bare, "crop")?.localName === "ha-control-select-menu" && keyNamed(bare, "crop").disabled === true,
-      `with no presets set up, the Crop selector cannot be used (${keyNamed(bare, "crop")?.getAttribute("title")})`);
+    const menuOf = (feature) => keyNamed(feature, "crop")?.querySelector("ha-control-select-menu");
+    check("crop presets", menuOf(bare)?.disabled === true,
+      `with no presets set up, the Crop selector cannot be used (${menuOf(bare)?.getAttribute("title")})`);
     const presetting = addFeature({ type: "custom:prusa-cameras", controls: ["crop", "custom_crop"],
       crops: [{ camera, bed: { left: 20, top: 40, width: 60, height: 40 },
         presets: [{ name: "Left half", left: 0, top: 0, width: 50, height: 100 }] }] }, {});
     await wait(100);
-    const cropKey = () => keyNamed(presetting, "crop");
+    const cropKey = () => menuOf(presetting);
     const cropOptions = cropKey().options.map((o) => o.label);
     check("crop presets", cropOptions.join() === "Uncropped,Bed,Left half" && cropKey().value === "uncropped", `the presets, the one in use chosen (${cropOptions})`);
     cropKey().choose("bed");
@@ -253,9 +254,12 @@
     keyNamed(presetting, "custom_crop").click();
     await wait(50);
     check("crop presets", cropKey().value === "bed", "and goes back to it");
-    const selectBox = cropKey().getBoundingClientRect(), customBox = keyNamed(presetting, "custom_crop").getBoundingClientRect();
-    check("crop presets", !cropKey().querySelector("ha-icon") && Math.abs(selectBox.width - customBox.width) < 1,
-      `words only, and as wide as the key beside it, on the half-width boundary (${selectBox.width} / ${customBox.width}px)`);
+    const cellOf = (key) => keyNamed(presetting, key).closest(".row");
+    const rowsBox = presetting.shadowRoot.querySelector(".rows").getBoundingClientRect();
+    const [cropCell, customCell] = ["crop", "custom_crop"].map((key) => cellOf(key).getBoundingClientRect());
+    check("crop presets", !cropKey().querySelector("ha-icon") && cellOf("crop") !== cellOf("custom_crop")
+      && Math.abs(cropCell.width - customCell.width) < 1 && Math.abs(cropCell.left - rowsBox.left) < 1 && Math.abs(customCell.right - rowsBox.right) < 1,
+      `words only, in a cell of its own: the selector and the key each half the width, as the xTool card's (${cropCell.width} / ${customCell.width}px)`);
 
     // The setup, in the feature's editor: the bed and presets marked by taps around them, then Done; a preset is then named
     const setupForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");

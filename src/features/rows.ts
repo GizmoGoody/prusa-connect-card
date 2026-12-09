@@ -19,13 +19,20 @@ const itemMin = (el: Element): number => Number((el as HTMLElement).dataset.min)
  * lines, and its rows grow to fill what is left (data-fill).
  */
 export function fitRow(row: HTMLElement): void {
+  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+  const container = row.parentElement;
+  const shown = [...row.children].filter((item) => !(item as HTMLElement).hidden);
+  // A cell of a feature's sections: half the width, or the whole width when its items do not fit in half
+  const sections = !!container?.classList.contains("sections");
+  if (sections && container!.clientWidth) {
+    const half = (container!.clientWidth - (parseFloat(getComputedStyle(container!).columnGap) || 0)) / 2;
+    const need = shown.reduce((sum, item) => sum + itemMin(item), 0) + Math.max(0, shown.length - 1) * gap;
+    row.classList.toggle("whole", need > half + 0.5);
+  }
   const width = row.clientWidth;
   if (!width) return;
-  const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
   const beside = Number(getComputedStyle(row).getPropertyValue("--prusa-lines")) || 0;
-  const container = row.parentElement;
-  const lone = !container || container.querySelectorAll(":scope > .row").length === 1;
-  const shown = [...row.children].filter((item) => !(item as HTMLElement).hidden);
+  const lone = !sections && (!container || container.querySelectorAll(":scope > .row").length === 1);
   const count = shown.length;
   container?.toggleAttribute("data-fill", beside > 0);
   // A row of keys or fields alone in its feature wraps to match; a slider stays on its line
@@ -71,7 +78,11 @@ export function fitRow(row: HTMLElement): void {
 
 /** A feature's own lines (rows, each wrapped as it needs), not counting those it takes to match the feature beside it. */
 export function linesOf(feature: ParentNode): number {
-  return [...feature.querySelectorAll<HTMLElement>(".row")].reduce((sum, row) => sum + (Number(row.dataset.lines) || 1), 0);
+  const rows = [...feature.querySelectorAll<HTMLElement>(".row")];
+  // Cells side by side are one line
+  const sections = rows.filter((row) => row.parentElement?.classList.contains("sections"));
+  const lines = new Set(sections.map((row) => row.offsetTop)).size;
+  return lines + rows.filter((row) => !sections.includes(row)).reduce((sum, row) => sum + (Number(row.dataset.lines) || 1), 0);
 }
 
 /** Fits rows now and whenever their width changes. */
@@ -113,8 +124,16 @@ export const rowStyles = css`
   .row [data-dropped] { display: none !important; }
   .row .key { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.key)}px; }
   .row .slide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.slider)}px; }
-  /* A key's padding is its least size, so a selector starts from the same, to be as wide as a key */
-  .row .select { flex: 1 1 calc(2 * var(--prusa-key-padding, 4px)); min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
+  .row .slide.select { min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
+  /* Rows in cells of two columns, as the xTool card's camera controls (see fitRow):
+     as far apart as Home Assistant's feature grid sets features, its column gap */
+  .rows.sections {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    row-gap: var(--ha-card-feature-gap, 12px);
+    column-gap: var(--feature-column-gap, var(--ha-card-feature-column-gap, var(--ha-card-feature-gap, 12px)));
+  }
+  .rows.sections > .row { min-width: 0; }
+  .rows.sections > .row.whole { grid-column: 1 / -1; }
   .row .field { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.field)}px; }
   .row .field.readout.wide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.wide)}px; }
 `;
