@@ -77,7 +77,7 @@ export class PrusaCropSetup extends LitElement {
     const marked = this._mode === "name" ? this._marked : boxOf(points);
     return html`
       <h3>Crop presets</h3>
-      <p>Areas of this camera's view that the Crop key on the card can zoom to.</p>
+      <p>Areas of this camera's view that the Crop key can zoom to.</p>
       <ul>
         <li><b>Calibrate bed</b>: Outline the bed in the view below to add Bed to the Crop key.</li>
         <li><b>Add preset</b>: Outline any other area, such as one side of the bed, and give it a name.</li>
