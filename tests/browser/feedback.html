@@ -154,8 +154,8 @@
     await wait(300);
     const coloredPair = deep(colored.shadowRoot, '[data-key="tool_1_nozzle_temperature_and_target"]');
     const coloredGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
-    check("H-7 colors", coloredPair?.style.getPropertyValue("--prusa-reading") === "#4caf50" && coloredGraph?.entities[0].color === "#4caf50",
-      `a color given in the history is the field's too (${coloredPair?.style.getPropertyValue("--prusa-reading")}, ${coloredGraph?.entities[0].color})`);
+    check("H-7 colors", coloredPair?.style.getPropertyValue("--prusa-reading") === "#4caf50" && coloredGraph?.entities.find((e) => e.color)?.color === "#4caf50",
+      `a color given in the history is the field's too (${coloredPair?.style.getPropertyValue("--prusa-reading")}, ${coloredGraph?.entities.find((e) => e.color)?.color})`);
 
     // The history's editor: Home Assistant's own fields; Hours to show takes any number, and can be left empty
     const historyForm = customElements.get("prusa-history").editor(hass, "sensor.office_core_one_state");
