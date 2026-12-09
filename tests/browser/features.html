@@ -198,7 +198,7 @@
     keyNamed(cropping, "custom_crop").click();
     await wait(50);
     const hint = () => cropping.shadowRoot.querySelector(".hint").textContent;
-    check("crop", /Tap points around/.test(hint()) && keyNamed(cropping, "custom_crop").getAttribute("aria-label").includes("Done"),
+    check("crop", /Tap around/.test(hint()) && keyNamed(cropping, "custom_crop").getAttribute("aria-label").includes("Done"),
       `asks for points around the part, and the key becomes Done (${hint()})`);
     const shot = cropping.shadowRoot.querySelector(".shot");
     const box = cropping.shadowRoot.querySelector(".view").getBoundingClientRect();
@@ -223,40 +223,46 @@
     check("crop", image.style.transform === "", `Crop off: the whole picture (${image.style.transform})`);
     keyNamed(cropping, "custom_crop").click();
     await wait(50);
-    check("crop", /Tap points around/.test(hint()), "Crop on again: a new crop is chosen");
+    check("crop", /Tap around/.test(hint()), "Crop on again: a new crop is chosen");
     keyNamed(cropping, "custom_crop").click();
     await wait(50);
     check("crop", hint() === "" && image.style.transform === "" && keyNamed(cropping, "custom_crop").getAttribute("aria-pressed") === "false",
       "Done with no points goes back");
 
-    // Crop presets: the Crop key shows the preset, a tap lists them (Uncropped, Bed once calibrated, those made in the editor)
+    // Crop presets: the Crop key is a selector of the presets (Uncropped, Bed once calibrated, those made in the editor)
     const camera = "camera.office_core_one_camera_chamber";
     const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim();
-    const presetting = addFeature({ type: "custom:prusa-cameras", controls: ["crop", "custom_crop"],
-      crops: { [camera]: { bed: [[0.2, 0.8], [0.8, 0.8], [0.7, 0.4], [0.3, 0.4]], presets: [{ name: "Left half", x: 0, y: 0, w: 0.5, h: 1 }] } } }, {});
+    const bare = addFeature({ type: "custom:prusa-cameras", controls: ["crop"] }, {});
     await wait(100);
-    const cropLabel = () => keyNamed(presetting, "crop").getAttribute("aria-label");
-    check("crop presets", /^Crop: Uncropped/.test(cropLabel()) && textOf(keyNamed(presetting, "crop")) === "", `the Crop key is Uncropped at first, its icon alone with Show: Icons (${cropLabel()})`);
-    keyNamed(presetting, "crop").click();
-    await wait(50);
-    const listed = keysOf(presetting);
-    check("crop presets", listed.join() === "preset_uncropped,preset_bed,preset_preset:Left half", `a tap lists the presets in place of the keys (${listed})`);
-    keyNamed(presetting, "preset_bed").click();
+    check("crop presets", keyNamed(bare, "crop").querySelector("select")?.disabled === true,
+      `with no presets set up, the Crop key cannot be used (${keyNamed(bare, "crop").getAttribute("aria-label")})`);
+    const presetting = addFeature({ type: "custom:prusa-cameras", controls: ["crop", "custom_crop"],
+      crops: [{ camera, bed: [{ left: 20, top: 80 }, { left: 80, top: 80 }, { left: 70, top: 40 }, { left: 30, top: 40 }],
+        presets: [{ name: "Left half", left: 0, top: 0, width: 50, height: 100 }] }] }, {});
+    await wait(100);
+    const cropKey = () => keyNamed(presetting, "crop");
+    const menu = () => cropKey().querySelector("select");
+    check("crop presets", /^Crop: Uncropped/.test(cropKey().getAttribute("aria-label")) && !cropKey().querySelector(":scope > span"),
+      `Uncropped at first, its icon alone with Show: Icons (${cropKey().getAttribute("aria-label")})`);
+    const cropOptions = [...menu().options].map((o) => o.textContent.trim());
+    check("crop presets", cropOptions.join() === "Uncropped,Bed,Left half" && menu().value === "uncropped", `a selector of the presets, the one in use chosen (${cropOptions})`);
+    menu().value = "bed";
+    menu().dispatchEvent(new Event("change"));
     await wait(50);
     const bedZoom = presetting.shadowRoot.querySelector("hui-image").style.transform;
-    check("crop presets", /^Crop: Bed/.test(cropLabel()) && /scale\(1\.5/.test(bedZoom) && keysOf(presetting).includes("custom_crop"),
-      `choosing Bed zooms to the bed and the keys come back (${bedZoom})`);
+    check("crop presets", /^Crop: Bed/.test(cropKey().getAttribute("aria-label")) && menu().value === "bed" && /scale\(1\.5/.test(bedZoom),
+      `choosing Bed zooms to the bed (${bedZoom})`);
     keyNamed(presetting, "custom_crop").click();
     await wait(50);
-    check("crop presets", presetting.shadowRoot.querySelector("hui-image").style.transform === bedZoom, "Custom crop shows the preset until two corners are tapped");
+    check("crop presets", presetting.shadowRoot.querySelector("hui-image").style.transform === bedZoom, "Custom crop shows the preset until an area is marked");
     keyNamed(presetting, "custom_crop").click();
     await wait(50);
-    check("crop presets", /^Crop: Bed/.test(cropLabel()), "and goes back to it");
+    check("crop presets", /^Crop: Bed/.test(cropKey().getAttribute("aria-label")), "and goes back to it");
     const named = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], show: "both" }, {});
     await wait(100);
-    check("crop presets", textOf(keyNamed(named, "crop")) === "Uncropped", `with names shown, the key shows the preset's name (${textOf(keyNamed(named, "crop"))})`);
+    check("crop presets", textOf(keyNamed(named, "crop").querySelector(":scope > span")) === "Uncropped", `with names shown, the key shows the preset's name (${textOf(keyNamed(named, "crop").querySelector(":scope > span"))})`);
 
-    // The setup, in the feature's editor: four taps calibrate the bed, two add a preset
+    // The setup, in the feature's editor: the bed and presets marked by taps around them, then Done; a preset is then named
     const setupForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
     const setupEditor = document.createElement("prusa-feature-editor");
     let setupFired;
@@ -272,24 +278,47 @@
     const pressSetup = (text) => buttons().find((b) => b.textContent.trim() === text)?.click();
     const pictureBox = () => (setup.shadowRoot.querySelector("hui-image") ?? setup.shadowRoot.querySelector(".picture")).getBoundingClientRect();
     const tapSetup = (x, y) => { const r = pictureBox(); setup.shadowRoot.querySelector(".picture").dispatchEvent(new MouseEvent("click", { clientX: r.left + x * r.width, clientY: r.top + y * r.height, bubbles: true })); };
+    const entry = () => setupFired?.crops?.find((e) => e.camera === camera);
     pressSetup("Calibrate bed");
     await wait(50);
-    check("crop setup", /points around the bed/.test(setup.shadowRoot.querySelector(".hint")?.textContent ?? ""), "it asks for points around the bed, in any order");
+    check("crop setup", /Tap around the bed/.test(setup.shadowRoot.querySelector(".hint")?.textContent ?? ""), "it asks for taps around the bed, in any order");
     for (const [x, y] of [[0.8, 0.3], [0.1, 0.9], [0.2, 0.3], [0.9, 0.9], [0.5, 1.2]]) { tapSetup(x, y); await wait(20); }
     pressSetup("Undo the last point");
     await wait(20);
     pressSetup("Done");
     await wait(20);
-    const bed = setupFired?.crops?.[camera]?.bed;
-    check("crop setup", bed?.length === 4 && Math.abs(bed[1][0] - 0.1) < 0.02 && Math.abs(bed[2][1] - 0.3) < 0.02, `the points tapped, then Done, save the bed (${JSON.stringify(bed)})`);
-    pressSetup("Add preset");
+    const bed = entry()?.bed;
+    check("crop setup", bed?.length === 4 && Math.abs(bed[1].left - 10) < 2 && Math.abs(bed[2].top - 30) < 2,
+      `the points tapped, then Done, save the bed, in percentages (${JSON.stringify(bed)})`);
+    const addPreset = async (name, [a, b]) => {
+      pressSetup("Add preset");
+      await wait(50);
+      tapSetup(...a); await wait(20); tapSetup(...b); await wait(20);
+      pressSetup("Done");
+      await wait(50);
+      const field = setup.shadowRoot.querySelector(".naming ha-textfield");
+      if (field) {
+        field.value = name;
+        field.dispatchEvent(new Event("input"));
+        await wait(20);
+        pressSetup("Save");
+        await wait(50);
+      }
+      return !!field;
+    };
+    const asked = await addPreset("Front", [[0.5, 0.2], [0.9, 0.6]]);
+    let made = entry()?.presets;
+    check("crop setup", asked && made?.length === 1 && made[0].name === "Front" && Math.abs(made[0].width - 40) < 2 && entry().bed,
+      `Done asks for the preset's name, and the preset is saved, the bed kept (${JSON.stringify(made)})`);
+    await addPreset("Back", [[0.1, 0.1], [0.4, 0.4]]);
+    made = entry()?.presets;
+    check("crop setup", made?.map((p) => p.name).join() === "Front,Back", `a second preset is added beside the first (${made?.map((p) => p.name)})`);
+    const setupRows = () => [...setup.shadowRoot.querySelectorAll(".row")];
+    check("crop setup", setupRows().length === 3 && setupRows().every((r) => r.querySelector("ha-icon-button")), "the bed and each preset are listed, each with Delete");
+    setupRows()[1].querySelector("ha-icon-button").click();
     await wait(50);
-    tapSetup(0.5, 0.2); await wait(20); tapSetup(0.9, 0.6); await wait(20);
-    pressSetup("Done");
-    await wait(20);
-    const made = setupFired?.crops?.[camera]?.presets;
-    check("crop setup", made?.length === 1 && made[0].name === "Preset 1" && Math.abs(made[0].w - 0.4) < 0.02 && setupFired.crops[camera].bed,
-      `two points, then Done, add a named preset, the bed kept (${JSON.stringify(made)})`);
+    check("crop setup", entry()?.presets?.map((p) => p.name).join() === "Back", "Delete removes the preset");
+    check("crop setup", !/'y'|"y"/.test(JSON.stringify(setupFired.crops)) && Array.isArray(setupFired.crops), "the configuration is a list of cameras, with named numbers");
     check("cameras, another camera", customElements.get("prusa-cameras").supports(), "offered for every printer");
     const camerasForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
     check("cameras, editor", camerasForm.schema[0].name === "cameras" && camerasForm.schema[0].selector.entity.domain === "camera"

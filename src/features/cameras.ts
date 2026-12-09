@@ -3,9 +3,9 @@
 // Assistant's own hui-image, the element its picture cards show a camera
 // with: snapshots it refreshes itself (Auto), or the camera's live stream
 // (Live), filling its box as the xTool card's does (cover). Crop, as the
-// xTool card's: the key shows the crop preset shown (Uncropped, Bed once
-// the camera is calibrated, and the presets made in the feature's editor;
-// see crops.ts), and a tap lists them to choose another. Custom crop: points
+// xTool card's: a selector of the crop presets (Uncropped, Bed once the
+// camera is calibrated, and the presets made in the feature's editor; see
+// crops.ts), showing the one in use. Custom crop: points
 // tapped around the part to show, in any order, then Done (the same key),
 // as presets are marked in the editor; it stays until it is turned off. Both
 // are kept in this browser's memory until the page is reloaded (the camera
@@ -71,7 +71,7 @@ export class PrusaCameras extends PrusaFeature {
         },
         {
           name: "controls", label: "Controls",
-          helper: "Crop: shows the crop preset in use; a tap lists the presets to choose another (set them up under Crop presets, below). Custom crop: tap points around the part of the picture to show, in any order, then tap Done; tap Custom crop again to go back. The choice lasts in this browser until the page is reloaded.",
+          helper: "Crop: choose a crop preset (set them up under Crop presets, below). Custom crop: tap around the area to show, in any order, then tap Done; tap Custom crop again to go back. The choice lasts in this browser until the page is reloaded.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
@@ -93,7 +93,7 @@ export class PrusaCameras extends PrusaFeature {
       }),
       // Crop presets: the bed's corners and the presets of each camera, on its picture
       extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass}
-        .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own} .crops=${config.crops ?? {}}
+        .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own} .config=${config}
         @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}></prusa-crop-setup>`,
     };
   }
@@ -138,8 +138,6 @@ export class PrusaCameras extends PrusaFeature {
   private _area?: Place & { width: number; height: number };
   private _down?: { x: number; y: number };
   private _tapped = false;
-  // The crop presets are listed in place of the keys, to choose one
-  private _listing = false;
   private _loading = false;
   private _watchedRoot?: ShadowRoot;
 
@@ -206,15 +204,6 @@ export class PrusaCameras extends PrusaFeature {
     const current = this._camera;
     const nameOf = (c: Camera) => entityName(moment.hass, c.entityId) ?? c.id;
     const shortOf = (c: Camera) => nameOf(c).replace(/^Camera\s+/i, "");
-    // Choosing a crop preset: the presets, in place of the keys; the one shown is pressed
-    if (this._listing && current) {
-      const custom = CROPPING.has(current);
-      const shown = this._preset();
-      return [this._presets().map((p) => ({
-        key: `preset_${p.id}`, text: p.name, label: `Crop: ${p.name}`, pressed: !custom && p.id === shown?.id,
-        action: () => this._choosePreset(p.id),
-      }))];
-    }
     const keys: Record<string, () => Item[]> = {
       camera_buttons: () => (cameras.length < 2 ? [] : cameras.map((c) => ({
         key: c.entityId, entity: c.entityId, label: nameOf(c), text: shortOf(c),
@@ -231,13 +220,18 @@ export class PrusaCameras extends PrusaFeature {
           action: () => next && this._pick(next.entityId),
         }];
       },
-      // The crop preset shown; a tap lists the presets
+      // A selector of the crop presets, showing the one in use (Custom while a custom crop shows)
       crop: () => {
         if (!current) return [];
-        const name = CROPPING.has(current) && CROPS.has(current) ? "Custom" : this._preset()?.name ?? "Uncropped";
+        const presets = this._presets();
+        const custom = CROPPING.has(current) && CROPS.has(current);
+        const shown = custom ? { id: "custom", name: "Custom" } : this._preset() ?? presets[0];
+        const none = presets.length < 2;
         return [{
-          key: "crop", icon: "mdi:crop", text: name, pressed: false, disabled: !this._usable(current),
-          label: `Crop: ${name}. Tap to choose another`, action: () => this._listPresets(),
+          key: "crop", icon: "mdi:crop", text: shown.name, pressed: false, disabled: none || !this._usable(current),
+          label: none ? "Crop: Uncropped. Add crop presets in this feature's editor" : `Crop: ${shown.name}`,
+          menu: [...(custom ? [{ value: "custom", label: "Custom" }] : []), ...presets.map((p) => ({ value: p.id, label: p.name }))],
+          chosen: shown.id, choose: (id: string) => id !== "custom" && this._choosePreset(id),
         }];
       },
       // On: points tapped on the picture, then Done, choose a crop of its own, until it is turned off
@@ -246,7 +240,7 @@ export class PrusaCameras extends PrusaFeature {
         if (this._choosing) {
           return [{
             key: "custom_crop", icon: "mdi:check", text: "Done", pressed: true, disabled: !this._usable(current),
-            label: "Custom crop: tap points around the part to show, then tap Done", action: () => this._toggleCropping(),
+            label: "Custom crop: tap around the area to show, then tap Done", action: () => this._toggleCropping(),
           }];
         }
         const on = CROPPING.has(current);
@@ -268,14 +262,13 @@ export class PrusaCameras extends PrusaFeature {
       this._pictureAt = undefined;
       this._marks = [];
       this._area = undefined;
-      this._listing = false;
     }
     const rows = super.render();
     this._showNothing(cameras.length === 0);
     const image = this._showCamera();
     const choosing = this._choosing;
     const marks = this._marks;
-    const hint = !choosing ? "" : marks.length < 2 ? "Tap points around the part to show, in any order, then tap Done"
+    const hint = !choosing ? "" : marks.length < 2 ? "Tap around the area to show, in any order, then tap Done"
       : `${marks.length} points. Tap more, or tap Done`;
     const area = this._area;
     const label = this._camera ? `${entityName(this._hass, this._camera) ?? "Camera"}: ${CROPPING.has(this._camera) ? "crop" : "open"}` : "";
@@ -330,12 +323,7 @@ export class PrusaCameras extends PrusaFeature {
     else moreInfo(this, this._camera);
   }
 
-  private _listPresets(): void {
-    this._listing = true;
-    this.requestUpdate();
-  }
-
-  /** A crop preset chosen: shown in place of a custom crop, and the keys come back. */
+  /** A crop preset chosen: shown in place of a custom crop. */
   private _choosePreset(id: string): void {
     const camera = this._camera!;
     CHOSEN.set(camera, id);
@@ -343,7 +331,6 @@ export class PrusaCameras extends PrusaFeature {
     CROPS.delete(camera);
     this._marks = [];
     this._area = undefined;
-    this._listing = false;
     this.requestUpdate();
   }
 

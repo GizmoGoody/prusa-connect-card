@@ -1,29 +1,35 @@
-// Crop presets, set up in the cameras feature's editor on the camera's own
-// picture (Home Assistant's hui-image, the whole picture). Calibrate bed and
-// Add preset are marked the same way as a custom crop on the dashboard:
-// points tapped around the part, in any order, then Done (see
-// features/crops.ts). The bed gives the Bed preset; a preset is named in the
-// list below, where it can be renamed or deleted. Fires crops-changed with
-// the feature's new `crops`.
+// Crop presets, set up in the cameras feature's editor on the camera's
+// whole view (Home Assistant's hui-image). Calibrate bed and Add preset are
+// marked the same way as a custom crop on the dashboard: points tapped
+// around the area, in any order, then Done (see features/crops.ts). The bed
+// gives the Bed preset; a preset is named once it is marked. Both are listed
+// below the view, where a preset can be renamed, and either deleted. Fires
+// crops-changed with the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, outline, rounded, type Point } from "../features/crops";
+import { boxOf, cameraCrops, outline, withCameraCrops, type CameraCrops, type Crop, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
-type Mode = "idle" | "bed" | "preset";
+type Mode = "idle" | "bed" | "preset" | "name";
+// Names the Crop key gives its own presets
+const RESERVED = ["uncropped", "bed", "custom"];
 
 export class PrusaCropSetup extends LitElement {
   static override properties = {
-    hass: { attribute: false }, cameras: { attribute: false }, crops: { attribute: false },
-    _camera: { state: true }, _mode: { state: true }, _points: { state: true },
+    hass: { attribute: false }, cameras: { attribute: false }, config: { attribute: false },
+    _camera: { state: true }, _mode: { state: true }, _points: { state: true }, _name: { state: true },
   };
 
   hass?: HomeAssistant;
   cameras: string[] = [];
-  crops: Config = {};
+  /** The cameras feature's configuration, whose `crops` this sets up. */
+  config: Config = {};
   private _camera?: string;
   private _mode: Mode = "idle";
   private _points: Point[] = [];
+  // A preset marked, waiting for its name
+  private _marked?: Crop;
+  private _name = "";
   private _image?: Image;
   private _loading = false;
 
@@ -31,6 +37,8 @@ export class PrusaCropSetup extends LitElement {
     :host { display: block; margin-top: 24px; }
     h3 { margin: 0 0 4px; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
     p { margin: 0 0 12px; color: var(--secondary-text-color); }
+    ul { margin: 0 0 12px; padding-inline-start: 20px; color: var(--secondary-text-color); }
+    li { margin-bottom: 4px; }
     .picture { position: relative; border-radius: var(--ha-card-border-radius, 12px); overflow: hidden; background: #111; touch-action: manipulation; }
     .picture.tapping { cursor: crosshair; }
     .picture hui-image { display: block; }
@@ -39,11 +47,11 @@ export class PrusaCropSetup extends LitElement {
     .preset { fill: none; stroke: var(--warning-color, #ff9800); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
     .point { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
     .hint { margin: 8px 0; color: var(--primary-text-color); }
-    ul { margin: 0 0 12px; padding-inline-start: 20px; color: var(--secondary-text-color); }
-    li { margin-bottom: 4px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
-    .preset-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .preset-row ha-form { flex: 1 1 auto; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 16px; }
+    .naming ha-textfield { flex: 1 1 200px; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .row ha-textfield, .row .name { flex: 1 1 auto; }
+    .row .name { padding: 0 16px; }
   `;
 
   /** The camera set up: the one chosen, or the feature's first. */
@@ -51,26 +59,30 @@ export class PrusaCropSetup extends LitElement {
     return this._camera && this.cameras.includes(this._camera) ? this._camera : this.cameras[0];
   }
 
+  private get _crops(): CameraCrops {
+    return cameraCrops(this.config, this._shown ?? "");
+  }
+
   protected override render(): TemplateResult | typeof nothing {
     const camera = this._shown;
     if (!this.hass || !camera) return nothing;
-    const { bed, presets } = cameraCrops(this.crops, camera);
+    const { bed, presets } = this._crops;
     const image = this._imageOf(camera);
     const points = this._points;
-    const marking = this._mode !== "idle";
+    const marking = this._mode === "bed" || this._mode === "preset";
     const counted = points.length ? ` ${points.length === 1 ? "1 point" : `${points.length} points`} so far.` : "";
     const hint = this._mode === "bed"
-      ? `Tap points around the bed, in any order: its corners, and where it runs out of the picture, the picture's edge. Then press Done.${counted}`
-      : this._mode === "preset" ? `Tap points around the part to show, in any order (two opposite corners are enough). Then press Done.${counted}` : "";
-    const marked = boxOf(points);
+      ? `Tap around the bed, in any order: its corners and, where the bed leaves the view, the edge of the view. Then press Done.${counted}`
+      : this._mode === "preset" ? `Tap around the area to show, in any order (two opposite corners are enough). Then press Done.${counted}` : "";
+    const marked = this._mode === "name" ? this._marked : boxOf(points);
     return html`
       <h3>Crop presets</h3>
-      <p>The parts of this camera's picture that the Crop key on the card can zoom to. It always offers Uncropped, the whole picture.</p>
+      <p>Areas of this camera's view that the Crop key on the card can zoom to.</p>
       <ul>
-        <li><b>Calibrate bed</b>: mark the bed on the picture below, and the Crop key offers Bed.</li>
-        <li><b>Add preset</b>: mark any other part, such as one side of the bed, then name it in the list below.</li>
+        <li><b>Calibrate bed</b>: Outline the bed in the view below to add Bed to the Crop key.</li>
+        <li><b>Add preset</b>: Outline any other area, such as one side of the bed, and give it a name.</li>
       </ul>
-      <p>Presets are saved with the card, for everyone who sees it.</p>
+      <p>Presets are saved with the card.</p>
       ${this.cameras.length > 1 ? html`<ha-form .hass=${this.hass} .data=${{ camera }}
         .schema=${[{ name: "camera", selector: select(this.cameras.map((id) => [id, entityName(this.hass, id) ?? id])) }]}
         .computeLabel=${() => "Camera"} @value-changed=${this._pickCamera}></ha-form>` : nothing}
@@ -81,28 +93,46 @@ export class PrusaCropSetup extends LitElement {
           ${presets.map((p) => svg`<rect class="preset" x=${p.x} y=${p.y} width=${p.w} height=${p.h}></rect>`)}
           ${marking && points.length > 1 ? svg`<polygon class="bed" points=${outline(points).map((p) => p.join(",")).join(" ")}></polygon>` : nothing}
           ${marked ? svg`<rect class="preset" x=${marked.x} y=${marked.y} width=${marked.w} height=${marked.h}></rect>` : nothing}
-          ${points.map((p) => svg`<circle class="point" cx=${p[0]} cy=${p[1]} r="0.008"></circle>`)}
+          ${marking ? points.map((p) => svg`<circle class="point" cx=${p[0]} cy=${p[1]} r="0.008"></circle>`) : nothing}
         </svg>
       </div>
       ${hint ? html`<div class="hint">${hint}</div>` : nothing}
-      <div class="actions">
-        ${this._mode === "idle" ? html`
-          <ha-button @click=${() => this._start("bed")}>${bed ? "Calibrate bed again" : "Calibrate bed"}</ha-button>
-          <ha-button @click=${() => this._start("preset")}>Add preset</ha-button>
-          ${bed ? html`<ha-button @click=${this._forgetBed}>Forget the bed</ha-button>` : nothing}`
-        : html`
-          <ha-button ?disabled=${!marked} @click=${this._done}>Done</ha-button>
-          <ha-button appearance="plain" ?disabled=${!points.length} @click=${this._undo}>Undo the last point</ha-button>
-          <ha-button appearance="plain" @click=${() => this._start("idle")}>Cancel</ha-button>`}
-      </div>
-      ${presets.map((p, i) => html`<div class="preset-row">
-        <ha-form .hass=${this.hass} .data=${{ name: p.name }} .schema=${[{ name: "name", selector: { text: {} } }]}
-          .computeLabel=${() => "Preset name"} @value-changed=${(ev: CustomEvent) => this._rename(i, ev.detail.value.name)}></ha-form>
-        <ha-button @click=${() => this._delete(i)}>Delete</ha-button>
+      ${this._actions(!!bed, !!marked, points.length > 0)}
+      ${bed ? html`<div class="row"><span class="name">Bed</span>
+        <ha-icon-button .label=${"Delete Bed"} @click=${this._deleteBed}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button></div>` : nothing}
+      ${presets.map((p, i) => html`<div class="row">
+        <ha-textfield label="Name" .value=${p.name} @change=${(ev: Event) => this._rename(i, ev.target as HTMLInputElement)}></ha-textfield>
+        <ha-icon-button .label=${`Delete ${p.name}`} @click=${() => this._delete(i)}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button>
       </div>`)}`;
   }
 
-  /** Home Assistant's image of the camera: the whole picture, as its picture cards load it. */
+  private _actions(calibrated: boolean, marked: boolean, tapped: boolean): TemplateResult {
+    if (this._mode === "idle") {
+      return html`<div class="actions">
+        <ha-button @click=${() => this._start("bed")}>${calibrated ? "Calibrate bed again" : "Calibrate bed"}</ha-button>
+        <ha-button @click=${() => this._start("preset")}>Add preset</ha-button>
+      </div>`;
+    }
+    if (this._mode === "name") {
+      const name = this._name.trim();
+      const taken = !this._free(name);
+      return html`<div class="actions naming">
+        <ha-textfield label="Preset name" .value=${this._name}
+          .validationMessage=${taken ? "Another preset has this name" : ""} .invalid=${taken}
+          @input=${(ev: Event) => (this._name = (ev.target as HTMLInputElement).value)}
+          @keydown=${(ev: KeyboardEvent) => ev.key === "Enter" && this._addPreset()}></ha-textfield>
+        <ha-button ?disabled=${!name || taken} @click=${this._addPreset}>Save</ha-button>
+        <ha-button appearance="plain" @click=${() => this._start("idle")}>Cancel</ha-button>
+      </div>`;
+    }
+    return html`<div class="actions">
+      <ha-button ?disabled=${!marked} @click=${this._done}>Done</ha-button>
+      <ha-button appearance="plain" ?disabled=${!tapped} @click=${this._undo}>Undo the last point</ha-button>
+      <ha-button appearance="plain" @click=${() => this._start("idle")}>Cancel</ha-button>
+    </div>`;
+  }
+
+  /** Home Assistant's image of the camera: the whole view, as its picture cards load it. */
   private _imageOf(camera: string): Image | undefined {
     if (!customElements.get("hui-image")) {
       if (!this._loading) {
@@ -130,14 +160,16 @@ export class PrusaCropSetup extends LitElement {
   private _start(mode: Mode): void {
     this._mode = mode;
     this._points = [];
+    this._marked = undefined;
+    this._name = "";
   }
 
-  /** A tap on the picture, as shares of its width and height, while the bed or a preset is marked. */
+  /** A tap in the view, as shares of its width and height (on its edge when just past it), while the bed or a preset is marked. */
   private _tap = (ev: MouseEvent) => {
-    if (this._mode === "idle") return;
+    if (this._mode !== "bed" && this._mode !== "preset") return;
     const box = (this._image ?? (ev.currentTarget as HTMLElement)).getBoundingClientRect();
     if (!box.width || !box.height) return;
-    const point = [(ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height].map((n) => rounded(Math.min(1, Math.max(0, n)))) as Point;
+    const point = [(ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height].map((n) => Math.min(1, Math.max(0, n))) as Point;
     this._points = [...this._points, point];
   };
 
@@ -145,42 +177,59 @@ export class PrusaCropSetup extends LitElement {
     this._points = this._points.slice(0, -1);
   };
 
-  /** Done: the bed's points are saved as they are; a preset is the box around its points, named in the list. */
-  private _done = () => {
-    const points = this._points;
-    const box = boxOf(points);
+  /** Done: the bed is saved; a preset is the box around its points, and asks for its name. */
+  private _done = async () => {
+    const box = boxOf(this._points);
     if (!box) return;
     if (this._mode === "bed") {
-      this._save({ bed: points });
-    } else {
-      const { presets } = cameraCrops(this.crops, this._shown!);
-      const crop = Object.fromEntries(Object.entries(box).map(([k, n]) => [k, rounded(n)]));
-      this._save({ presets: [...presets, { name: `Preset ${presets.length + 1}`, ...crop }] });
+      this._save({ ...this._crops, bed: this._points });
+      this._start("idle");
+      return;
     }
+    this._mode = "name";
+    this._marked = box;
+    this._points = [];
+    // The name field takes the keyboard as soon as it shows
+    await this.updateComplete;
+    (this.renderRoot.querySelector(".naming ha-textfield") as HTMLElement | null)?.focus();
+  };
+
+  /** Whether a name is free for a preset (not the Crop key's own, nor another preset's but the one renamed). */
+  private _free(name: string, except?: number): boolean {
+    const key = name.toLowerCase();
+    return !RESERVED.includes(key) && !this._crops.presets.some((p, i) => i !== except && p.name.toLowerCase() === key);
+  }
+
+  private _addPreset = () => {
+    const name = this._name.trim();
+    if (!this._marked || !name || !this._free(name)) return;
+    const crops = this._crops;
+    this._save({ ...crops, presets: [...crops.presets, { name, ...this._marked }] });
     this._start("idle");
   };
 
-  private _forgetBed = () => this._save({ bed: undefined });
+  private _deleteBed = () => this._save({ ...this._crops, bed: undefined });
 
-  private _rename(index: number, name: string): void {
-    const { presets } = cameraCrops(this.crops, this._shown!);
-    this._save({ presets: presets.map((p, i) => (i === index ? { ...p, name: name ?? "" } : p)) });
+  /** A preset renamed: kept unless the name is empty or taken, when the field shows the name again. */
+  private _rename(index: number, field: HTMLInputElement): void {
+    const name = field.value.trim();
+    const crops = this._crops;
+    if (!name || !this._free(name, index)) {
+      field.value = crops.presets[index].name;
+      return;
+    }
+    this._save({ ...crops, presets: crops.presets.map((p, i) => (i === index ? { ...p, name } : p)) });
   }
 
   private _delete(index: number): void {
-    const { presets } = cameraCrops(this.crops, this._shown!);
-    this._save({ presets: presets.filter((_, i) => i !== index) });
+    const crops = this._crops;
+    this._save({ ...crops, presets: crops.presets.filter((_, i) => i !== index) });
   }
 
-  /** The shown camera's bed or presets changed: the feature's crops, an empty camera left out. */
-  private _save(change: Partial<{ bed: Point[] | undefined; presets: Config[] }>): void {
-    const camera = this._shown!;
-    const entry: Config = { ...(this.crops[camera] ?? {}), ...change };
-    if (!entry.bed) delete entry.bed;
-    if (!entry.presets?.length) delete entry.presets;
-    const crops: Config = { ...this.crops, [camera]: entry };
-    if (!Object.keys(entry).length) delete crops[camera];
-    this.crops = crops;
-    fire(this, "crops-changed", { crops });
+  /** The shown camera's bed or presets changed: the feature's new crops. */
+  private _save(crops: CameraCrops): void {
+    const all = withCameraCrops(this.config, this._shown!, crops);
+    this.config = { ...this.config, crops: all };
+    fire(this, "crops-changed", { crops: all.length ? all : undefined });
   }
 }

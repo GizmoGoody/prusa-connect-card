@@ -25,8 +25,9 @@ export interface Item {
   spin?: number;
   alwaysText?: boolean;
   wide?: boolean;
-  // A key that opens a list
+  // A key that opens a list; with chosen, the list's option in use (a selector), else a list of actions
   menu?: { value: string; label: string }[];
+  chosen?: string;
   choose?: (value: string) => void;
   // A field: the control, the number entity it sets, and a pair's reading
   field?: string;

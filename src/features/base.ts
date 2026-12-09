@@ -404,8 +404,9 @@ export class PrusaFeature extends PrusaElement {
         aria-label=${b.label ?? ""} @click=${(ev: Event) => ev.stopPropagation()} @change=${(ev: Event) => {
           const menu = ev.target as HTMLSelectElement;
           b.choose?.(menu.value);
-          menu.value = "";
-        }}><option value="">${b.text}</option>${b.menu.map((o) => html`<option value=${o.value}>${o.label}</option>`)}</select></label>`;
+          if (b.chosen === undefined) menu.value = "";
+        }}>${b.chosen === undefined ? html`<option value="">${b.text}</option>` : nothing}${b.menu.map((o) =>
+          html`<option value=${o.value} ?selected=${o.value === b.chosen}>${o.label}</option>`)}</select></label>`;
     }
     return html`<button type="button" class="key" data-key=${b.key} data-min=${ITEM_MIN.key} data-color=${color} title=${b.label ?? ""}
       aria-label=${b.label ?? ""} aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)} ?disabled=${!!b.disabled}
