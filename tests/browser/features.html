@@ -149,19 +149,24 @@
     const graphCard = history.shadowRoot.querySelector("hui-history-graph-card");
     check("history", getComputedStyle(graphCard).display === "block" && graphCard.getBoundingClientRect().height === history.shadowRoot.querySelector(".graph").getBoundingClientRect().height, `the card fills the feature (${getComputedStyle(graphCard).display}, ${graphCard.getBoundingClientRect().height}px)`);
     check("history", graphConfig.entities.slice(1).map((e) => e.name).join() === "Nozzle,Nozzle target,Bed,Bed target", `short names in the legend (${graphConfig.entities.map((e) => e.name)})`);
-    check("history, timeline", graphConfig.entities[0].entity === "sensor.office_core_one_state",
+    check("history, entities", graphConfig.entities[0].entity === "sensor.office_core_one_state",
       `the printer's state as a timeline bar by default, on top (${graphConfig.entities[0].entity})`);
-    check("history, timeline", history.shadowRoot.querySelector(".graph").getBoundingClientRect().height > 240,
+    check("history, entities", history.shadowRoot.querySelector(".graph").getBoundingClientRect().height > 240,
       "the feature taller by its bar, so the graph keeps its height");
-    const timed = addFeature({ type: "custom:prusa-history", timeline: ["sensor.garage_xl_state", "sensor.office_core_one_state"] }, {});
+    const timed = addFeature({ type: "custom:prusa-history", entities: ["sensor.garage_xl_state", "sensor.office_core_one_tool_1_nozzle_temperature", "sensor.office_core_one_state"] }, {});
     await wait(100);
     const timedGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
-    check("history, timeline", timedGraph.entities.slice(0, 2).map((e) => e.entity).join() === "sensor.garage_xl_state,sensor.office_core_one_state"
-      && timedGraph.entities.length === 6, `any entities, in the order given (${timedGraph.entities.map((e) => e.entity)})`);
-    const bare = addFeature({ type: "custom:prusa-history", timeline: [] }, {});
+    check("history, entities", timedGraph.entities.map((e) => e.entity).join() === "sensor.garage_xl_state,sensor.office_core_one_tool_1_nozzle_temperature,sensor.office_core_one_state"
+      && timedGraph.entities[1].name === "Nozzle" && timedGraph.entities[1].color === "#fd5000", `any entities, in the order given, a heater named and colored (${JSON.stringify(timedGraph.entities)})`);
+    const legacy = addFeature({ type: "custom:prusa-history", entities: ["bed_temperature"] }, {});
     await wait(100);
-    const bareGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
-    check("history, timeline", bareGraph.entities.length === 4 && bare.shadowRoot.querySelector(".graph").getBoundingClientRect().height === 240, "none when emptied");
+    const legacyGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
+    check("history, entities", legacyGraph.entities.map((e) => e.entity).join() === "sensor.office_core_one_bed_temperature" && legacy.shadowRoot.querySelector(".graph").getBoundingClientRect().height === 240,
+      `a heater's short id still works; no bars, no extra height (${legacyGraph.entities.map((e) => e.entity)})`);
+    const historyEditor = customElements.get("prusa-history").editor(makeHass(), "sensor.office_core_one_state");
+    const shownList = historyEditor.data({}).entities;
+    check("history, entities", historyEditor.schema[0].selector.entity?.multiple && shownList[0] === "sensor.office_core_one_state" && shownList.includes("number.office_core_one_bed_target_temperature"),
+      `the editor lists every entity shown, any entity can be added (${shownList})`);
     const xlHistory = addFeature({ type: "custom:prusa-history" }, { entityId: "sensor.garage_xl_state" });
     await wait(100);
     const xlGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();

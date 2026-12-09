@@ -1,10 +1,11 @@
-// Prusa history: Home Assistant's own history graph card of the heaters'
-// readings and targets, and a timeline of any other entities (the
-// printer's state by default) above it on the same hours, with its options (hours_to_show, expand_legend,
-// min_y_axis, max_y_axis, fit_y_data) in the same editor
-// fields as its own editor, each heater in its color (Prusa Connect's
-// palette, or the one given under Colors) and its target the same color
-// dimmed, each line named short in the legend. The graph zooms and pans as
+// Prusa history: Home Assistant's own history graph card of any entities,
+// as its own entities list takes them (the printer's state and each
+// heater's reading and target by default): those without a unit are bars
+// above the graph, on the same hours. Its options (hours_to_show,
+// expand_legend, min_y_axis, max_y_axis, fit_y_data) are in the same editor
+// fields as its own editor. Each heater is in its color (Prusa Connect's
+// palette, or the one given under Colors), its target the same color
+// dimmed, each named short in the legend. The graph zooms and pans as
 // Home Assistant's does (pinch or scroll, and drag).
 import { css, html, type TemplateResult } from "lit";
 import { entityName, type Config, type HomeAssistant } from "../ha";
@@ -20,9 +21,19 @@ const DEFAULT_HOURS = 1;
 
 const hoursOf = (c: Config): number => (Number(c.hours_to_show) > 0 ? Number(c.hours_to_show) : DEFAULT_HOURS);
 
-// The timeline's entities: as given, or the printer's state (the card's entity)
-const timelineOf = (c: Config, entityId?: string): string[] =>
-  Array.isArray(c.timeline) ? c.timeline.filter((id: unknown) => typeof id === "string") : entityId ? [entityId] : [];
+/**
+ * The entities shown, in order: as given (an entity id, an entry with one,
+ * or a heater's short id, as the feature once took them), or the printer's
+ * state (the card's entity) and each heater's reading and target.
+ */
+const entitiesOf = (c: Config, device: Device, entityId?: string): string[] => {
+  if (!Array.isArray(c.entities)) {
+    return [entityId, ...PrusaHistory.controlIds(device).map((id) => device.roles[id])].filter((id): id is string => !!id);
+  }
+  return c.entities
+    .map((e: unknown) => (typeof e === "string" ? device.roles[e] ?? e : (e as { entity?: string })?.entity))
+    .filter((id: unknown): id is string => typeof id === "string" && id.includes("."));
+};
 
 // The graph's height (px), and each timeline bar's with the gap above the timeline
 const GRAPH_HEIGHT = 240;
@@ -33,24 +44,21 @@ export class PrusaHistory extends PrusaElement {
   static override label = "History";
   static override pickerName = "Prusa history";
   static override controlsKey = "entities";
-  static override form = { label: "Entities" };
 
   static override controlIds(device: Device): string[] {
     return heaterIds(device).flatMap((reading) => [reading, targetOf(reading)]);
   }
 
-  /** The editor: the lines shown, then Home Assistant's history graph options as its own editor has them, then Colors and the layout. */
+  /** The editor: the entities shown, then Home Assistant's history graph options as its own editor has them, then Colors and the layout. */
   static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {
-    const base = super.editor(hass, entityId);
     const device = deviceOf(hass, entityId);
     const heaters = heaterIds(device);
     return {
-      pending: base.pending,
+      pending: this.pendingOf(device),
       schema: [
-        ...base.schema,
         {
-          name: "timeline", label: "Timeline",
-          helper: "Any entities, each a bar above the graph over the same hours, so the two line up. The first is on top. The printer's state by default.",
+          name: "entities", label: "Entities",
+          helper: "Any entities, as in Home Assistant's history graph card. Those with a unit are lines in the graph; the others are bars above it, over the same hours, the first on top.",
           selector: { entity: { multiple: true, reorder: true } },
         },
         {
@@ -85,8 +93,7 @@ export class PrusaHistory extends PrusaElement {
       ],
       // Numbers left empty stay empty, as in Home Assistant's own editor (the graph shows an hour)
       data: (c) => ({
-        ...base.data(c),
-        timeline: timelineOf(c, entityId),
+        entities: entitiesOf(c, device, entityId),
         hours_to_show: c.hours_to_show, min_y_axis: c.min_y_axis, max_y_axis: c.max_y_axis,
         expand_legend: c.expand_legend === true,
         fit_y_data: c.fit_y_data === true, colors: c.colors ?? {}, full_width: c.full_width === true,
@@ -107,9 +114,9 @@ export class PrusaHistory extends PrusaElement {
     .graph > * { display: block; flex: 1 1 auto; min-height: 0; height: 100%; }
   `;
 
-  /** The timeline's entities, which may be outside the printer. */
+  /** The entities shown, which may be outside the printer. */
   protected override _watched(): string[] {
-    return this._config ? timelineOf(this._config, this._entityId) : [];
+    return this._config ? entitiesOf(this._config, this._device, this._entityId) : [];
   }
 
   private _graph?: Card;
@@ -118,11 +125,12 @@ export class PrusaHistory extends PrusaElement {
   /** The history graph card's configuration: a fixed height (grid_options rows) makes its chart fill the feature; the legend is Home Assistant's. */
   private _graphConfig(): Config | undefined {
     const device = this._device;
-    const ids = this._chosen().filter((id) => this._type.controlIds(device).includes(id) && device.roles[id]);
     const c = this._config!;
     // Home Assistant draws an entity without a unit as a timeline bar, above the lines, on the same time axis
-    const timeline = timelineOf(c, this._entityId).filter((id) => this._hass?.states[id]);
-    if (!ids.length && !timeline.length) return undefined;
+    const shown = entitiesOf(c, device, this._entityId).filter((id) => this._hass?.states[id]);
+    if (!shown.length) return undefined;
+    const heaters = this._type.controlIds(device);
+    const roleOf = (entity: string) => heaters.find((id) => device.roles[id] === entity);
     const colors = this._heaterColors();
     const colorOf = (id: string) => {
       const heater = colors[id.replace("_target_temperature", "_temperature")];
@@ -130,10 +138,10 @@ export class PrusaHistory extends PrusaElement {
     };
     return {
       type: "history-graph",
-      entities: [
-        ...timeline.map((id) => ({ entity: id, name: entityName(this._hass, id) ?? id })),
-        ...ids.map((id) => ({ entity: device.roles[id], name: historyName(id, device), color: colorOf(id) })),
-      ],
+      entities: shown.map((entity) => {
+        const role = roleOf(entity);
+        return role ? { entity, name: historyName(role, device), color: colorOf(role) } : { entity, name: entityName(this._hass, entity) ?? entity };
+      }),
       hours_to_show: hoursOf(c), grid_options: { rows: 4 },
       ...(c.expand_legend === true ? { expand_legend: true } : {}),
       ...(Number.isFinite(c.min_y_axis) ? { min_y_axis: c.min_y_axis } : {}),
