@@ -47,6 +47,8 @@ export interface Motion { zMoves: "bed" | "head"; z?: number; margin: number }
 export const UNCROPPED: Crop = { x: 0, y: 0, w: 1, h: 1 };
 // The taps that mark a crop area, at the least (two opposite corners)
 export const MIN_POINTS = 2;
+// One tap for each side of the crop area
+export const MAX_POINTS = 4;
 // A crop narrower than this share of the view is a slip, not a crop
 export const MIN_CROP = 0.02;
 // The margin above the print, unless the feature sets one (mm)

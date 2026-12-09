@@ -73,7 +73,7 @@ The card's own options:
 | `style.status_bar` | `true` | The door lights up as the printer's RGB status bar does |
 | `style.reflections` | `4242` | The seed of the door's reflections (**Randomize reflections** in the editor) |
 | `features_style` | `console` | `match`, `flat` or `console` |
-| `enabled_color` | `info` | The color of keys that are on, and of sliders |
+| `enabled_color` | `info` | The color of buttons that are on, and of sliders |
 | `status_badge` | `[active_tool, server_update]` | The statuses the top right badge shows, the first that applies |
 | `connection_badge` | `true` | The bottom right badge: connected, disconnected or unavailable |
 | `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `show_percentage`, `show_while` |
@@ -94,7 +94,7 @@ The card's own options:
 | Prusa movement | **`speed`**, **`flow`**, **`axis_z`**, **`axis_x`**, **`axis_y`**, `home`, `disable_steppers` | `show`, `only_z_while_printing`, `units` |
 | Prusa lights | `chamber_light`, `chamber_light_brightness` | `off_at_minimum` |
 | Prusa utilities | `beep`, `reset_printer` | `show`, `ask_before_resetting` |
-| Prusa cameras | **`camera_buttons`**, `camera_toggle`, **`crop`** (a selector of the crop presets), **`custom_crop`** (tap the far left, far right, top and bottom of the crop area, then Done) | `cameras` (any camera entities; the printer's own by default), `crops` (each camera's Top and Bottom calibration, which give Bed and Responsive, and its crop presets, set up in the feature's editor), `print_margin` (how far above the print Responsive shows, in mm; 10 by default), `camera_view`, `show`, `show_last_updated`, `full_width` |
+| Prusa cameras | **`camera_buttons`**, `camera_toggle`, **`crop`** (a selector of the crop presets), **`custom_crop`** (tap the left, right, top and bottom edges of the crop area, then Done) | `cameras` (any camera entities; the printer's own by default), `crops` (each camera's Top and Bottom calibration, which give Bed and Responsive, and its crop presets, set up in the feature's editor), `print_margin` (how far above the print Responsive shows, in mm; 10 by default), `camera_view`, `show`, `show_last_updated`, `full_width` |
 
 `show` is `icons` (the default), `names`, or `both`.
 
@@ -109,7 +109,7 @@ The card's own options:
 
 ### Layout
 
-The features sit in two columns below the title, as on the tile card. Two features side by side always fill the same height: the shorter one wraps its keys onto as many lines as the other has, or its keys grow taller to fill.
+The features sit in two columns below the title, as on the tile card. Two features side by side always fill the same height: the shorter one wraps its buttons onto as many lines as the other has, or its buttons grow taller to fill.
 
 ### Example
 

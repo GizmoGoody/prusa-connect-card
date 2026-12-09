@@ -219,7 +219,7 @@ export class PrusaConnectCardEditor extends LitElement {
       }] : []),
       {
         name: "enabled_color", label: "Enabled color",
-        helper: "The color of keys that are on, and of sliders. The print's keys keep their own colors.",
+        helper: "The color of buttons that are on, and of sliders. The print's buttons keep their own colors.",
         selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
       },
       {

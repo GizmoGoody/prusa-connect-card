@@ -16,7 +16,7 @@ export class PrusaPrint extends PrusaFeature {
   static override defaults = ["pause_resume", "stop", "time_remaining", "progress"];
   static override form = {
     label: "Controls",
-    helper: "Pause print or Resume print is one key: Resume print while the print is paused, Pause print otherwise.",
+    helper: "Pause print or Resume print is one button: Resume print while the print is paused, Pause print otherwise.",
     options: [{ name: "ask_before_stopping", label: "Ask before stopping a print" }],
   };
 }

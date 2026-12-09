@@ -1,30 +1,32 @@
 // Crop presets, set up in the cameras feature's editor on the camera's
 // whole view (Home Assistant's hui-image). Calibrate top, Calibrate bottom
 // and Add preset mark a crop area the same way as a custom crop on the
-// dashboard: taps at its far left, far right, top and bottom, in any order,
+// dashboard: taps at its left, right, top and bottom edges, in any order,
 // then Done (see features/crops.ts). Top and Bottom keep the printer's Z
 // height, and give Bed and Responsive; a preset is named once it is marked.
 // All are listed below the view, where a preset can be renamed, and each
 // deleted. Fires crops-changed with the feature's new `crops`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
+import { boxOf, cameraCrops, MAX_POINTS, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "top" | "bottom" | "preset" | "name";
 // Names the Crop key gives its own presets
 const RESERVED = ["uncropped", "bed", "responsive", "custom"];
 // What each calibration marks, by what moves in Z (see features/crops.ts)
+const EDGE = "Where the bed leaves the view, tap the view's edge.";
 const MARKS: Record<"bed" | "head", Record<"top" | "bottom", string>> = {
   bed: {
-    top: "Raise the bed to the nozzle (Z near 0), then tap the bed's far left, far right, top and bottom, in any order; where the bed leaves the view, tap the view's edge.",
-    bottom: "Lower the bed all the way, then tap the bed's far left, far right, top and bottom, in any order; where the bed leaves the view, tap the view's edge.",
+    top: `Raise the bed to the nozzle (Z near 0), then tap the left, right, top and bottom edges of the bed, in any order. ${EDGE}`,
+    bottom: `Lower the bed all the way, then tap the left, right, top and bottom edges of the bed, in any order. ${EDGE}`,
   },
   head: {
-    top: "Raise the print head high, then tap the nozzle tip at its far left, far right, top and bottom, in any order, moving the head as you go.",
-    bottom: "Tap the bed's far left, far right, top and bottom, in any order, moving the bed as you go, so the whole of its travel is marked; where the bed leaves the view, tap the view's edge.",
+    top: "Raise the print head all the way, then move it to the left, right, front and back of its travel, and tap the nozzle tip at each.",
+    bottom: `Tap the left, right, top and bottom edges of the bed, in any order, moving the bed so that its whole travel is marked. ${EDGE}`,
   },
 };
+const PRESET_MARK = "Tap the left, right, top and bottom edges of the crop area, in any order.";
 
 export class PrusaCropSetup extends LitElement {
   static override properties = {
@@ -61,9 +63,13 @@ export class PrusaCropSetup extends LitElement {
     .picture.tapping { cursor: crosshair; }
     .picture hui-image { display: block; }
     svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-    .bed { fill: rgba(33, 150, 243, .15); stroke: var(--info-color, #2196f3); stroke-width: 2; vector-effect: non-scaling-stroke; }
+    .saved { fill: none; stroke: var(--info-color, #2196f3); stroke-width: 2; vector-effect: non-scaling-stroke; }
     .marking { fill: none; stroke: var(--primary-color, #03a9f4); stroke-width: 2; vector-effect: non-scaling-stroke; }
-    .preset { fill: none; stroke: var(--warning-color, #ff9800); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-dasharray: 6 4; }
+    .tag {
+      position: absolute; margin: 2px; padding: 1px 4px; border-radius: 4px; pointer-events: none; white-space: nowrap;
+      background: var(--info-color, #2196f3); color: #fff; font-size: 10px; font-weight: var(--ha-font-weight-medium, 500);
+      letter-spacing: .04em; text-transform: uppercase; line-height: 14px;
+    }
     .point { fill: var(--primary-color, #03a9f4); stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
     .hint { margin: 8px 0; color: var(--primary-text-color); }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 16px; }
@@ -92,19 +98,21 @@ export class PrusaCropSetup extends LitElement {
     const marking = !!level || this._mode === "preset";
     const counted = points.length ? ` ${points.length === 1 ? "1 point" : `${points.length} points`} so far.` : "";
     const z = this._z();
-    const hint = level
-      ? `${MARKS[this.zMoves][level]} The crop area's sides pass through the outermost taps. Then press Done. ${z === undefined ? "The printer's Z height is not known now, so this cannot be saved." : `Z is now ${z} mm.`}${counted}`
-      : this._mode === "preset" ? `Tap the far left, far right, top and bottom of the crop area, in any order. Its sides pass through the outermost taps. Then press Done.${counted}` : "";
+    const zNow = z === undefined ? " The printer's Z height is not known now, so this cannot be saved." : ` Z is now ${z} mm.`;
+    const hint = level ? `${MARKS[this.zMoves][level]} Then tap Done.${zNow}${counted}`
+      : this._mode === "preset" ? `${PRESET_MARK} Then tap Done.${counted}` : "";
     const marked = this._mode === "name" ? this._marked : boxOf(points);
     const calibrations = ([["top", top], ["bottom", bottom]] as const).filter((c): c is ["top" | "bottom", Level] => !!c[1]);
+    // The saved crop areas drawn on the view, each labeled (not the one being marked again)
+    const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, p] as [string, Crop])];
     return html`
       <h3>Crop presets</h3>
-      <p>Areas of this camera's view that the Crop key can zoom to.</p>
+      <p>Areas of this camera's view that the Crop control can zoom to.</p>
       <ul>
         ${this.zMoves === "bed"
-          ? html`<li><b>Calibrate top</b> and <b>Calibrate bottom</b>: Mark the bed's crop area in the view below with the bed raised to the nozzle, then lowered. The Crop key then offers Bed, which follows the bed, and Responsive, which takes in the print too.</li>`
-          : html`<li><b>Calibrate bottom</b>: Mark the bed's crop area in the view below, across its travel. The Crop key then offers Bed.</li>
-            <li><b>Calibrate top</b>: Mark where the nozzle reaches with the print head raised. The Crop key then offers Responsive, which takes in the print too.</li>`}
+          ? html`<li><b>Calibrate top</b> and <b>Calibrate bottom</b>: Mark the bed in the view below, first raised to the nozzle, then lowered all the way. Crop then offers Bed, which follows the bed as it moves, and Responsive, which also takes in the print.</li>`
+          : html`<li><b>Calibrate bottom</b>: Mark the bed in the view below, across its whole travel. Crop then offers Bed.</li>
+            <li><b>Calibrate top</b>: Mark where the nozzle reaches with the print head raised all the way. Crop then also offers Responsive, which takes in the print too.</li>`}
         <li><b>Add preset</b>: Mark any other crop area, such as one side of the bed, and give it a name.</li>
       </ul>
       <p>Presets are saved with the card.</p>
@@ -114,11 +122,11 @@ export class PrusaCropSetup extends LitElement {
       <div class="picture ${marking ? "tapping" : ""}" @click=${this._tap}>
         ${image ?? nothing}
         <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-          ${calibrations.filter(([name]) => name !== level).map(([, c]) => svg`<rect class="bed" x=${c.x} y=${c.y} width=${c.w} height=${c.h}></rect>`)}
-          ${presets.map((p) => svg`<rect class="preset" x=${p.x} y=${p.y} width=${p.w} height=${p.h}></rect>`)}
+          ${saved.map(([, c]) => svg`<rect class="saved" x=${c.x} y=${c.y} width=${c.w} height=${c.h}></rect>`)}
           ${marked ? svg`<rect class="marking" x=${marked.x} y=${marked.y} width=${marked.w} height=${marked.h}></rect>` : nothing}
           ${marking ? points.map((p) => svg`<circle class="point" cx=${p[0]} cy=${p[1]} r="0.008"></circle>`) : nothing}
         </svg>
+        ${saved.map(([name, c]) => html`<span class="tag" style=${`left: ${c.x * 100}%; top: ${c.y * 100}%`}>${name}</span>`)}
       </div>
       ${hint ? html`<div class="hint">${hint}</div>` : nothing}
       ${this._actions(!!marked && (!level || z !== undefined), points.length > 0)}
@@ -199,6 +207,7 @@ export class PrusaCropSetup extends LitElement {
   /** A tap in the view, as shares of its width and height (on its edge when just past it), while the bed or a preset is marked. */
   private _tap = (ev: MouseEvent) => {
     if (this._mode !== "top" && this._mode !== "bottom" && this._mode !== "preset") return;
+    if (this._points.length >= MAX_POINTS) return;
     const box = (this._image ?? (ev.currentTarget as HTMLElement)).getBoundingClientRect();
     if (!box.width || !box.height) return;
     const point = [(ev.clientX - box.left) / box.width, (ev.clientY - box.top) / box.height].map((n) => Math.min(1, Math.max(0, n))) as Point;

@@ -17,7 +17,7 @@ import { entityName, findDeep, moreInfo, select, type Config, type HomeAssistant
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { boxOf, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
+import { boxOf, MAX_POINTS, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
 import type { Item } from "./keys";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
@@ -64,23 +64,23 @@ export class PrusaCameras extends PrusaFeature {
       schema: [
         {
           name: "cameras", label: "Cameras",
-          helper: "The printer's cameras from Prusa Connect, or any other camera entities, such as one that shows the printer better. The first shows when the card loads; the keys switch between them.",
+          helper: "The printer's cameras from Prusa Connect, or any other camera entities, such as one that shows the printer better. The first shows when the card loads; the camera buttons switch between them.",
           selector: { entity: { domain: "camera", multiple: true, reorder: true } },
         },
         {
           name: "camera_view", label: "Camera view",
-          helper: "Auto: snapshots that Home Assistant refreshes. Live: the camera's stream.",
+          helper: "Auto: a still picture that Home Assistant refreshes about every 10 seconds. Live: the camera's video stream, or for a camera without one, its pictures as often as Home Assistant can fetch them.",
           selector: select(CAMERA_VIEWS),
         },
         {
           name: "controls", label: "Controls",
-          helper: "Crop: choose a crop preset (set them up under Crop presets, below). Custom crop: tap the far left, far right, top and bottom of the crop area, in any order, then tap Done; tap Custom crop again to go back. The choice lasts in this browser until the page is reloaded.",
+          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both show only with two or more cameras. Crop: choose a crop preset (set them up under Crop presets, below). Custom crop: tap the left, right, top and bottom edges of the crop area, in any order, then tap Done; tap Custom crop again to go back. The crop chosen lasts in this browser until the page is reloaded.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
         {
           name: "print_margin", label: "Margin above the print",
-          helper: "The Responsive crop shows this far above the top of the print.",
+          helper: "Responsive displays this amount of space above the top of the print.",
           selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } },
         },
         {
@@ -296,8 +296,8 @@ export class PrusaCameras extends PrusaFeature {
     const image = this._showCamera();
     const choosing = this._choosing;
     const marks = this._marks;
-    const hint = !choosing ? "" : marks.length < 2 ? "Tap the far left, far right, top and bottom of the crop area, in any order, then tap Done"
-      : `${marks.length} points. Tap more, or tap Done`;
+    const hint = !choosing ? "" : marks.length < 2 ? "Tap the left, right, top and bottom edges of the crop area, in any order, then tap Done"
+      : marks.length < MAX_POINTS ? `${marks.length} points. Tap more, or tap Done` : "4 points. Tap Done";
     const area = this._area;
     const label = this._camera ? `${entityName(this._hass, this._camera) ?? "Camera"}: ${CROPPING.has(this._camera) ? "crop" : "open"}` : "";
     return html`<button type="button" class="shot ${choosing ? "cropping" : ""}" aria-label=${label}
@@ -430,7 +430,7 @@ export class PrusaCameras extends PrusaFeature {
   // Each tap marks a point; the box around them shows as they are tapped
   private _cropTap(ev: MouseEvent): void {
     const point = this._pointOf(ev);
-    if (!point) return;
+    if (!point || this._marks.length >= MAX_POINTS) return;
     this._marks = [...this._marks, { point: [point.x, point.y], at: this._placeOf(ev) }];
     this._showArea(this._marks.map((m) => m.at));
   }
