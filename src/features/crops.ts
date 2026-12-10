@@ -1,9 +1,9 @@
 // Crops of a camera's view: Uncropped, Bed, Print and Nozzle (once the camera
 // is calibrated in the cameras feature's editor) and the presets made
 // there, kept in the feature's configuration under `crops`, one entry per
-// camera. Every crop area is marked the same way, on the dashboard as in the
-// editor: taps at its left, right, top and bottom edges, in any order, and
-// its sides pass through the outermost taps. A camera sees the bed at an
+// camera. In the editor a crop area is marked by taps at its left, right,
+// top and bottom edges, in any order, and its sides pass through the
+// outermost taps; on the dashboard, Custom takes two opposite corners. A camera sees the bed at an
 // angle, so the bed is not a rectangle in the view; and where the bed leaves
 // the view, the view's edge is tapped.
 //

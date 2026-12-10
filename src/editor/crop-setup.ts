@@ -1,8 +1,7 @@
 // Crop presets, set up in the cameras feature's editor on the camera's
 // whole view (Home Assistant's hui-image). Calibrate top, Calibrate bottom
-// and Add preset mark a crop area the same way as a custom crop on the
-// dashboard: taps at its left, right, top and bottom edges, in any order,
-// then Done (see features/crops.ts). Top and Bottom keep the printer's Z
+// and Add preset mark a crop area by taps at its left, right, top and
+// bottom edges, in any order, then Done (see features/crops.ts). Top and Bottom keep the printer's Z
 // height, and give Bed, Print and Nozzle; a preset is named once it is marked.
 // All are listed below the view, where a preset can be renamed, and each
 // deleted. The margin above the print, which Print and Nozzle show, is set
