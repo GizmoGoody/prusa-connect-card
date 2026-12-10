@@ -16,7 +16,7 @@ import { entityName, findDeep, fire, moreInfo, select, type Config, type HomeAss
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { boxOf, presetsOf, shownArea, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
+import { boxOf, cropShape, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
 import type { Item } from "./keys";
 
 const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
@@ -87,6 +87,11 @@ export class PrusaCameras extends PrusaFeature {
         },
         displayField(),
         {
+          name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
+          helper: "On: the picture keeps the camera's shape whatever the crop, showing a little more around it. Off: it takes the crop's shape (from square to 21:9), so the card's height changes with the crop, and with Bed, Print and Nozzle as the print grows.",
+          selector: { boolean: {} },
+        },
+        {
           name: "show_last_updated", label: "Show the last updated time",
           helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
           selector: { boolean: {} },
@@ -101,7 +106,7 @@ export class PrusaCameras extends PrusaFeature {
         cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto", tap_action: c.tap_action,
         // Only the controls offered now (custom_crop is part of Crop now)
         controls: (Array.isArray(c.controls) ? c.controls : this.defaults).filter((id: string) => offered.some((o) => o.value === id)),
-        show: displayOf(c), show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
+        show: displayOf(c), keep_aspect_ratio: c.keep_aspect_ratio !== false, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
       }),
       // Crop presets: each camera's Top and Bottom, the margin above the print, and its presets, on its picture
       extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass} .zMoves=${zMovesOf(device.profile.model)} .zEntity=${device.roles.axis_z}
@@ -439,19 +444,34 @@ export class PrusaCameras extends PrusaFeature {
   /**
    * Show the crop: the picture is zoomed (the same in both directions) so
    * the whole crop shows, centered in the box as far as the picture
-   * reaches. Only a transform: nothing about the box or the picture's own
-   * layout changes, whatever Home Assistant's image does between pictures.
+   * reaches. Only a transform: the picture's own layout never changes,
+   * whatever Home Assistant's image does between pictures. The box keeps the
+   * camera's aspect ratio, unless the feature's Keep camera aspect ratio is
+   * off: then it takes the crop's (see cropShape).
    */
   private _applyCrop(): void {
     const image = this._image;
     if (!image) return;
-    const shown = shownArea(this._shownCrop());
-    if (shown.w >= 1) {
+    const view = image.parentElement as HTMLElement | null;
+    const { shown, aspect } = cropShape(this._shownCrop(), this._naturalSize(), this._config?.keep_aspect_ratio !== false);
+    // Not keeping the camera's aspect ratio, the box takes the crop's
+    if (view) view.style.aspectRatio = aspect ? String(aspect) : "";
+    if (shown.w >= 1 && shown.h >= 1) {
       image.style.transform = "";
       return;
     }
     const scale = 1 / shown.w;
     image.style.transform = `translate(${-shown.x * scale * 100}%, ${-shown.y * scale * 100}%) scale(${scale})`;
+  }
+
+  /** The picture's own size: as it arrived, or else as Home Assistant's image lays it out (at its own aspect ratio). */
+  private _naturalSize(): { width: number; height: number } | undefined {
+    const image = this._image;
+    const media = image?.shadowRoot && findDeep(image.shadowRoot, "img, video", 3) as (HTMLImageElement & HTMLVideoElement) | null;
+    const width = media ? media.naturalWidth || media.videoWidth : 0, height = media ? media.naturalHeight || media.videoHeight : 0;
+    if (width && height) this._natural = { width, height };
+    if (this._natural) return this._natural;
+    return image?.offsetWidth && image.offsetHeight ? { width: image.offsetWidth, height: image.offsetHeight } : undefined;
   }
 
   /** Home Assistant's image of the camera shown, made once for each camera, as its picture cards have it. */

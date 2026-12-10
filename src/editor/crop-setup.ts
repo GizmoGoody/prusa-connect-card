@@ -9,7 +9,7 @@
 // margin-changed with its `print_margin`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
 import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
-import { boxOf, cameraCrops, MAX_POINTS, PRINT_MARGIN, shownArea, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
+import { boxOf, cameraCrops, cropShape, MAX_POINTS, PRINT_MARGIN, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
 type Mode = "idle" | "top" | "bottom" | "preset" | "name";
@@ -107,7 +107,7 @@ export class PrusaCropSetup extends LitElement {
     const calibrations = ([["top", top], ["bottom", bottom]] as const).filter((c): c is ["top" | "bottom", Level] => !!c[1]);
     // The saved crop areas drawn on the view, each labeled (not the one being marked again): Top and
     // Bottom as marked, which Bed, Print and Nozzle are worked out from, and each preset as it shows
-    const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, shownArea(p)] as [string, Crop])];
+    const saved: [string, Crop][] = [...calibrations.filter(([name]) => name !== level), ...presets.map((p) => [p.name, this._shownOf(p)] as [string, Crop])];
     return html`
       <h3>Crop presets</h3>
       <p>Areas of this camera's view that the Crop control can zoom to.</p>
@@ -149,6 +149,13 @@ export class PrusaCropSetup extends LitElement {
           @value-changed=${(ev: CustomEvent) => this._rename(i, ev.detail.value.name ?? "")}></ha-form>
         <ha-icon-button .label=${`Delete ${p.name}`} @click=${() => this._delete(i)}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button>
       </div>`)}`;
+  }
+
+  /** The area a preset shows, as the feature shapes its box (see cropShape). */
+  private _shownOf(crop: Crop): Crop {
+    const image = this._image;
+    const natural = image?.offsetWidth && image.offsetHeight ? { width: image.offsetWidth, height: image.offsetHeight } : undefined;
+    return cropShape(crop, natural, this.config.keep_aspect_ratio !== false).shown;
   }
 
   private _actions(marked: boolean, tapped: boolean): TemplateResult {

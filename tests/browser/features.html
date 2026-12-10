@@ -253,6 +253,33 @@
     menuIn(cropping).choose("uncropped");
     await wait(50);
 
+    // Keep camera aspect ratio: on, the box keeps the camera's shape; off, it takes the crop's (square to 21:9)
+    const shaped = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.makerspace"], keep_aspect_ratio: false }, { entityId: "sensor.workshop_mk4s_state" });
+    await wait(200);
+    const shapeOf = (feature) => { const r = feature.shadowRoot.querySelector(".view").getBoundingClientRect(); return r.width / r.height; };
+    check("crop shape", Math.abs(shapeOf(shaped) - 4 / 3) < 0.02, `uncropped, the camera's own shape (${shapeOf(shaped)})`);
+    menuIn(shaped).choose("custom");
+    await wait(50);
+    const shapedBox = shaped.shadowRoot.querySelector(".view").getBoundingClientRect();
+    const tapShaped = (u, v) => shaped.shadowRoot.querySelector(".shot").dispatchEvent(new MouseEvent("click", { clientX: shapedBox.left + u * shapedBox.width, clientY: shapedBox.top + v * shapedBox.height, bubbles: true }));
+    tapShaped(.1, .4);
+    tapShaped(.9, .6);
+    await wait(50);
+    const shapedZoom = shaped.shadowRoot.querySelector("hui-image").style.transform;
+    check("crop shape", Math.abs(shapeOf(shaped) - 21 / 9) < 0.03 && Math.abs(parseFloat(shapedZoom.match(/scale\(([\d.]+)\)/)?.[1]) - 1.25) < 0.02,
+      `off: a wide crop makes the box as wide as 21:9 at most, and fills it (${shapeOf(shaped)}, ${shapedZoom})`);
+    menuIn(shaped).choose("uncropped");
+    await wait(50);
+    check("crop shape", Math.abs(shapeOf(shaped) - 4 / 3) < 0.02, `back to the camera's shape when uncropped (${shapeOf(shaped)})`);
+    const kept = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.makerspace"] }, { entityId: "sensor.workshop_mk4s_state" });
+    await wait(200);
+    menuIn(kept).choose("custom");
+    await wait(50);
+    check("crop shape", Math.abs(shapeOf(kept) - 4 / 3) < 0.02 && customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state").data({ type: "custom:prusa-cameras" }).keep_aspect_ratio === true,
+      `on by default: the custom crop marked before shows in the camera's shape (${shapeOf(kept)})`);
+    menuIn(kept).choose("uncropped");
+    await wait(50);
+
     // Crop presets: the Crop key is Home Assistant's select menu, as the xTool card's (Uncropped, Bed once calibrated, those made in the editor)
     const camera = "camera.office_core_one_camera_chamber";
     const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim();

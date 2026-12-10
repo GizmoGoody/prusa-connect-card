@@ -111,16 +111,39 @@ export function boxOf(points: Point[]): Crop | undefined {
   return w >= MIN_CROP && h >= MIN_CROP ? { x, y, w, h } : undefined;
 }
 
+// A box shaped to a crop is no taller than square and no wider than 21:9 (or the camera's own shape beyond them)
+const SQUARE = 1;
+const WIDEST = 21 / 9;
+
 /**
- * The part of the view that shows for a crop: the view zooms the same in
- * both directions, so the whole crop shows, widened or heightened to the
- * view's shape, centered on the crop as far as the view reaches.
+ * The part of the view that shows for a crop in a box of a shape (its width
+ * over its height, as shares of the view's: 1 is the camera's own shape).
+ * The view zooms the same in both directions, so the whole crop shows,
+ * widened or heightened to the box's shape, centered on the crop as far as
+ * the view reaches.
  */
-export function shownArea(crop: Crop): Crop {
-  const size = Math.max(crop.w, crop.h);
-  if (size >= 1) return UNCROPPED;
-  const start = (from: number, length: number) => Math.min(1 - size, Math.max(0, from + length / 2 - size / 2));
-  return { x: start(crop.x, crop.w), y: start(crop.y, crop.h), w: size, h: size };
+export function shownArea(crop: Crop, shape = 1): Crop {
+  let w = crop.w / crop.h > shape ? crop.w : crop.h * shape;
+  let h = w / shape;
+  // Never more than the whole view (a crop then loses a little at its sides)
+  const over = Math.max(w, h);
+  if (over > 1) [w, h] = [w / over, h / over];
+  if (w >= 0.999 && h >= 0.999) return UNCROPPED;
+  const start = (from: number, length: number, size: number) => Math.min(1 - size, Math.max(0, from + length / 2 - size / 2));
+  return { x: start(crop.x, crop.w, w), y: start(crop.y, crop.h, h), w, h };
+}
+
+/**
+ * How a crop shows: the area shown, and the box's aspect ratio (width over
+ * height). Keeping the camera's aspect ratio, the box has the camera's;
+ * otherwise the crop's own, within square and 21:9.
+ */
+export function cropShape(crop: Crop, natural: { width: number; height: number } | undefined, keep: boolean): { shown: Crop; aspect?: number } {
+  if (keep || !natural?.width || !natural.height) return { shown: shownArea(crop) };
+  const camera = natural.width / natural.height;
+  const aspect = Math.min(Math.max(WIDEST, camera), Math.max(Math.min(SQUARE, camera), (crop.w * natural.width) / (crop.h * natural.height)));
+  const shown = shownArea(crop, aspect / camera);
+  return { shown, aspect: shown.w >= 1 ? undefined : aspect };
 }
 
 /** Whether Top and Bottom are far enough apart in Z to tell the height of any Z. */
