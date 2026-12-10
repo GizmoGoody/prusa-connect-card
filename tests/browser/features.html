@@ -240,9 +240,18 @@
     check("crop", image.style.transform === "" && menuIn(cropping).value === "uncropped", `Uncropped: the whole picture (${image.style.transform})`);
     menuIn(cropping).choose("custom");
     await wait(50);
+    check("crop", hint() === "" && doubled() && menuIn(cropping).value === "custom", `Custom again: the custom crop already marked shows, not asked for again (${zoomed()})`);
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    check("crop", /Tap two opposite corners/.test(hint()) && image.style.transform === "", `Custom chosen while in use: a new crop is marked, on the whole picture (${image.style.transform})`);
     menuIn(cropping).choose("uncropped");
     await wait(50);
     check("crop", hint() === "" && image.style.transform === "", "choosing something else while marking goes back to it");
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    check("crop", hint() === "" && doubled(), "and the custom crop marked before is kept");
+    menuIn(cropping).choose("uncropped");
+    await wait(50);
 
     // Crop presets: the Crop key is Home Assistant's select menu, as the xTool card's (Uncropped, Bed once calibrated, those made in the editor)
     const camera = "camera.office_core_one_camera_chamber";
@@ -294,9 +303,12 @@
     cropKey().choose("bed");
     await wait(50);
     const bedZoom = presetting.shadowRoot.querySelector("hui-image").style.transform;
+    // The custom crop marked above (the same camera) shows first; Custom again marks a new one
     cropKey().choose("custom");
     await wait(50);
-    check("crop presets", presetting.shadowRoot.querySelector("hui-image").style.transform === bedZoom, "Custom shows the preset until an area is marked");
+    cropKey().choose("custom");
+    await wait(50);
+    check("crop presets", presetting.shadowRoot.querySelector("hui-image").style.transform === "" && bedZoom !== "", "a new custom crop is marked on the whole picture, not the preset");
     cropKey().choose("bed");
     await wait(50);
     check("crop presets", cropKey().value === "bed", "and choosing it again goes back to it");

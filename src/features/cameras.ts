@@ -24,6 +24,8 @@ const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
 // Custom chosen, and each camera's crop preset chosen
 const CROPS = new Map<string, Crop>();
 const CROPPING = new Set<string>();
+// The cameras whose custom crop is being marked (on the whole picture)
+const MARKING = new Set<string>();
 const CHOSEN = new Map<string, string>();
 // The Crop choice that marks a crop of its own
 const CUSTOM = "custom";
@@ -202,7 +204,7 @@ export class PrusaCameras extends PrusaFeature {
 
   /** Whether the picture is waiting for the crop's corners: Custom is chosen, with no crop marked yet. */
   private get _choosing(): boolean {
-    return !!this._camera && CROPPING.has(this._camera) && !CROPS.has(this._camera);
+    return !!this._camera && MARKING.has(this._camera);
   }
 
   /** The shown camera's crop presets. */
@@ -218,6 +220,7 @@ export class PrusaCameras extends PrusaFeature {
 
   /** The crop shown now: the custom crop while it is on and chosen, else the preset's. */
   private _shownCrop(): Crop {
+    if (this._choosing) return UNCROPPED;
     return (this._camera && CROPPING.has(this._camera) && CROPS.get(this._camera)) || this._preset()?.crop || UNCROPPED;
   }
 
@@ -342,22 +345,29 @@ export class PrusaCameras extends PrusaFeature {
     else moreInfo(this, this._camera);
   }
 
-  /** A crop preset chosen: shown in place of a custom crop. */
+  /** A crop preset chosen: shown in place of the custom crop, which is kept for when Custom is chosen again. */
   private _choosePreset(id: string): void {
     const camera = this._camera!;
     CHOSEN.set(camera, id);
     CROPPING.delete(camera);
-    CROPS.delete(camera);
+    MARKING.delete(camera);
     this._marks = [];
     this._area = undefined;
     this.requestUpdate();
   }
 
-  /** Custom chosen: two opposite corners tapped on the picture make a crop of its own, until something else is chosen. */
+  /**
+   * Custom chosen: the custom crop already marked shows again; with none
+   * yet, or with Custom chosen again while it is in use, a new one is marked
+   * on the whole picture: two opposite corners tapped.
+   */
   private _markCustom(): void {
     const camera = this._camera!;
-    CROPPING.add(camera);
-    CROPS.delete(camera);
+    if (!CROPPING.has(camera) && CROPS.has(camera)) CROPPING.add(camera);
+    else {
+      CROPPING.add(camera);
+      MARKING.add(camera);
+    }
     this._marks = [];
     this._area = undefined;
     this.requestUpdate();
@@ -415,6 +425,7 @@ export class PrusaCameras extends PrusaFeature {
     if (crop) {
       // The second corner: the crop shows
       CROPS.set(this._camera!, crop);
+      MARKING.delete(this._camera!);
       this._marks = [];
       this._area = undefined;
       this.requestUpdate();

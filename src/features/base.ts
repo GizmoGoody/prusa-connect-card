@@ -437,7 +437,8 @@ export class PrusaFeature extends PrusaElement {
       @click=${(ev: Event) => ev.stopPropagation()} @wa-select=${(ev: CustomEvent) => {
         ev.stopPropagation();
         const value = ev.detail?.item?.value ?? ev.detail?.value;
-        if (value && value !== select.value) select.choose(value);
+        // Every choice is passed on, the one in use too (Custom chosen again marks a new crop)
+        if (value) select.choose(value);
       }}></ha-control-select-menu></div>`;
   }
 
