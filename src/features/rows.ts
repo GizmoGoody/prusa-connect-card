@@ -22,12 +22,14 @@ export function fitRow(row: HTMLElement): void {
   const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
   const container = row.parentElement;
   const shown = [...row.children].filter((item) => !(item as HTMLElement).hidden);
-  // A cell of a feature's sections: half the width, or the whole width when its items do not fit in half
+  // A cell of a feature's sections: half the width, or the whole width when it is the feature's only
+  // cell or its items do not fit in half
   const sections = !!container?.classList.contains("sections");
   if (sections && container!.clientWidth) {
     const half = (container!.clientWidth - (parseFloat(getComputedStyle(container!).columnGap) || 0)) / 2;
     const need = shown.reduce((sum, item) => sum + itemMin(item), 0) + Math.max(0, shown.length - 1) * gap;
-    row.classList.toggle("whole", need > half + 0.5);
+    const only = container!.querySelectorAll(":scope > .row").length === 1;
+    row.classList.toggle("whole", only || need > half + 0.5);
   }
   const width = row.clientWidth;
   if (!width) return;

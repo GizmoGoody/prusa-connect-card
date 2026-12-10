@@ -314,8 +314,14 @@
     check("crop presets", cropKey().value === "bed", "and choosing it again goes back to it");
     const cropCell = keyNamed(presetting, "crop").closest(".row").getBoundingClientRect();
     const rowsBox = presetting.shadowRoot.querySelector(".rows").getBoundingClientRect();
-    check("crop presets", !cropKey().querySelector("ha-icon") && Math.abs(cropCell.left - rowsBox.left) < 1 && cropCell.width > rowsBox.width * 0.4 && cropCell.width < rowsBox.width * 0.55,
-      `words only, in a half-width cell of its own, as the xTool card's (${cropCell.width} of ${rowsBox.width}px)`);
+    check("crop presets", !cropKey().querySelector("ha-icon") && Math.abs(cropCell.left - rowsBox.left) < 1 && Math.abs(cropCell.width - rowsBox.width) < 1,
+      `words only; the only control fills the whole row (${cropCell.width} of ${rowsBox.width}px)`);
+    const paired = addFeature({ type: "custom:prusa-cameras", controls: ["crop", "camera_toggle"], cameras: [camera, "camera.makerspace"] }, {});
+    await wait(150);
+    const pairedRows = paired.shadowRoot.querySelector(".rows").getBoundingClientRect();
+    const [selectCell, toggleCell] = ["crop", "camera_toggle"].map((key) => keyNamed(paired, key).closest(".row").getBoundingClientRect());
+    check("crop presets", Math.abs(selectCell.width - toggleCell.width) < 1 && selectCell.width < pairedRows.width * 0.55 && Math.abs(toggleCell.right - pairedRows.right) < 1,
+      `beside another control, the selector takes a half-width cell of its own, as the xTool card's (${selectCell.width} / ${toggleCell.width} of ${pairedRows.width}px)`);
 
     // The setup, in the feature's editor: the bed and presets marked by taps around them, then Done; a preset is then named
     const setupForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
