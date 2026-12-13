@@ -17,8 +17,8 @@ import { lookOf, styleOptions } from "../printer/look";
 /** How Compact works for a print's start or end, and whether any feature is shown in it yet. */
 const compactHelper = (c: Config, view: "compact_start" | "compact_end", when: string): string => {
   const shown = (Array.isArray(c.features) ? c.features : []).some((f: Config) => f?.[COMPACT_KEYS[view]] === true);
-  return `Compact shows the title row and only the features whose "Show in compact view when a print ${when}" switch is on (in each feature's editor, under Compact view).`
-    + (shown ? "" : " No feature has that switch on yet, so Compact would show the title row alone.");
+  return `Compact: shows the title row and the features that have "Show when a print ${when}" turned on.`
+    + (shown ? "" : " No feature has this turned on yet, so only the title row shows.");
 };
 
 // Tile card options this card sets itself, so they are left out of its editor:
@@ -238,11 +238,11 @@ export class PrusaConnectCardEditor extends LitElement {
         { name: "expanded_at_load", label: "Expanded at load", selector: { boolean: {} } },
         {
           name: "when_print_starts", label: "When a print starts",
-          helper: `${compactHelper(c, "compact_start", "starts")} Expand shows every feature.`, selector: select(PRINT_STARTS),
+          helper: `${compactHelper(c, "compact_start", "starts")} Expand: shows every feature.`, selector: select(PRINT_STARTS),
         },
         {
           name: "when_print_ends", label: "When a print ends",
-          helper: `A print ends when the print finishes or is stopped. ${compactHelper(c, "compact_end", "ends")} Collapse shows the title row, and the first feature beside the title when the features are inline.`, selector: select(PRINT_ENDS),
+          helper: `A print ends when it finishes or is stopped. ${compactHelper(c, "compact_end", "ends")} Collapse: shows only the title row, plus the first feature when features are inline.`, selector: select(PRINT_ENDS),
         },
       ] : []),
       ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
