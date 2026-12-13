@@ -67,38 +67,38 @@ export class PrusaCameras extends PrusaFeature {
       schema: [
         {
           name: "cameras", label: "Cameras",
-          helper: "The printer's cameras from Prusa Connect, or any other camera entities, such as one that shows the printer better. The first shows when the card loads; the camera buttons switch between them.",
+          helper: "The printer's cameras from Prusa Connect, or any other camera entities, such as a camera with a better view of the printer. The first camera in the list shows when the card loads; the camera buttons switch between the cameras.",
           selector: { entity: { domain: "camera", multiple: true, reorder: true } },
         },
         {
           name: "camera_view", label: "Camera view",
-          helper: "Auto: a still picture that Home Assistant refreshes about every 10 seconds. Live: the camera's video stream, or for a camera without one, its pictures as often as Home Assistant can fetch them.",
+          helper: "Auto: a still picture that Home Assistant refreshes about every 10 seconds. Live: the camera's video stream, or, for a camera without a video stream, the camera's pictures as often as Home Assistant can fetch them.",
           selector: select(CAMERA_VIEWS),
         },
         {
           name: "tap_action", label: "Tap behavior",
-          helper: "What a tap on the picture does: by default, the camera's more info. To watch a camera that Home Assistant only has pictures of, such as a Prusa Connect camera, choose Open URL with the printer's Cameras page in Prusa Connect.",
+          helper: "What a tap on the picture does: by default, open the camera's more info dialog. To watch a camera that Home Assistant only has still pictures of, such as a Prusa Connect camera, choose Open URL with the Cameras page of the printer in Prusa Connect.",
           selector: { ui_action: { default_action: "more-info" } },
         },
         {
           name: "controls", label: "Controls",
-          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both show only with two or more cameras. Crop: choose a crop preset (set them up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The crop chosen lasts in this browser until the page is reloaded.",
+          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop lasts in this browser until the page is reloaded.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
         {
           name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
-          helper: "On: the picture keeps the camera's shape whatever the crop, showing a little more around it. Off: it takes the crop's shape (from square to 21:9), so the card's height changes with the crop, and with Bed, Print and Nozzle as the print grows.",
+          helper: "On: the picture keeps the camera's shape whatever the crop, showing a little more around the crop area. Off: the picture takes the crop's shape (from square to 21:9), so the card's height changes with the crop, and with Bed, Print and Nozzle as the print grows.",
           selector: { boolean: {} },
         },
         {
           name: "show_last_updated", label: "Show the last updated time",
-          helper: "In the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
+          helper: "Shown in the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
           selector: { boolean: {} },
         },
         {
           name: "full_width", label: "Full width",
-          helper: "The features sit beside the title in two columns. On: the picture stretches across both. Off: it takes one column, and the next features sit beside it.",
+          helper: "Features sit beside the title in two columns. On: the picture stretches across both columns. Off: the picture takes one column, and the next features sit beside the picture.",
           selector: { boolean: {} },
         },
       ],

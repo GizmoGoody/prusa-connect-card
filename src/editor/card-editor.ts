@@ -17,8 +17,8 @@ import { lookOf, styleOptions } from "../printer/look";
 /** How Compact works for a print's start or end, and whether any feature is shown in it yet. */
 const compactHelper = (c: Config, view: "compact_start" | "compact_end", when: string): string => {
   const shown = (Array.isArray(c.features) ? c.features : []).some((f: Config) => f?.[COMPACT_KEYS[view]] === true);
-  return `Compact shows the title and the features whose "Show in compact view when a print ${when}" is on, in each feature's own editor.`
-    + (shown ? "" : " None is on yet, so Compact would show the title alone.");
+  return `Compact shows the title row and only the features whose "Show in compact view when a print ${when}" switch is on (in each feature's editor, under Compact view).`
+    + (shown ? "" : " No feature has that switch on yet, so Compact would show the title row alone.");
 };
 
 // Tile card options this card sets itself, so they are left out of its editor:
@@ -200,13 +200,13 @@ export class PrusaConnectCardEditor extends LitElement {
     return [
       {
         name: "family", label: "Style",
-        helper: "Defaults to your printer's family. None follows your theme. Custom uses the frame and door colors below.",
+        helper: "The frame and door drawn behind the card. Defaults to the printer's family. None: the card follows the theme. Custom: the card uses the Frame color and Door color below.",
         selector: select(FAMILY_OPTIONS),
       },
       ...(family !== "none" ? [{
         type: "grid", name: "", schema: [
-          { name: "frame", label: "Frame color", helper: "Such as #434242. Empty: the family's own.", selector: { text: {} } },
-          { name: "door", label: "Door color", helper: "Such as #141619. Adds a door to any family. Empty: the family's own (only the CORE Family has one).", selector: { text: {} } },
+          { name: "frame", label: "Frame color", helper: "A color such as #434242. Empty: the frame color of the printer's family.", selector: { text: {} } },
+          { name: "door", label: "Door color", helper: "A color such as #141619. Adds a door to the card for any family. Empty: the door color of the printer's family (only the CORE family has a door).", selector: { text: {} } },
         ],
       }] : []),
       ...(door ? [{
@@ -221,43 +221,43 @@ export class PrusaConnectCardEditor extends LitElement {
     return [
       ...(styled ? [{
         name: "features_style", label: "Features style",
-        helper: "Match style: the controls sit on the frame. Flat: on a plain patch of the frame's color. Console: in a channel pressed into the frame.",
+        helper: "Match style: the controls sit directly on the frame. Flat: each control sits on a plain patch in the frame's color. Console: each control sits in a channel pressed into the frame.",
         selector: select(FEATURES_STYLES),
       }] : []),
       {
         name: "enabled_color", label: "Enabled color",
-        helper: "The color of buttons that are on, and of sliders. The print's buttons keep their own colors.",
+        helper: "The color of buttons that are on, and of sliders. The Pause and Stop buttons keep their own colors.",
         selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
       },
       {
         name: "collapsible", label: "Collapsible",
-        helper: "Tapping the card expands or collapses it, in place of the card's Tap behavior (under Interactions). Tapping the icon still works as set.",
+        helper: "Tapping the card expands or collapses the card, in place of the card's Tap behavior (under Interactions). Tapping the icon still does what Icon tap behavior (under Interactions) sets.",
         selector: { boolean: {} },
       },
       ...(c.collapsible !== false ? [
         { name: "expanded_at_load", label: "Expanded at load", selector: { boolean: {} } },
         {
           name: "when_print_starts", label: "When a print starts",
-          helper: compactHelper(c, "compact_start", "starts"), selector: select(PRINT_STARTS),
+          helper: `${compactHelper(c, "compact_start", "starts")} Expand shows every feature.`, selector: select(PRINT_STARTS),
         },
         {
           name: "when_print_ends", label: "When a print ends",
-          helper: `When it finishes or is stopped. ${compactHelper(c, "compact_end", "ends")}`, selector: select(PRINT_ENDS),
+          helper: `A print ends when the print finishes or is stopped. ${compactHelper(c, "compact_end", "ends")} Collapse shows the title row, and the first feature beside the title when the features are inline.`, selector: select(PRINT_ENDS),
         },
       ] : []),
       ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
         name: "last_feature_full_width", label: "Last feature full width",
-        helper: "The features sit beside the title in two columns. When the last one ends up alone in its row, it stretches across both columns instead of leaving the other empty.",
+        helper: "Features sit beside the title in two columns. When the last feature ends up alone in a row, the last feature stretches across both columns instead of leaving the second column empty.",
         selector: { boolean: {} },
       }] : []),
       {
         name: "status_badge", label: "Status badge",
-        helper: "Shown at the top right of the icon. When several apply, the first in this list shows.",
+        helper: "Shown at the top right of the card's icon. When several statuses apply, the badge shows the first one in this list.",
         selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: statusBadgesOf(this._hass, c.entity).map(([value, text]) => ({ value, label: text })) } },
       },
       {
         name: "connection_badge", label: "Connection badge",
-        helper: "Shown at the bottom right of the icon: whether Prusa Connect reaches the printer. Unavailable always shows.",
+        helper: "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
         selector: { boolean: {} },
       },
       {
@@ -274,7 +274,7 @@ export class PrusaConnectCardEditor extends LitElement {
           { name: "direction", label: "Direction", selector: select(DIRECTIONS) },
           {
             name: "color", label: "Color",
-            helper: "Follows the state: Prusa orange while printing, amber when paused, green when finished. Thresholds: green above 60%, amber above 20%, red below. Or type any color.",
+            helper: "Follows the state: Prusa orange while printing, amber when paused, green when finished. Thresholds: green above 60%, amber above 20%, red below. Or type any CSS color.",
             selector: select([["state", "Follows the state"], ["thresholds", "Thresholds"]], { custom_value: true }),
           },
           { name: "show_percentage", label: "Show the percentage", selector: { boolean: {} } },

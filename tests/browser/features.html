@@ -161,8 +161,8 @@
     const legacy = addFeature({ type: "custom:prusa-history", entities: ["bed_temperature"] }, {});
     await wait(100);
     const legacyGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
-    check("history, entities", legacyGraph.entities.map((e) => e.entity).join() === "sensor.office_core_one_bed_temperature" && legacy.shadowRoot.querySelector(".graph").getBoundingClientRect().height === 376,
-      `a heater's short id still works; no bars, six rows high and no more (${legacyGraph.entities.map((e) => e.entity)})`);
+    check("history, entities", legacyGraph.entities.map((e) => e.entity).join() === "sensor.office_core_one_bed_temperature" && legacy.shadowRoot.querySelector(".graph").getBoundingClientRect().height === 312,
+      `a heater's short id still works; no bars, five rows high and no more (${legacyGraph.entities.map((e) => e.entity)})`);
     const historyEditor = customElements.get("prusa-history").editor(makeHass(), "sensor.office_core_one_state");
     const shownList = historyEditor.data({}).entities;
     check("history, entities", historyEditor.schema[0].selector.select?.options.every((o) => o.value.startsWith("sensor.office_core_one") || o.value.includes("office_core_one") || !o.value.includes("."))

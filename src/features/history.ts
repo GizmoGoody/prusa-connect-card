@@ -38,7 +38,7 @@ const entitiesOf = (c: Config, device: Device, entityId?: string): string[] => {
 // The graph's height in dashboard rows, as the Layout tab counts them (a
 // sections view's --row-height and --row-gap), and each timeline bar's
 // height (px) with the gap above the timeline
-const DEFAULT_ROWS = 6;
+const DEFAULT_ROWS = 5;
 const rowsOf = (c: Config): number => (Number.isInteger(Number(c.rows)) && Number(c.rows) >= 2 ? Number(c.rows) : DEFAULT_ROWS);
 const BAR_HEIGHT = 32;
 const TIMELINE_GAP = 16;
@@ -66,7 +66,7 @@ export class PrusaHistory extends PrusaElement {
       schema: [
         {
           name: "entities", label: "Entities",
-          helper: "Any of the printer's entities. Those with a unit are lines in the graph; the others are bars, which Home Assistant always draws above the graph, over the same hours.",
+          helper: "Any of the printer's entities. Entities with a unit are lines in the graph; entities without a unit are bars, which Home Assistant always draws above the graph, over the same hours.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: [...own, ...pending] } },
         },
         {
@@ -89,18 +89,18 @@ export class PrusaHistory extends PrusaElement {
           name: "colors", type: "expandable", title: "Colors",
           schema: heaters.map((id) => ({
             name: id, label: historyName(id, device),
-            helper: "Its target is the same color, dimmed. The heater's field in Prusa temperatures shows it in these colors too.",
+            helper: "The heater's target is drawn in the same color, dimmed. The heater's field in Prusa temperatures uses these colors too.",
             selector: { ui_color: {} },
           })),
         },
         {
           name: "rows", label: "Height",
-          helper: "In dashboard rows, as a card's Layout tab counts them. The legend is inside it; each bar above the graph adds its own height.",
+          helper: "The graph's height in dashboard rows, as a card's Layout tab counts rows. The height includes the legend; each bar above the graph adds a bar's height.",
           selector: { number: { min: 2, max: 16, step: 1, mode: "slider" } },
         },
         {
           name: "full_width", label: "Full width",
-          helper: "The features sit beside the title in two columns. On: the graph stretches across both. Off: it takes one column.",
+          helper: "Features sit beside the title in two columns. On: the graph stretches across both columns. Off: the graph takes one column.",
           selector: { boolean: {} },
         },
       ],

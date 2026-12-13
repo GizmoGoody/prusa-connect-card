@@ -30,8 +30,8 @@ export class PrusaTemperatures extends PrusaFeature {
   static override wraps = true;
   static override form = {
     label: "Controls",
-    helper: "A heater and its target shows the temperature over its target. Tap it to type a target, press and slide to change it, or hold it to turn that heater off (hold again for the target it had). Presets set every nozzle and the bed; Cool down turns every heater off.",
-    options: [{ name: "animate_fan", label: "Animate fan", helper: "The chamber fan's icon turns while it runs, faster at a higher speed." }],
+    helper: "A heater and its target shows the heater's temperature over the target temperature. Tap the field to type a target, press and slide on the field to change the target, or hold the field to turn the heater off (hold again to restore the previous target). Presets set every nozzle and the bed; Cool down turns every heater off.",
+    options: [{ name: "animate_fan", label: "Animate fan", helper: "The chamber fan's icon turns while the fan runs, faster at a higher speed." }],
   };
 
   static override controlIds(device: Device): string[] {
@@ -54,7 +54,7 @@ export class PrusaNozzles extends PrusaFeature {
   static override defaults = ["material", "nozzle_diameter", "active", "print_fan_speed"];
   static override form = {
     label: "Controls",
-    helper: "Each tool has a row of its own.",
+    helper: "Each tool gets a separate row.",
     options: [{ name: "animate_fan", label: "Animate fan", helper: "A fan's icon turns while the fan runs." }],
   };
 
@@ -96,7 +96,7 @@ export class PrusaMovement extends PrusaFeature {
   static override defaults = ["speed", "flow", "axis_z", "axis_x", "axis_y"];
   static override form = {
     label: "Controls",
-    helper: "Print speed and flow are fields: tap one to type a value, or press and slide on it.",
+    helper: "Print speed and flow are fields: tap a field to type a value, or press and slide on the field.",
     options: [
       { name: "only_z_while_printing", label: "Only Z while printing", helper: "X and Y hide while a print is under way." },
       { name: "units", label: "Units", default: false, helper: "The positions show their unit (mm)." },

@@ -53,10 +53,14 @@ export class PrusaFeatureEditor extends LitElement {
       schema: [...form.schema, {
         type: "expandable", name: "", flatten: true, title: "Compact view",
         schema: [
-          { name: starts, label: "Show in compact view when a print starts", selector: { boolean: {} } },
+          {
+            name: starts, label: "Show in compact view when a print starts",
+            helper: "When the card's When a print starts is Compact, a print start shows the title row and only the features with this switch on.",
+            selector: { boolean: {} },
+          },
           {
             name: ends, label: "Show in compact view when a print ends",
-            helper: "When the card's When a print starts or When a print ends is Compact, it shows the title and only the features with this on.",
+            helper: "When the card's When a print ends is Compact, a print end shows the title row and only the features with this switch on.",
             selector: { boolean: {} },
           },
         ],
