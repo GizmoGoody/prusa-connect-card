@@ -142,8 +142,11 @@ export class PrusaHistory extends PrusaElement {
   /**
    * Home Assistant's chart takes the width of its box when it is first
    * drawn. In this card, a feature reaches its column (or both) only once
-   * the card places it, so the graph is attached after that: it draws at
-   * its final width, not at one column's first.
+   * the card places it, so the graph is attached only while the feature is
+   * marked as placed: it draws at its final width, not at one column's
+   * first. A feature that shows nothing (such as while Home Assistant's
+   * entities load) is not placed, so the graph waits for the pass that
+   * places it once it shows.
    */
   override connectedCallback(): void {
     super.connectedCallback();
@@ -153,9 +156,9 @@ export class PrusaHistory extends PrusaElement {
       return;
     }
     const check = () => {
-      if (!wrap.hasAttribute(PLACED)) return;
-      this._placement?.disconnect();
-      this._placed = true;
+      const placed = wrap.hasAttribute(PLACED);
+      if (placed === this._placed) return;
+      this._placed = placed;
       this.requestUpdate();
     };
     this._placed = false;

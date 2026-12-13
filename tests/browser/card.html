@@ -93,7 +93,18 @@
     });
     await wait(300);
     const graph = deep(graphed, "hui-history-graph-card")[0];
-    check("history placed", graph?.drawnPlaced === true, `first drawn after the card placed the feature (${graph?.drawnPlaced})`);
+    check("history placed", graph?.drawnColumn === "1 / -1", `first drawn across both columns (${graph?.drawnColumn || "not placed yet"})`);
+    // As on a page load: the history shows nothing until its entity's state arrives, then shows and is placed
+    const loading = makeHass();
+    delete loading.states["sensor.office_core_one_bed_temperature"];
+    const late = addCard("CORE One, history shown once its entity loads", {
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-history", entities: ["sensor.office_core_one_bed_temperature"], full_width: true }],
+    }, { hass: loading });
+    await wait(300);
+    late.hass = makeHass({ "sensor.office_core_one_bed_temperature": "61" });
+    await wait(300);
+    const lateGraph = deep(late, "hui-history-graph-card")[0];
+    check("history placed", lateGraph?.drawnColumn === "1 / -1", `once it shows, first drawn across both columns (${lateGraph?.drawnColumn || "not placed yet"})`);
 
     // Badges: the XL's active tool while printing or paused
     const xl = addCard("XL, paused, tool 2", {}, { hass: makeHass() });

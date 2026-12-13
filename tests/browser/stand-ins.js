@@ -211,11 +211,11 @@ customElements.define("hui-history-graph-card", class extends HTMLElement {
     this.config = config;
   }
 
-  // Home Assistant's chart takes the width it has when it is first drawn: whether its feature had been placed by then
+  // Home Assistant's chart takes the width it has when it is first drawn: the feature's place (grid column) by then
   connectedCallback() {
     const feature = this.getRootNode().host;
     const wrap = feature?.parentElement?.closest("hui-card-feature") ?? feature?.getRootNode().host;
-    this.drawnPlaced ??= !!wrap?.hasAttribute("prusa-placed");
+    this.drawnColumn ??= wrap?.style.gridColumn ?? "";
   }
 });
 

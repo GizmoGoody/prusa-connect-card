@@ -547,7 +547,7 @@ export class PrusaConnectCard extends LitElement {
     const key = JSON.stringify([places, rows, all.map((item) => items.includes(item))]);
     this._matchLines(items);
     // A feature drawn again by the tile card is placed again, even where the places are the same
-    if (group === this._placedGroup && key === this._placedKey && all.every((item) => item.hasAttribute(PLACED))) return;
+    if (group === this._placedGroup && key === this._placedKey && items.every((item) => item.hasAttribute(PLACED))) return;
     clearTimeout(this._placeTimer);
     this._placeTimer = setTimeout(() => {
       this._placedGroup = group;
@@ -562,8 +562,9 @@ export class PrusaConnectCard extends LitElement {
         item.style.alignSelf = place ? "start" : "";
         if (place) item.style.setProperty("--feature-columns", `${place.columns}`);
         else item.style.removeProperty("--feature-columns");
-        // In its place: a feature that measures itself (the history's graph) can draw now
-        item.setAttribute(PLACED, "");
+        // In its place: a feature that measures itself (the history's graph) can draw now. A
+        // hidden feature is not placed, so it is not marked until a later pass places it.
+        item.toggleAttribute(PLACED, items.includes(item));
       });
       this._matchLines(items);
     }, 0);
