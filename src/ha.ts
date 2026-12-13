@@ -205,3 +205,48 @@ export class StatesProvider {
 export function define(name: string, element: CustomElementConstructor): void {
   if (!customElements.get(name)) customElements.define(name, element);
 }
+
+// Home Assistant's locale settings, as its formatters read them
+interface Locale {
+  language?: string;
+  time_format?: string;
+  time_zone?: string;
+}
+
+const localeOf = (hass: HomeAssistant): Locale => (hass.locale as Locale | undefined) ?? {};
+
+/** The time zone Home Assistant shows times in: the server's, or the browser's (undefined), as the profile sets. */
+const timeZoneOf = (hass: HomeAssistant): string | undefined =>
+  localeOf(hass).time_zone === "server" ? (hass.config as { time_zone?: string } | undefined)?.time_zone : undefined;
+
+/** 12 or 24 hours as the profile's Time format sets, or the language's (undefined). */
+const hour12Of = (hass: HomeAssistant): boolean | undefined => {
+  const format = localeOf(hass).time_format;
+  return format === "12" ? true : format === "24" ? false : undefined;
+};
+
+/**
+ * A moment as Home Assistant shows a time (its "time" format: hour and
+ * minutes, in the profile's time format and zone), after a short weekday
+ * when it is not today.
+ */
+export function formatShortTime(hass: HomeAssistant, value: string): string | undefined {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const language = localeOf(hass).language;
+  const timeZone = timeZoneOf(hass);
+  const time = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit", hour12: hour12Of(hass), timeZone }).format(date);
+  const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+  return day(date) === day(new Date()) ? time
+    : `${new Intl.DateTimeFormat(language, { weekday: "short", timeZone }).format(date)} ${time}`;
+}
+
+/** A duration in minutes as hours and minutes, the narrow way Home Assistant shows durations (1h 17m). */
+export function formatShortDuration(hass: HomeAssistant, minutes: number): string | undefined {
+  if (!Number.isFinite(minutes) || minutes < 0) return undefined;
+  const total = Math.round(minutes);
+  const parts = { hours: Math.floor(total / 60), minutes: total % 60 };
+  const DurationFormat = (Intl as unknown as { DurationFormat?: new (l?: string, o?: object) => { format(d: object): string } }).DurationFormat;
+  if (DurationFormat) return new DurationFormat(localeOf(hass).language, { style: "narrow" }).format(parts.hours ? parts : { minutes: parts.minutes });
+  return parts.hours ? `${parts.hours}h ${parts.minutes}m` : `${parts.minutes}m`;
+}

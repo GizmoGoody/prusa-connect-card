@@ -18,7 +18,7 @@ The tests are in two places:
 | K-1 | The card is Home Assistant's tile card, wrapped. It uses the printer's device name, shows state, progress and time remaining, and places its features inline. | card.html "tile", unit "the tile card inside" |
 | K-2 | Tapping the card collapses or expands it. Collapsed, it keeps the first feature beside the title. A tap between the features does nothing. | card.html "collapse" |
 | K-3 | The card follows the print job: it expands when a print starts and collapses when the print finishes or is stopped. Only a change of state does either. | card.html "job" |
-| K-4 | Every sensor of the printer is an attribute that State content can show. The state's icon moves and takes the state's color. | card.html "tile" |
+| K-4 | Every sensor of the printer is an attribute that State content can show. The state's icon moves and takes the state's color. Each is short for the title row: the finish time as a time alone in the profile's time format (a short weekday before it when not today), a duration in hours and minutes (1h 17m), and the file without its .gcode or .bgcode extension. | card.html "tile", unit "short formats" |
 | K-5 | The connection badge is at the bottom right: connected, disconnected or unavailable. The status badge is at the top right: the XL's active tool, or a server update. | card.html "badges" |
 | K-6 | The progress edge shows while printing and is hidden while idle. | card.html "progress edge" |
 | K-7 | A new card starts with a printer, Prusa print and Prusa temperatures. | card.html "stub" |
@@ -67,7 +67,7 @@ The tests are in two places:
 | Z-1 | Nozzles has one row per tool. | features.html "nozzles" |
 | G-1 | History is Home Assistant's own history graph card, in Prusa Connect's palette. Each target is its reading's color, dimmed. | features.html "history", unit "history" |
 | G-2 | History legend names are short: Nozzle, Nozzle 2, Bed, Chamber, each with "target" after a target. | features.html "history", unit "history" |
-| G-3 | The chart fills the feature, which has a set height (a minimum alone leaves the chart 0 px tall). Home Assistant fits the legend. | features.html "history" |
+| G-3 | The chart fills the feature, which has a set height (Height, in dashboard rows as the Layout tab counts them: 6 unless set) (a minimum alone leaves the chart 0 px tall). Home Assistant fits the legend. | features.html "history" |
 | G-4 | The history's editor has the history graph card's own fields, except Logarithmic scale. Hours to show takes any number from 0 (such as 0.25), and can be left empty (an hour). Zoom and pan are the graph's own (pinch or scroll, and drag). | feedback.html |
 | G-5 | Colors: a color for each heater, chosen as Home Assistant's own editor chooses a line's color. The target is the same color, dimmed. | feedback.html |
 | G-6 | The history shows any of the printer's entities, in one list (its state and each heater's reading and target by default), and the editor lists every one shown, to reorder or remove, in the same dropdown as the other features' controls. Entities without a unit are Home Assistant's own bars, always above the graph, on the same hours and axis; the editor does not claim the list orders them. A heater keeps its short name and color. The feature grows by each bar, so the graph keeps its height. | features.html "history, entities" |

@@ -1,7 +1,9 @@
 // The printer and its entities, found once for each version of Home
 // Assistant's entity and device registries.
 import { DOMAIN, PRINTER_STATES } from "../const";
-import { domainOf, known, type DeviceEntry, type EntityEntry, type HomeAssistant } from "../ha";
+import {
+  domainOf, formatShortDuration, formatShortTime, known, type DeviceEntry, type EntityEntry, type HassEntity, type HomeAssistant,
+} from "../ha";
 import { familyOf } from "./families";
 
 /**
@@ -200,9 +202,24 @@ export function heaterState(current: number, target: number, chamber = false): s
 }
 
 /**
+ * A sensor's state, short enough for the title row: a moment (the finish
+ * time) as a time, a duration in hours and minutes, and a file without its
+ * G-code extension; any other as Home Assistant shows it.
+ */
+function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
+  const { device_class: deviceClass, unit_of_measurement: unit } = stateObj.attributes;
+  const factor: Record<string, number> = { s: 1 / 60, min: 1, h: 60, d: 1440 };
+  const short = !known(stateObj) ? undefined
+    : deviceClass === "timestamp" ? formatShortTime(hass, stateObj.state)
+      : deviceClass === "duration" && factor[unit] ? formatShortDuration(hass, Number(stateObj.state) * factor[unit])
+        : /\.b?gcode$/i.test(stateObj.state) ? stateObj.state.replace(/\.b?gcode$/i, "") : undefined;
+  return short ?? hass.formatEntityState(stateObj);
+}
+
+/**
  * The printer's sensors, binary sensors and the server's version, as
- * attributes for the tile card's State content: { role: the state as Home
- * Assistant shows it }. The card's own entity is left out. Unknown and
+ * attributes for the tile card's State content: { role: the state, short
+ * (see shortState) }. The card's own entity is left out. Unknown and
  * unavailable states are left out unless all is true (the editor offers
  * every one).
  */
@@ -213,8 +230,7 @@ export function sensorAttributes(hass: HomeAssistant, entityId: string, all = fa
     if (id === entityId || !["sensor", "binary_sensor", "update"].includes(domain)) continue;
     const stateObj = hass.states[id];
     if (!stateObj || (!known(stateObj) && !all)) continue;
-    // The server's update entity shows its installed version
-    const value = domain === "update" ? stateObj.attributes.installed_version : hass.formatEntityState(stateObj);
+    const value = domain === "update" ? stateObj.attributes.installed_version : shortState(hass, stateObj);
     if (value !== undefined && value !== null) out[role] = value;
   }
   return out;

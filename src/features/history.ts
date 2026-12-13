@@ -35,8 +35,11 @@ const entitiesOf = (c: Config, device: Device, entityId?: string): string[] => {
     .filter((id: unknown): id is string => typeof id === "string" && id.includes("."));
 };
 
-// The graph's height (px), and each timeline bar's with the gap above the timeline
-const GRAPH_HEIGHT = 240;
+// The graph's height in dashboard rows, as the Layout tab counts them (a
+// sections view's --row-height and --row-gap), and each timeline bar's
+// height (px) with the gap above the timeline
+const DEFAULT_ROWS = 6;
+const rowsOf = (c: Config): number => (Number.isInteger(Number(c.rows)) && Number(c.rows) >= 2 ? Number(c.rows) : DEFAULT_ROWS);
 const BAR_HEIGHT = 32;
 const TIMELINE_GAP = 16;
 
@@ -91,6 +94,11 @@ export class PrusaHistory extends PrusaElement {
           })),
         },
         {
+          name: "rows", label: "Height",
+          helper: "In dashboard rows, as a card's Layout tab counts them. The legend is inside it; each bar above the graph adds its own height.",
+          selector: { number: { min: 2, max: 16, step: 1, mode: "slider" } },
+        },
+        {
           name: "full_width", label: "Full width",
           helper: "The features sit beside the title in two columns. On: the graph stretches across both. Off: it takes one column.",
           selector: { boolean: {} },
@@ -101,7 +109,7 @@ export class PrusaHistory extends PrusaElement {
         entities: entitiesOf(c, device, entityId),
         hours_to_show: c.hours_to_show, min_y_axis: c.min_y_axis, max_y_axis: c.max_y_axis,
         expand_legend: c.expand_legend === true,
-        fit_y_data: c.fit_y_data === true, colors: c.colors ?? {}, full_width: c.full_width === true,
+        fit_y_data: c.fit_y_data === true, rows: rowsOf(c), colors: c.colors ?? {}, full_width: c.full_width === true,
       }),
     };
   }
@@ -174,7 +182,8 @@ export class PrusaHistory extends PrusaElement {
     if (this._graph) this._graph.hass = this._hass;
     // Taller by each timeline bar, so the graph keeps its height
     const bars = config ? config.entities.filter((e: { entity: string }) => !this._hass?.states[e.entity]?.attributes.unit_of_measurement).length : 0;
-    const height = GRAPH_HEIGHT + (bars ? TIMELINE_GAP + bars * BAR_HEIGHT : 0);
-    return html`<div class="graph" style="--prusa-history-height: ${height}px">${this._graph}</div>`;
+    const rows = rowsOf(this._config!);
+    const height = `calc(${rows} * var(--row-height, 56px) + ${rows - 1} * var(--row-gap, 8px)${bars ? ` + ${TIMELINE_GAP + bars * BAR_HEIGHT}px` : ""})`;
+    return html`<div class="graph" style="--prusa-history-height: ${height}">${this._graph}</div>`;
   }
 }
