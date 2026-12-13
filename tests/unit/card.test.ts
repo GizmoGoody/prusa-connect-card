@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featurePlaces } from "../../src/card/layout";
-import { innerTileConfig, minimal } from "../../src/card/options";
+import { innerTileConfig, minimal, printActions } from "../../src/card/options";
 
 const small = { tall: false, full: false, height: 36 };
 
@@ -39,11 +39,27 @@ describe("options (O-1: saved without defaults)", () => {
   });
 });
 
+describe("the compact views (K-8)", () => {
+  const features = [
+    { type: "custom:prusa-print", compact_when_print_starts: true },
+    { type: "custom:prusa-history" },
+    { type: "custom:prusa-cameras", compact_when_print_ends: true },
+  ];
+  it("shows only the features turned on for that event", () => {
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_start").features).toEqual([features[0]]);
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_end").features).toEqual([features[2]]);
+  });
+  it("expands when a print starts and collapses when it ends unless set, and saves only what differs", () => {
+    expect(printActions({})).toEqual({ starts: "expand", ends: "collapse" });
+    expect(minimal({ entity: "sensor.a", when_print_starts: "expand", when_print_ends: "compact" })).toEqual({ entity: "sensor.a", when_print_ends: "compact" });
+  });
+});
+
 describe("the tile card inside (K-1: collapsible, features inline)", () => {
   const config = { entity: "sensor.a", features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] };
-  it("collapsed: only the feature beside the title", () => expect(innerTileConfig(config, false).features).toEqual([config.features[0]]));
+  it("collapsed: only the feature beside the title", () => expect(innerTileConfig(config, "collapsed").features).toEqual([config.features[0]]));
   it("expanded: every feature, and a tap toggles", () => {
-    const tile = innerTileConfig(config, true);
+    const tile = innerTileConfig(config, "expanded");
     expect(tile.features).toHaveLength(2);
     expect(tile.tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "toggle" });
     expect(tile.features_position).toBe("inline");

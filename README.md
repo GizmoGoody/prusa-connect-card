@@ -5,7 +5,7 @@ A Home Assistant dashboard card for Prusa 3D printers. It is Home Assistant's ow
 - **The printer's colors:** the frame of its family (CORE, MINI, MK, Pro HT90 or XL) behind the card, and on the CORE Family a door whose RGB status bar lights up as the printer's does.
 - **Badges** on the state icon: the active tool on a multi-tool printer, a Prusa Connect update, and whether Prusa Connect reaches the printer.
 - **A progress edge** along the card while a print runs.
-- **Collapsing** to the title row with a tap, and following the print: the card expands when a print starts and collapses when it finishes or is stopped.
+- **Collapsing** to the title row with a tap, and following the print: by default the card expands when a print starts and collapses when it finishes or is stopped. Either can instead show a compact view: the title row and only the features you choose for that moment, such as the camera when a print ends.
 - **Prusa features**, added like any tile feature: Prusa print, Prusa temperatures, Prusa history, Prusa nozzles, Prusa movement, Prusa lights, Prusa utilities and Prusa cameras. In each feature, you choose which controls to show and in what order.
 
 The card needs the [Prusa Connect (on-premise) integration](https://github.com/prusa3d/prusa-connect-homeassistant).
@@ -77,10 +77,10 @@ The card's own options:
 | `status_badge` | `[active_tool, server_update]` | The statuses the top right badge shows, the first that applies |
 | `connection_badge` | `true` | The bottom right badge: connected, disconnected or unavailable |
 | `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `show_percentage`, `show_while` |
-| `collapsible` | `true` | A tap shows or hides the features |
-| `expanded_at_load` | `false` | Expanded when the dashboard loads (the card otherwise remembers how you left it) |
-| `expand_when_job_starts` | `true` | Expand when a print starts |
-| `collapse_when_job_ends` | `true` | Collapse when a print finishes or is stopped |
+| `collapsible` | `true` | A tap expands or collapses the card |
+| `expanded_at_load` | `false` | Expanded the first time the card loads in a browser; after that it loads as you left it, and follows a print that started or ended since |
+| `when_print_starts` | `expand` | `nothing`, `compact` (the title row and the features with `compact_when_print_starts: true`), or `expand` |
+| `when_print_ends` | `collapse` | When a print finishes or is stopped: `nothing`, `compact` (the title row and the features with `compact_when_print_ends: true`), or `collapse` |
 | `last_feature_full_width` | `true` | A last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 
 ### Features
@@ -89,14 +89,14 @@ The card's own options:
 | --- | --- | --- |
 | Prusa print | **`pause_resume`**, `pause`, `resume`, **`stop`**, **`progress`**, **`time_remaining`**, `time_printing`, `finish_time`, `job_name` | `show`, `ask_before_stopping` |
 | Prusa temperatures | **`tool_N_nozzle_temperature_and_target`**, `tool_N_nozzle_temperature`, `tool_N_nozzle_target_temperature`, the same for `bed` and `chamber`, **`chamber_fan`**, **`presets`**, **`cool_down`** | `show`, `animate_fan` |
-| Prusa history | `entities`: any of the printer's entities (its state and each heater's reading and target by default). Those with a unit are lines; the others are bars, which Home Assistant always draws above the graph, over the same hours | the history graph card's `hours_to_show`, `expand_legend`, `min_y_axis`, `max_y_axis`, `fit_y_data`; `colors` (a color for each heater, such as `bed_temperature: green`; its target is the same color, dimmed, and the heater's field in Prusa temperatures uses them too); `full_width` |
+| Prusa history | `entities`: any of the printer's entities (its state and each heater's reading and target by default). Those with a unit are lines; the others are bars, which Home Assistant always draws above the graph, over the same hours | `rows` (the height in dashboard rows, as a card's Layout tab counts them; 6 by default), the history graph card's `hours_to_show`, `expand_legend`, `min_y_axis`, `max_y_axis`, `fit_y_data`; `colors` (a color for each heater, such as `bed_temperature: green`; its target is the same color, dimmed, and the heater's field in Prusa temperatures uses them too); `full_width` |
 | Prusa nozzles | per tool: **`material`**, **`nozzle_diameter`**, `nozzle_high_flow`, `nozzle_hardened`, **`active`**, **`print_fan_speed`**, `heatbreak_fan_speed` | `show`, `animate_fan` |
 | Prusa movement | **`speed`**, **`flow`**, **`axis_z`**, **`axis_x`**, **`axis_y`**, `home`, `disable_steppers` | `show`, `only_z_while_printing`, `units` |
 | Prusa lights | `chamber_light`, `chamber_light_brightness` | `off_at_minimum` |
 | Prusa utilities | `beep`, `reset_printer` | `show`, `ask_before_resetting` |
 | Prusa cameras | **`camera_buttons`**, `camera_toggle`, **`crop`** (a selector of the crop presets, and Custom: tap two opposite corners of the crop area) | `cameras` (any camera entities; the printer's own by default), `crops` (each camera's Top and Bottom calibration, which give Bed, Print and Nozzle, and its crop presets, set up in the feature's editor), `print_margin` (how far above the print Print and Nozzle show, in mm; 10 by default), `camera_view`, `keep_aspect_ratio` (on by default; off, the picture takes each crop's shape, from square to 21:9), `tap_action` (what a tap on the picture does, as on Home Assistant's picture cards; more info by default), `show`, `show_last_updated`, `full_width` |
 
-`show` is `icons` (the default), `names`, or `both`.
+`show` is `icons` (the default), `names`, or `both`. Every feature also takes `compact_when_print_starts` and `compact_when_print_ends` (off by default): shown in the compact view when a print starts or ends.
 
 ### A heater and its target
 

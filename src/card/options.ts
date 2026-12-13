@@ -36,7 +36,29 @@ export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAU
 
 // Options this card adds to the tile card's
 export const OWN_KEYS = ["style", "features_style", "enabled_color", "status_badge", "connection_badge", "progress_edge", "collapsible",
-  "expanded_at_load", "expand_when_job_starts", "collapse_when_job_ends", "last_feature_full_width"];
+  "expanded_at_load", "when_print_starts", "when_print_ends", "last_feature_full_width"];
+
+/**
+ * How a collapsible card shows its features: collapsed (the title row, and
+ * the first feature beside it when the features are inline), expanded
+ * (every feature), or compact for a print's start or end (the title row
+ * and the features whose own option asks to be shown then).
+ */
+export type View = "collapsed" | "expanded" | "compact_start" | "compact_end";
+export const VIEWS: View[] = ["collapsed", "expanded", "compact_start", "compact_end"];
+
+// What a print's start and end do to the view, and each feature's option for each compact view
+export const PRINT_STARTS: [string, string][] = [["nothing", "Do nothing"], ["compact", "Compact"], ["expand", "Expand"]];
+export const PRINT_ENDS: [string, string][] = [["nothing", "Do nothing"], ["compact", "Compact"], ["collapse", "Collapse"]];
+export const COMPACT_KEYS: Record<"compact_start" | "compact_end", string> = {
+  compact_start: "compact_when_print_starts", compact_end: "compact_when_print_ends",
+};
+
+/** What a print's start and end do: as chosen, or Expand and Collapse. */
+export const printActions = (config?: Config): { starts: string; ends: string } => ({
+  starts: PRINT_STARTS.some(([id]) => id === config?.when_print_starts) ? config!.when_print_starts : "expand",
+  ends: PRINT_ENDS.some(([id]) => id === config?.when_print_ends) ? config!.when_print_ends : "collapse",
+});
 export const DEFAULT_FEATURES_POSITION = "inline";
 // The printer's name (its device's), not the State sensor's
 const DEFAULT_NAME = { type: "device" };
@@ -71,15 +93,17 @@ export function tileConfig(config: Config): Config {
 }
 
 /**
- * The tile card inside the card: with Collapsible, a tap on the card shows
- * or hides the features instead of its Tap behavior, and the features below
- * the title are left out while they are hidden.
+ * The tile card inside the card: with Collapsible, a tap on the card
+ * expands or collapses it instead of its Tap behavior, and only the
+ * features of its view are passed on (see View).
  */
-export function innerTileConfig(config: Config, open: boolean): Config {
+export function innerTileConfig(config: Config, view: View): Config {
   const tile = tileConfig(config);
   if (config.collapsible !== false) {
     tile.tap_action = { action: "fire-dom-event", prusa_connect_card: "toggle" };
-    if (!open) tile.features = tile.features_position === "inline" ? (config.features ?? []).slice(0, 1) : [];
+    const features: Config[] = Array.isArray(config.features) ? config.features : [];
+    if (view === "collapsed") tile.features = tile.features_position === "inline" ? features.slice(0, 1) : [];
+    else if (view !== "expanded") tile.features = features.filter((f) => f?.[COMPACT_KEYS[view]] === true);
   }
   return tile;
 }
@@ -119,7 +143,11 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   }
   if (c.collapsible !== false) delete c.collapsible;
   if (c.collapsible === false || c.expanded_at_load !== true) delete c.expanded_at_load;
-  for (const key of ["expand_when_job_starts", "collapse_when_job_ends"]) if (c.collapsible === false || c[key] !== false) delete c[key];
+  const actions = printActions(c);
+  if (c.collapsible !== false && actions.starts !== "expand") c.when_print_starts = actions.starts;
+  else delete c.when_print_starts;
+  if (c.collapsible !== false && actions.ends !== "collapse") c.when_print_ends = actions.ends;
+  else delete c.when_print_ends;
   if (c.last_feature_full_width !== false || (c.features_position ?? DEFAULT_FEATURES_POSITION) !== "inline") delete c.last_feature_full_width;
   if (c.features_position === DEFAULT_FEATURES_POSITION) delete c.features_position;
   if (same(c.name, DEFAULT_NAME)) delete c.name;

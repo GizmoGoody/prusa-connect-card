@@ -56,7 +56,7 @@
     // The card's own options
     const form = editor.shadowRoot.getElementById("form");
     const names = form.schema.map((s) => s.name);
-    check("options", ["features_style", "collapsible", "expanded_at_load", "expand_when_job_starts", "collapse_when_job_ends"].every((n) => names.includes(n)),
+    check("options", ["features_style", "collapsible", "expanded_at_load", "when_print_starts", "when_print_ends"].every((n) => names.includes(n)),
       `the card's options (${names.join(", ")})`);
 
     // The tile card's own editor, without what the card decides

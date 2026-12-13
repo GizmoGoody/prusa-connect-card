@@ -55,6 +55,38 @@
     await wait(50);
     check("job", tileOf(job).config.features.length === 1, "collapses when it finishes");
 
+    // Compact for a print's end: the title row and the features turned on for it
+    const compact = addCard("MK4S, compact when a print ends", {
+      entity: "sensor.workshop_mk4s_state", expanded_at_load: false, when_print_ends: "compact",
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement", compact_when_print_ends: true }],
+    }, { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    await wait(50);
+    compact.hass = makeHass({ "sensor.workshop_mk4s_state": "finished" });
+    await wait(50);
+    const shown = tileOf(compact).config.features;
+    check("compact", shown.length === 1 && shown[0].type === "custom:prusa-movement", `only the feature turned on for a print end (${shown.map((f) => f.type)})`);
+    tap(compact);
+    await wait(50);
+    check("compact", tileOf(compact).config.features.length === 2, "a tap expands it");
+
+    // A reload: the view as it was left, followed by a print that started meanwhile
+    const key = "prusa-connect-card:sensor.workshop_mk4s_state";
+    const mkFeatures = [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement", compact_when_print_ends: true }];
+    compact.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
+    await wait(50);
+    compact.hass = makeHass({ "sensor.workshop_mk4s_state": "finished" });
+    await wait(50);
+    const left = addCard("MK4S, reloaded as it was left", { entity: "sensor.workshop_mk4s_state", when_print_ends: "compact", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "finished" }) });
+    await wait(50);
+    check("reload", tileOf(left).config.features.length === 1 && tileOf(left).config.features[0].type === "custom:prusa-movement",
+      `the compact view a print's end chose is remembered (${localStorage.getItem(key)})`);
+    localStorage.setItem(key, JSON.stringify({ view: "collapsed", phase: "idle" }));
+    const reloaded = addCard("MK4S, a print started during the reload", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    await wait(50);
+    check("reload", tileOf(reloaded).config.features.length === 2, `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
+
     // Badges: the XL's active tool while printing or paused
     const xl = addCard("XL, paused, tool 2", {}, { hass: makeHass() });
     xl.setConfig({ type: "custom:prusa-connect-card", entity: "sensor.garage_xl_state", style: { family: "none" } });

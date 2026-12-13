@@ -7,7 +7,8 @@
 // - an optional style: the printer family's frame behind the card, and the
 //   door behind the title (the CORE One's), which can light up as the
 //   printer's RGB status bar does,
-// - an option to collapse the card to its title row, following the job,
+// - an option to collapse the card to its title row, expand it or show a
+//   compact view, following the print,
 // - every sensor of the printer as an attribute for State content.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -22,7 +23,7 @@ import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, innerTileConfig, minimal,
-  PROGRESS_DEFAULTS, progressOptions,
+  printActions, PROGRESS_DEFAULTS, progressOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
@@ -38,8 +39,8 @@ const TRACK = "var(--disabled-color, rgba(127, 127, 127, .35))";
 // Where the badges sit, as a share of the icon's radius (the xTool card's spacing)
 const BADGE_RING = 16.7 / 20;
 
-// Whether each printer's card is expanded in the editor's preview, while the editor is open
-export const PREVIEW_OPEN = new Map<string, boolean>();
+// Each printer's card's view in the editor's preview, while the editor is open
+export const PREVIEW_OPEN = new Map<string, View>();
 
 let stateSheet: CSSStyleSheet | undefined, plainSheet: CSSStyleSheet | undefined;
 
@@ -72,7 +73,7 @@ export class PrusaConnectCard extends LitElement {
   private _config?: Config;
   private _hass?: HomeAssistant;
   private _tile?: Tile;
-  private _open = false;
+  private _view: View = "collapsed";
   // The phase last followed (see _followJob), and the phase shown
   private _phase?: string;
   private _phaseNow?: string;
@@ -123,10 +124,10 @@ export class PrusaConnectCard extends LitElement {
   setConfig(config: Config): void {
     checkConfig(config);
     this._config = config;
-    this._open = config.collapsible === false ? true
-      : this._preview ? PREVIEW_OPEN.get(config.entity) ?? true : this._storedOpen() ?? config.expanded_at_load === true;
-    this._phase = undefined;
-    const tile = innerTileConfig(config, this._open);
+    this._view = config.collapsible === false ? "expanded" : this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
+    // The printer's state when the card was left, so a print that started or ended since is followed (see _followJob)
+    this._phase = this._preview ? undefined : this._stored().phase;
+    const tile = innerTileConfig(config, this._view);
     if (this._tile) {
       this._tile.setConfig(tile);
     } else if (customElements.get("hui-tile-card")) {
@@ -136,7 +137,7 @@ export class PrusaConnectCard extends LitElement {
       window.loadCardHelpers?.().then(async (helpers) => {
         helpers.createCardElement({ type: "tile", entity: tile.entity });
         await customElements.whenDefined("hui-tile-card");
-        if (!this._tile && this._config) this._createTile(innerTileConfig(this._config, this._open));
+        if (!this._tile && this._config) this._createTile(innerTileConfig(this._config, this._view));
       });
     }
     const hass = this._hass;
@@ -186,7 +187,7 @@ export class PrusaConnectCard extends LitElement {
     this._preview = value;
     if (this._tile) this._tile.preview = value;
     if (!this._config || this._config.collapsible === false || !value === !was) return;
-    this._setOpen(value ? PREVIEW_OPEN.get(this._config.entity) ?? true : this._storedOpen() ?? this._config.expanded_at_load === true, false);
+    this._setView(value ? PREVIEW_OPEN.get(this._config.entity) ?? "expanded" : this._loadView(), false);
   }
 
   get preview(): boolean {
@@ -203,9 +204,9 @@ export class PrusaConnectCard extends LitElement {
   }
 
   getCardSize(): number {
-    const features: Config[] = this._config?.features ?? [];
+    const features: Config[] = this._config ? innerTileConfig(this._config, this._view).features ?? [] : [];
     const rows = features.reduce((sum, f) => sum + (TALL_FEATURES[f?.type] !== undefined ? 5 : 1), 0);
-    return 1 + (this._open === false ? 0 : rows);
+    return 1 + rows;
   }
 
   /** The tile card's columns, and a height that follows the content (rows: auto). */
@@ -227,47 +228,66 @@ export class PrusaConnectCard extends LitElement {
     this.removeEventListener("prusa-lines", this._onLines);
   }
 
-  // Whether the features are shown is remembered in this browser, per printer
+  // The view, and the printer's state with it, are remembered in this browser, per printer
   private get _storageKey(): string {
     return `prusa-connect-card:${this._config?.entity}`;
   }
 
-  private _storedOpen(): boolean | undefined {
+  private _stored(): { view?: View; phase?: string } {
     try {
-      const v = window.localStorage.getItem(this._storageKey);
-      return v === null ? undefined : v === "1";
+      const stored = JSON.parse(window.localStorage.getItem(this._storageKey) ?? "{}");
+      return {
+        view: VIEWS.includes(stored?.view) ? stored.view : undefined,
+        phase: typeof stored?.phase === "string" ? stored.phase : undefined,
+      };
     } catch {
-      return undefined;
+      // Storage can be unavailable (private windows), or hold something else; the card still works
+      return {};
     }
   }
 
+  private _store(): void {
+    if (this._preview || !this._config || this._config.collapsible === false) return;
+    try {
+      window.localStorage.setItem(this._storageKey, JSON.stringify({ view: this._view, phase: this._phase }));
+    } catch {
+      // Storage can be unavailable (private windows); the card still works
+    }
+  }
+
+  /** The view the card was left in, or as Expanded at load has it. */
+  private _loadView(): View {
+    return this._stored().view ?? (this._config?.expanded_at_load === true ? "expanded" : "collapsed");
+  }
+
   /**
-   * A collapsible card follows the print job, each option on its own: it
-   * expands when the printer starts printing (expand_when_job_starts), and
-   * collapses when the print finishes or is stopped (collapse_when_job_ends).
-   * Only a change of state does either; the card loads as it was left.
+   * A collapsible card follows the print, as its options say
+   * (when_print_starts, when_print_ends): when the printer starts printing
+   * it can show the compact view for a print start or expand, and when the
+   * print finishes or is stopped it can show the compact view for a print
+   * end or collapse. Only a change of state does either, including one
+   * since the card was left (its state then is remembered with its view).
    */
   private _followJob(phase: string): void {
     const was = this._phase;
     this._phase = phase;
     const c = this._config!;
-    if (was === undefined || was === phase || c.collapsible === false || this._preview) return;
-    const started = phase === "printing" && !JOB_PHASES.includes(was);
-    const ended = ["finished", "stopped"].includes(phase) && JOB_PHASES.includes(was);
-    if (started && c.expand_when_job_starts !== false && !this._open) this._setOpen(true, false);
-    else if (ended && c.collapse_when_job_ends !== false && this._open) this._setOpen(false, false);
+    if (was === phase || c.collapsible === false || this._preview) return;
+    const started = was !== undefined && phase === "printing" && !JOB_PHASES.includes(was);
+    const ended = was !== undefined && ["finished", "stopped"].includes(phase) && JOB_PHASES.includes(was);
+    const { starts, ends } = printActions(c);
+    const to: View | undefined = started ? ({ expand: "expanded", compact: "compact_start" } as Record<string, View>)[starts]
+      : ended ? ({ collapse: "collapsed", compact: "compact_end" } as Record<string, View>)[ends] : undefined;
+    if (to && to !== this._view) this._setView(to);
+    else this._store();
   }
 
-  private _setOpen(open: boolean, remember = true): void {
-    this._open = open;
+  private _setView(view: View, remember = true): void {
+    this._view = view;
     const c = this._config!;
-    if (this._preview) PREVIEW_OPEN.set(c.entity, open);
-    try {
-      if (remember && !this._preview) window.localStorage.setItem(this._storageKey, open ? "1" : "0");
-    } catch {
-      // Storage can be unavailable (private windows); the card still works
-    }
-    this._tile?.setConfig(innerTileConfig(c, open));
+    if (this._preview) PREVIEW_OPEN.set(c.entity, view);
+    if (remember) this._store();
+    this._tile?.setConfig(innerTileConfig(c, view));
     this._areasKey = undefined;
     this.requestUpdate();
   }
@@ -280,7 +300,7 @@ export class PrusaConnectCard extends LitElement {
     });
   }
 
-  // A tap on the card shows or hides the features (see innerTileConfig), except a tap between the features
+  // A tap on the card collapses it when expanded, and expands it otherwise (see innerTileConfig), except a tap between the features
   private _pointerDown = {
     handleEvent: (ev: PointerEvent) => {
       this._tapAt = { x: ev.clientX, y: ev.clientY };
@@ -293,8 +313,8 @@ export class PrusaConnectCard extends LitElement {
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
-    if (this._open && at && this._amongFeatures(at)) return;
-    this._setOpen(!this._open);
+    if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
+    this._setView(this._view === "expanded" ? "collapsed" : "expanded");
   };
 
   /**

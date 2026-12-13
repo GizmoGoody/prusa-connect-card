@@ -2,7 +2,9 @@
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
 import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
+import { COMPACT_KEYS } from "../card/options";
 import { FEATURES } from "../features";
+import type { FeatureForm } from "../features/base";
 import { latestOf } from "./features-sync";
 
 const label = (s: Config) => s.label ?? s.name;
@@ -40,9 +42,27 @@ export class PrusaFeatureEditor extends LitElement {
     if (latest) this.updateComplete.then(() => fire(this, "config-changed", { config: latest }));
   }
 
-  private _form() {
-    return this._hass && this._config
+  /** The feature's own form, with the compact view's options after it (see COMPACT_KEYS). */
+  private _form(): FeatureForm | undefined {
+    const form = this._hass && this._config
       ? FEATURES[`${this._config.type ?? ""}`.replace(/^custom:/, "")]?.editor(this._hass, this._context?.entity_id) : undefined;
+    if (!form) return undefined;
+    const { compact_start: starts, compact_end: ends } = COMPACT_KEYS;
+    return {
+      ...form,
+      schema: [...form.schema, {
+        type: "expandable", name: "", flatten: true, title: "Compact view",
+        schema: [
+          { name: starts, label: "Show in compact view when a print starts", selector: { boolean: {} } },
+          {
+            name: ends, label: "Show in compact view when a print ends",
+            helper: "When the card's When a print starts or When a print ends is Compact, it shows the title and only the features with this on.",
+            selector: { boolean: {} },
+          },
+        ],
+      }],
+      data: (c) => ({ ...form.data(c), [starts]: c[starts] === true, [ends]: c[ends] === true }),
+    };
   }
 
   protected override render(): TemplateResult | typeof nothing {

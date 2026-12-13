@@ -7,12 +7,19 @@ import { fire, select, StatesProvider, type Config, type HomeAssistant } from ".
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
-  DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, minimal, OWN_KEYS,
-  PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, tileConfig,
+  COMPACT_KEYS, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, minimal, OWN_KEYS,
+  printActions, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, tileConfig,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
 import { FAMILY_OPTIONS } from "../printer/families";
 import { lookOf, styleOptions } from "../printer/look";
+
+/** How Compact works for a print's start or end, and whether any feature is shown in it yet. */
+const compactHelper = (c: Config, view: "compact_start" | "compact_end", when: string): string => {
+  const shown = (Array.isArray(c.features) ? c.features : []).some((f: Config) => f?.[COMPACT_KEYS[view]] === true);
+  return `Compact shows the title and the features whose "Show in compact view when a print ${when}" is on, in each feature's own editor.`
+    + (shown ? "" : " None is on yet, so Compact would show the title alone.");
+};
 
 // Tile card options this card sets itself, so they are left out of its editor:
 // the printer is chosen above it (as a device), and the icon is the state's
@@ -224,13 +231,19 @@ export class PrusaConnectCardEditor extends LitElement {
       },
       {
         name: "collapsible", label: "Collapsible",
-        helper: "Tapping the card shows or hides its features, in place of the card's Tap behavior (under Interactions). Tapping the icon still works as set.",
+        helper: "Tapping the card expands or collapses it, in place of the card's Tap behavior (under Interactions). Tapping the icon still works as set.",
         selector: { boolean: {} },
       },
       ...(c.collapsible !== false ? [
         { name: "expanded_at_load", label: "Expanded at load", selector: { boolean: {} } },
-        { name: "expand_when_job_starts", label: "Expand when a print starts", selector: { boolean: {} } },
-        { name: "collapse_when_job_ends", label: "Collapse when a print ends", helper: "When it finishes or is stopped.", selector: { boolean: {} } },
+        {
+          name: "when_print_starts", label: "When a print starts",
+          helper: compactHelper(c, "compact_start", "starts"), selector: select(PRINT_STARTS),
+        },
+        {
+          name: "when_print_ends", label: "When a print ends",
+          helper: `When it finishes or is stopped. ${compactHelper(c, "compact_end", "ends")}`, selector: select(PRINT_ENDS),
+        },
       ] : []),
       ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
         name: "last_feature_full_width", label: "Last feature full width",
@@ -283,8 +296,8 @@ export class PrusaConnectCardEditor extends LitElement {
       progress_edge: progressOptions(c),
       collapsible: c.collapsible !== false,
       expanded_at_load: c.expanded_at_load === true,
-      expand_when_job_starts: c.expand_when_job_starts !== false,
-      collapse_when_job_ends: c.collapse_when_job_ends !== false,
+      when_print_starts: printActions(c).starts,
+      when_print_ends: printActions(c).ends,
       last_feature_full_width: c.last_feature_full_width !== false,
     };
   }
@@ -315,8 +328,8 @@ export class PrusaConnectCardEditor extends LitElement {
       progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
       collapsible: v.collapsible !== false,
       expanded_at_load: v.expanded_at_load === true,
-      expand_when_job_starts: v.expand_when_job_starts !== false,
-      collapse_when_job_ends: v.collapse_when_job_ends !== false,
+      when_print_starts: v.when_print_starts,
+      when_print_ends: v.when_print_ends,
       last_feature_full_width: v.last_feature_full_width !== false,
     });
   }
