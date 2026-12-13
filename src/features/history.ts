@@ -7,7 +7,8 @@
 // palette, or the one given under Colors), its target the same color
 // dimmed, each named short in the legend. The graph zooms and pans as
 // Home Assistant's does (pinch or scroll, and drag).
-import { css, html, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
+import { CARD_TYPE, PLACED } from "../const";
 import { entityName, type Config, type HomeAssistant } from "../ha";
 import { heaterIds, targetOf } from "../printer/controls";
 import { deviceOf, type Device } from "../printer/device";
@@ -134,6 +135,48 @@ export class PrusaHistory extends PrusaElement {
 
   private _graph?: Card;
   private _loading = false;
+  // Whether the card has placed the feature (see PLACED), and the watch on that
+  private _placed = false;
+  private _placement?: MutationObserver;
+
+  /**
+   * Home Assistant's chart takes the width of its box when it is first
+   * drawn. In this card, a feature reaches its column (or both) only once
+   * the card places it, so the graph is attached after that: it draws at
+   * its final width, not at one column's first.
+   */
+  override connectedCallback(): void {
+    super.connectedCallback();
+    const wrap = this.parentElement?.closest("hui-card-feature") ?? (this.getRootNode() as ShadowRoot).host;
+    if (!wrap || wrap.localName !== "hui-card-feature" || !this._inCard(wrap)) {
+      this._placed = true;
+      return;
+    }
+    const check = () => {
+      if (!wrap.hasAttribute(PLACED)) return;
+      this._placement?.disconnect();
+      this._placed = true;
+      this.requestUpdate();
+    };
+    this._placed = false;
+    this._placement = new MutationObserver(check);
+    this._placement.observe(wrap, { attributes: true, attributeFilter: [PLACED] });
+    check();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._placement?.disconnect();
+  }
+
+  /** Whether an element is inside this card (outside it, as in a plain tile card, nothing places the feature). */
+  private _inCard(el: Element): boolean {
+    for (let node: Node | undefined = el; node; node = (node.getRootNode() as ShadowRoot).host) {
+      if ((node as Element).localName === CARD_TYPE) return true;
+      if (!(node.getRootNode() instanceof ShadowRoot)) return false;
+    }
+    return false;
+  }
   private _shown?: string;
   /** The history graph card's configuration: a fixed height (grid_options rows) makes its chart fill the feature; the legend is Home Assistant's. */
   private _graphConfig(): Config | undefined {
@@ -184,6 +227,6 @@ export class PrusaHistory extends PrusaElement {
     const bars = config ? config.entities.filter((e: { entity: string }) => !this._hass?.states[e.entity]?.attributes.unit_of_measurement).length : 0;
     const rows = rowsOf(this._config!);
     const height = `calc(${rows} * var(--row-height, 56px) + ${rows - 1} * var(--row-gap, 8px)${bars ? ` + ${TIMELINE_GAP + bars * BAR_HEIGHT}px` : ""})`;
-    return html`<div class="graph" style="--prusa-history-height: ${height}">${this._graph}</div>`;
+    return html`<div class="graph" style="--prusa-history-height: ${height}">${this._placed ? this._graph : nothing}</div>`;
   }
 }

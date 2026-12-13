@@ -210,6 +210,13 @@ customElements.define("hui-history-graph-card", class extends HTMLElement {
   setConfig(config) {
     this.config = config;
   }
+
+  // Home Assistant's chart takes the width it has when it is first drawn: whether its feature had been placed by then
+  connectedCallback() {
+    const feature = this.getRootNode().host;
+    const wrap = feature?.parentElement?.closest("hui-card-feature") ?? feature?.getRootNode().host;
+    this.drawnPlaced ??= !!wrap?.hasAttribute("prusa-placed");
+  }
 });
 
 // Home Assistant's named theme colors, which the features' buttons use

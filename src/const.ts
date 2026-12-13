@@ -6,6 +6,8 @@ export const CARD_TYPE = "prusa-connect-card";
 export const EDITOR_TYPE = "prusa-connect-card-editor";
 export const TILE_EDITOR_TYPE = "prusa-connect-tile-card-editor";
 export const FEATURE_EDITOR_TYPE = "prusa-feature-editor";
+// Set on each feature once the card has placed it in its column or columns (see the card's _placeFeatures)
+export const PLACED = "prusa-placed";
 // The request for the controls the integration does not offer yet
 export const PENDING_URL = "https://github.com/prusa3d/prusa-connect-homeassistant/issues/14";
 

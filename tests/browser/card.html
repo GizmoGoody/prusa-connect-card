@@ -87,6 +87,14 @@
     await wait(50);
     check("reload", tileOf(reloaded).config.features.length === 2, `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
 
+    // The history's graph is drawn once, at its full width: after the card has placed the feature across both columns
+    const graphed = addCard("CORE One, history across both columns", {
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-history", full_width: true }],
+    });
+    await wait(300);
+    const graph = deep(graphed, "hui-history-graph-card")[0];
+    check("history placed", graph?.drawnPlaced === true, `first drawn after the card placed the feature (${graph?.drawnPlaced})`);
+
     // Badges: the XL's active tool while printing or paused
     const xl = addCard("XL, paused, tool 2", {}, { hass: makeHass() });
     xl.setConfig({ type: "custom:prusa-connect-card", entity: "sensor.garage_xl_state", style: { family: "none" } });

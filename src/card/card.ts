@@ -12,7 +12,7 @@
 // - every sensor of the printer as an attribute for State content.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PRINTER_STATES, STATUS_BAR } from "../const";
+import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
 import {
   adopt, findAllDeep, findDeep, isOn, known, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant,
 } from "../ha";
@@ -546,7 +546,8 @@ export class PrusaConnectCard extends LitElement {
       : { places: [], rows: [] };
     const key = JSON.stringify([places, rows, all.map((item) => items.includes(item))]);
     this._matchLines(items);
-    if (group === this._placedGroup && key === this._placedKey) return;
+    // A feature drawn again by the tile card is placed again, even where the places are the same
+    if (group === this._placedGroup && key === this._placedKey && all.every((item) => item.hasAttribute(PLACED))) return;
     clearTimeout(this._placeTimer);
     this._placeTimer = setTimeout(() => {
       this._placedGroup = group;
@@ -561,6 +562,8 @@ export class PrusaConnectCard extends LitElement {
         item.style.alignSelf = place ? "start" : "";
         if (place) item.style.setProperty("--feature-columns", `${place.columns}`);
         else item.style.removeProperty("--feature-columns");
+        // In its place: a feature that measures itself (the history's graph) can draw now
+        item.setAttribute(PLACED, "");
       });
       this._matchLines(items);
     }, 0);
