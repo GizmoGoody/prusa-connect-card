@@ -18,7 +18,7 @@ import {
 } from "../ha";
 import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes } from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
-import { FEATURE_TAGS, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
+import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
@@ -55,6 +55,9 @@ type Tile = HTMLElement & {
   setConfig(config: Config): void; hass?: HomeAssistant; preview?: boolean; layout?: string;
   config?: Config; updateComplete?: Promise<unknown>; getGridOptions?(): Config;
 };
+
+/** The tile card's features and their position, to tell when they change. */
+const featuresKey = (config: Config): string => JSON.stringify([config.features_position, config.features ?? []]);
 
 /** Home Assistant's states with one state object in place of the entity's, without copying the others. */
 function statesWith(states: Record<string, HassEntity>, entityId: string, stateObj: HassEntity): Record<string, HassEntity> {
@@ -102,6 +105,9 @@ export class PrusaConnectCard extends LitElement {
   private _settling = false;
   private _settleUntil = 0;
   private _badgeRetry = false;
+  // The tile card's features and their position, as last given (see _configureTile)
+  private _tileFeatures?: string;
+  private _tileToken = 0;
 
   static getConfigElement(): HTMLElement {
     return document.createElement(EDITOR_TYPE);
@@ -127,9 +133,9 @@ export class PrusaConnectCard extends LitElement {
     this._view = config.collapsible === false ? "expanded" : this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
     // The printer's state when the card was left, so a print that started or ended since is followed (see _followJob)
     this._phase = this._preview ? undefined : this._stored().phase;
-    const tile = innerTileConfig(config, this._view);
+    const tile = this._innerConfig();
     if (this._tile) {
-      this._tile.setConfig(tile);
+      this._configureTile(tile);
     } else if (customElements.get("hui-tile-card")) {
       this._createTile(tile);
     } else {
@@ -137,7 +143,7 @@ export class PrusaConnectCard extends LitElement {
       window.loadCardHelpers?.().then(async (helpers) => {
         helpers.createCardElement({ type: "tile", entity: tile.entity });
         await customElements.whenDefined("hui-tile-card");
-        if (!this._tile && this._config) this._createTile(innerTileConfig(this._config, this._view));
+        if (!this._tile && this._config) this._createTile(this._innerConfig());
       });
     }
     const hass = this._hass;
@@ -146,10 +152,43 @@ export class PrusaConnectCard extends LitElement {
     this.requestUpdate();
   }
 
+  /** The tile card's configuration for the view now (see innerTileConfig). */
+  private _innerConfig(): Config {
+    const c = this._config!;
+    const device = this._hass ? deviceOf(this._hass, c.entity) : undefined;
+    return innerTileConfig(c, this._view, (feature) => !device || fitsBesideTitle(feature, device));
+  }
+
+  /**
+   * Configure the tile card. Home Assistant's hui-card-features reuses its
+   * hui-card-feature elements by place, and each keeps the feature element
+   * it made first, whatever feature it is given later. So when the
+   * features or their position change (another view, an edit), the tile
+   * card is first given none, which removes those elements, and then the
+   * features, which makes them anew. Both happen before the page is drawn
+   * again (Lit updates in microtasks), so nothing flickers.
+   */
+  private _configureTile(config: Config): void {
+    const tile = this._tile;
+    if (!tile) return;
+    const key = featuresKey(config);
+    const token = ++this._tileToken;
+    if (key === this._tileFeatures) {
+      tile.setConfig(config);
+      return;
+    }
+    this._tileFeatures = key;
+    tile.setConfig({ ...config, features: [] });
+    Promise.resolve(tile.updateComplete).then(() => {
+      if (token === this._tileToken) tile.setConfig(config);
+    });
+  }
+
   private _createTile(config: Config): void {
     const tile = document.createElement("hui-tile-card") as Tile;
     tile.classList.add("tile");
     tile.setConfig(config);
+    this._tileFeatures = featuresKey(config);
     if (this._preview !== undefined) tile.preview = this._preview;
     if (this._layoutValue !== undefined) tile.layout = this._layoutValue;
     this._tile = tile;
@@ -172,7 +211,12 @@ export class PrusaConnectCard extends LitElement {
     const phase = phaseNow(hass, this._config.entity);
     this._followJob(phase);
     this._phaseNow = phase;
-    if (this._tile) this._setTileHass(hass);
+    if (this._tile) {
+      // Whether a feature fits beside the title can depend on the printer (such as its tools)
+      const inner = this._innerConfig();
+      if (featuresKey(inner) !== this._tileFeatures) this._configureTile(inner);
+      this._setTileHass(hass);
+    }
     this.requestUpdate();
   }
 
@@ -204,7 +248,7 @@ export class PrusaConnectCard extends LitElement {
   }
 
   getCardSize(): number {
-    const features: Config[] = this._config ? innerTileConfig(this._config, this._view).features ?? [] : [];
+    const features: Config[] = this._config ? this._innerConfig().features ?? [] : [];
     const rows = features.reduce((sum, f) => sum + (TALL_FEATURES[f?.type] !== undefined ? 5 : 1), 0);
     return 1 + rows;
   }
@@ -287,7 +331,7 @@ export class PrusaConnectCard extends LitElement {
     const c = this._config!;
     if (this._preview) PREVIEW_OPEN.set(c.entity, view);
     if (remember) this._store();
-    this._tile?.setConfig(innerTileConfig(c, view));
+    this._configureTile(this._innerConfig());
     this._areasKey = undefined;
     this.requestUpdate();
   }
@@ -537,7 +581,9 @@ export class PrusaConnectCard extends LitElement {
     const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
     const lastWide = c.last_feature_full_width !== false;
     const tall = (item: { feature?: Config }) => TALL_FEATURES[item.feature?.type] !== undefined;
-    const placed = inline && items.length > 0 && (!lastWide || items.some(tall));
+    // With nothing beside the title, Home Assistant lays the features below it in one column: the card places them in two
+    const below = inline && this._innerConfig().features_position === "bottom";
+    const placed = inline && items.length > 0 && (below || !lastWide || items.some(tall));
     const gap = placed && group ? parseFloat(getComputedStyle(group).rowGap) || 0 : 0;
     const { places, rows } = placed
       ? featurePlaces(items.map((item) => ({

@@ -49,6 +49,16 @@ describe("the compact views (K-8)", () => {
     expect(innerTileConfig({ entity: "sensor.a", features }, "compact_start").features).toEqual([features[0]]);
     expect(innerTileConfig({ entity: "sensor.a", features }, "compact_end").features).toEqual([features[2]]);
   });
+  it("puts its first feature beside the title only when that feature fits there; otherwise every feature goes below", () => {
+    const fits = (f: { type: string }) => f.type !== "custom:prusa-cameras";
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_start", fits).features_position).toBe("inline");
+    const end = innerTileConfig({ entity: "sensor.a", features }, "compact_end", fits);
+    expect([end.features_position, end.features]).toEqual(["bottom", [features[2]]]);
+  });
+  it("collapsed: the title row alone when the first feature does not fit beside the title", () => {
+    const fits = (f: { type: string }) => f.type !== "custom:prusa-print";
+    expect(innerTileConfig({ entity: "sensor.a", features }, "collapsed", fits).features).toEqual([]);
+  });
   it("expands when a print starts and collapses when it ends unless set, and saves only what differs", () => {
     expect(printActions({})).toEqual({ starts: "expand", ends: "collapse" });
     expect(minimal({ entity: "sensor.a", when_print_starts: "expand", when_print_ends: "compact" })).toEqual({ entity: "sensor.a", when_print_ends: "compact" });

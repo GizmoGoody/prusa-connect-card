@@ -87,6 +87,33 @@
     await wait(50);
     check("reload", tileOf(reloaded).config.features.length === 2, `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
 
+    // Each view's features are made anew: Home Assistant keeps a feature's element by its place, whatever feature is
+    // given there later, so a view that moves features would show the wrong ones
+    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    const views = addCard("CORE One, compact view when a print starts", {
+      expanded_at_load: false, when_print_starts: "compact",
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures", compact_when_print_starts: true }, { type: "custom:prusa-cameras", compact_when_print_starts: true }],
+    }, { hass: makeHass({ "sensor.office_core_one_state": "idle" }) });
+    await wait(100);
+    views.hass = makeHass({ "sensor.office_core_one_state": "printing" });
+    await wait(100);
+    const madeOf = (card) => deep(card, "hui-card-feature").map((f) => f.shadowRoot.firstElementChild?.localName).join();
+    check("views", madeOf(views) === "prusa-temperatures,prusa-cameras", `each feature shown once, in its order (${madeOf(views)})`);
+    check("views", tileOf(views).config.features_position === "inline", "the temperatures beside the title");
+    tap(views);
+    await wait(100);
+    check("views", madeOf(views) === "prusa-print,prusa-temperatures,prusa-cameras", `expanded: every feature, in its order (${madeOf(views)})`);
+    // A first feature that does not fit beside the title: the place stays empty, every feature below the title
+    const pictureFirst = addCard("CORE One, the camera first", { features: [{ type: "custom:prusa-cameras" }, { type: "custom:prusa-print" }] });
+    await wait(100);
+    check("views", tileOf(pictureFirst).config.features_position === "bottom" && madeOf(pictureFirst) === "prusa-cameras,prusa-print",
+      `nothing beside the title (${tileOf(pictureFirst).config.features_position}: ${madeOf(pictureFirst)})`);
+    tap(pictureFirst);
+    await wait(100);
+    check("views", tileOf(pictureFirst).config.features.length === 0, "collapsed: the title row alone");
+    // The cards after these start from no remembered view
+    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+
     // The history's graph is drawn once, at its full width: after the card has placed the feature across both columns
     const graphed = addCard("CORE One, history across both columns", {
       features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-history", full_width: true }],

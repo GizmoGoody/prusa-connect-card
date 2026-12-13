@@ -127,6 +127,11 @@ export class PrusaElement extends LitElement {
     return this.controls;
   }
 
+  /** Whether the feature fits beside the title: one row at half width (a picture, a graph or several rows do not). */
+  static besideTitle(_config: Config, _device: Device): boolean {
+    return true;
+  }
+
   /** The controls shown when none are chosen: the defaults, or all it offers. */
   static defaultsFor(device: Device): string[] {
     return this.defaults ?? this.controlIds(device);

@@ -95,16 +95,25 @@ export function tileConfig(config: Config): Config {
 /**
  * The tile card inside the card: with Collapsible, a tap on the card
  * expands or collapses it instead of its Tap behavior, and only the
- * features of its view are passed on (see View).
+ * features of its view are passed on (see View), in their order. With the
+ * features inline, the first of them sits beside the title when it fits
+ * there (fits: one row at half width); when it does not, the place beside
+ * the title stays empty and every feature goes below the title (the card
+ * arranges them there in two columns, see the card's _placeFeatures).
+ * Collapsed shows only the feature beside the title, if any.
  */
-export function innerTileConfig(config: Config, view: View): Config {
+export function innerTileConfig(config: Config, view: View, fits: (feature: Config) => boolean = () => true): Config {
   const tile = tileConfig(config);
-  if (config.collapsible !== false) {
-    tile.tap_action = { action: "fire-dom-event", prusa_connect_card: "toggle" };
-    const features: Config[] = Array.isArray(config.features) ? config.features : [];
-    if (view === "collapsed") tile.features = tile.features_position === "inline" ? features.slice(0, 1) : [];
-    else if (view !== "expanded") tile.features = features.filter((f) => f?.[COMPACT_KEYS[view]] === true);
-  }
+  const features: Config[] = Array.isArray(config.features) ? config.features : [];
+  const collapsible = config.collapsible !== false;
+  if (collapsible) tile.tap_action = { action: "fire-dom-event", prusa_connect_card: "toggle" };
+  const shown = !collapsible || view === "expanded" ? features
+    : view === "collapsed" ? features.slice(0, 1)
+      : features.filter((f) => f?.[COMPACT_KEYS[view]] === true);
+  const inline = tile.features_position === "inline";
+  const beside = inline && shown.length > 0 && fits(shown[0]);
+  if (inline && !beside) tile.features_position = "bottom";
+  tile.features = collapsible && view === "collapsed" ? (beside ? shown : []) : shown;
   return tile;
 }
 

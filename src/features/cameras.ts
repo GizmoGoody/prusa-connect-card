@@ -39,6 +39,11 @@ type Stamp = HTMLElement & { hass?: HomeAssistant; ts?: Date; format?: string };
 interface Place { left: number; top: number }
 
 export class PrusaCameras extends PrusaFeature {
+  /** A picture is several rows tall: never beside the title. */
+  static override besideTitle(): boolean {
+    return false;
+  }
+
   static override label = "Cameras";
   static override pickerName = "Prusa cameras";
   static override controls = ["camera_buttons", "camera_toggle", "crop"];

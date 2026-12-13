@@ -1,7 +1,7 @@
 // The features made only of rows of keys: Prusa print, temperatures,
 // nozzles, movement and utilities.
 import { JOB_PHASES } from "../const";
-import type { HomeAssistant } from "../ha";
+import type { Config, HomeAssistant } from "../ha";
 import { controlOf, heaterIds, pairOf, targetOf } from "../printer/controls";
 import type { Device } from "../printer/device";
 import { PrusaFeature } from "./base";
@@ -47,6 +47,11 @@ export class PrusaTemperatures extends PrusaFeature {
 const NOZZLE_KEYS = ["material", "nozzle_diameter", "nozzle_high_flow", "nozzle_hardened", "active", "print_fan_speed", "heatbreak_fan_speed"];
 
 export class PrusaNozzles extends PrusaFeature {
+  /** A row for each tool: beside the title only with one tool. */
+  static override besideTitle(_config: Config, device: Device): boolean {
+    return device.tools.length <= 1;
+  }
+
   static override label = "Nozzles";
   static override pickerName = "Prusa nozzles";
   static override display = false;

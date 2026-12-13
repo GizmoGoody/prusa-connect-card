@@ -49,6 +49,11 @@ export class PrusaHistory extends PrusaElement {
   static override pickerName = "Prusa history";
   static override controlsKey = "entities";
 
+  /** A graph is several rows tall: never beside the title. */
+  static override besideTitle(): boolean {
+    return false;
+  }
+
   static override controlIds(device: Device): string[] {
     return heaterIds(device).flatMap((reading) => [reading, targetOf(reading)]);
   }

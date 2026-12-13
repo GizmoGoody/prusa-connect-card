@@ -496,17 +496,27 @@ customElements.define("hui-card-features", class extends HTMLElement {
     </style>`;
   }
 
+  // Like Home Assistant's (a map of the features, without keys): each hui-card-feature is kept by its place and given
+  // the feature now there, and it keeps the feature element it made first
   set setup({ features, hass, entityId, columns }) {
     if (columns > 1) this.setAttribute("columns", String(columns));
-    this.items = features.map((config, index) => {
-      const item = document.createElement("hui-card-feature");
+    else this.removeAttribute("columns");
+    this.items ??= [];
+    features.forEach((config, index) => {
+      let item = this.items[index];
+      if (item) {
+        item.feature = config;
+      } else {
+        item = document.createElement("hui-card-feature");
+        this.items.push(item);
+        this.shadowRoot.append(item);
+        item.setup = { config, hass, entityId };
+      }
       const column = index % columns;
       item.classList.toggle("divided", column > 0);
       item.classList.toggle("wide", column === 0 && index === features.length - 1);
-      item.setup = { config, hass, entityId };
-      return item;
     });
-    this.shadowRoot.append(...this.items);
+    for (const item of this.items.splice(features.length)) item.remove();
   }
 
   set hass(hass) {
@@ -575,7 +585,6 @@ customElements.define("hui-tile-card", class extends HTMLElement {
 
   setConfig(config) {
     this.config = config;
-    this.built = false;
     this.render();
   }
 
@@ -606,7 +615,11 @@ customElements.define("hui-tile-card", class extends HTMLElement {
         .secondary { font-size: 12px; line-height: 16px; }
       </style><ha-card><ha-tile-container><ha-tile-icon slot="icon"></ha-tile-icon>
         <ha-tile-info slot="info"><div class="primary">Printer</div><div class="secondary"></div></ha-tile-info></ha-tile-container></ha-card>`;
-      // Like the tile card: features below, or with "inline" the first one beside the title
+      this.groups = {};
+    }
+    {
+      // Like the tile card: features below, or with "inline" the first one beside the title. A group is kept while it
+      // has features (Home Assistant renders it again with the new list), and removed when it has none
       const features = this.config.features ?? [];
       // Home Assistant's computeCardFeatureLayout: with "inline" the first beside the title, the rest below in up to two columns
       const inline = this.config.features_position === "inline";
@@ -614,14 +627,19 @@ customElements.define("hui-tile-card", class extends HTMLElement {
       const below = inline ? features.slice(1) : features;
       const container = this.shadowRoot.querySelector("ha-tile-container");
       container.layout = { featurePosition: this.config.features_position, vertical: this.config.vertical, below: below.length > 0 };
-      this.groups = [];
       for (const [list, slot] of [[beside, "features-inline"], [below, "features"]]) {
-        if (!list.length) continue;
-        const group = document.createElement("hui-card-features");
-        group.slot = slot;
+        if (!list.length) {
+          this.groups[slot]?.remove();
+          delete this.groups[slot];
+          continue;
+        }
+        let group = this.groups[slot];
+        if (!group) {
+          group = this.groups[slot] = document.createElement("hui-card-features");
+          group.slot = slot;
+          container.append(group);
+        }
         group.setup = { features: list, hass: this._hass, entityId: this.config.entity, columns: slot === "features" && inline ? Math.min(list.length, 2) : 1 };
-        container.append(group);
-        this.groups.push(group);
       }
     }
     this.shadowRoot.querySelector("ha-tile-icon").innerHTML = picture ? `<img src="${picture}">` : "icon";
@@ -629,7 +647,7 @@ customElements.define("hui-tile-card", class extends HTMLElement {
     const content = [].concat(this.config.state_content ?? ["state"]);
     this.shadowRoot.querySelector("ha-tile-info .secondary").textContent =
       content.map((name) => (name === "state" ? stateObj.state : stateObj.attributes[name])).filter(Boolean).join(" · ");
-    for (const group of this.groups ?? []) group.hass = this._hass;
+    for (const group of Object.values(this.groups ?? {})) group.hass = this._hass;
   }
 
   // Home Assistant's: a row for the title (two when vertical) and one for each feature below

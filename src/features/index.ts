@@ -1,3 +1,5 @@
+import type { Config } from "../ha";
+import type { Device } from "../printer/device";
 import type { PrusaElement } from "./base";
 import { PrusaCameras } from "./cameras";
 import { PrusaHistory } from "./history";
@@ -11,6 +13,10 @@ export const FEATURES: Record<string, typeof PrusaElement> = Object.fromEntries(
   PrusaPrint, PrusaTemperatures, PrusaHistory, PrusaNozzles, PrusaMovement, PrusaLights, PrusaUtilities, PrusaCameras,
 ].map((feature) => [feature.type, feature]));
 export const FEATURE_TAGS = Object.keys(FEATURES);
+
+/** Whether a feature fits beside the title (see besideTitle); Home Assistant's own features are one row and do. */
+export const fitsBesideTitle = (feature: Config, device: Device): boolean =>
+  FEATURES[`${feature?.type ?? ""}`.replace(/^custom:/, "")]?.besideTitle(feature, device) ?? true;
 
 // The features that are tall (a picture, a graph), and whether each takes both columns by default
 export const TALL_FEATURES: Record<string, boolean> = { [`custom:${PrusaCameras.type}`]: true, [`custom:${PrusaHistory.type}`]: false };
