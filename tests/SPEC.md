@@ -23,6 +23,7 @@ The tests are in two places:
 | K-4 | Every sensor of the printer is an attribute that State content can show. The state's icon moves and takes the state's color. Each is short for the title row: the finish time as a time alone in the profile's time format (a short weekday before it when not today), a duration in hours and minutes (1h 17m), and the file without its .gcode or .bgcode extension. | card.html "tile", unit "short formats" |
 | K-5 | The connection badge is at the bottom right: connected, disconnected or unavailable. The status badge is at the top right: the XL's active tool, or a server update. | card.html "badges" |
 | K-6 | The progress edge shows while printing and is hidden while idle. | card.html "progress edge" |
+| K-10 | The recommended size is the full section width (12 columns), with a height that fits the content. | card.html "size" |
 | K-7 | A new card starts with a printer, Prusa print and Prusa temperatures. | card.html "stub" |
 | B-1 | The console badge is GizmoGoody's card-badge: 🖨️ Prusa Connect Card, its version and the repository link. | feedback.html |
 | B-2 | Badges are the xTool card's size: an 18 px circle with a 12 px icon. Never smaller. | feedback.html |

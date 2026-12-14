@@ -32,6 +32,8 @@
       || !!tile?.hass.states["sensor.office_core_one_state"].attributes.icon, `the state's icon (${tile?.hass.states["sensor.office_core_one_state"].attributes.icon})`);
     check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.progress !== undefined,
       "the printer's sensors as the state's attributes, for the state content");
+    const grid = core.getGridOptions();
+    check("size", grid.columns === 12 && grid.rows === "auto", `recommended size: the full width, fit to content (${JSON.stringify(grid)})`);
 
     // Collapsible: a tap shows or hides the features below the title
     check("collapse", tile.config.features.length === 2, "expanded at load (as set): both features");

@@ -253,9 +253,12 @@ export class PrusaConnectCard extends LitElement {
     return 1 + rows;
   }
 
-  /** The tile card's columns, and a height that follows the content (rows: auto). */
+  /**
+   * The tile card's options, with the full section width (the camera, the history and the
+   * features' two columns need it) and a height that follows the content (rows: auto).
+   */
   getGridOptions(): Config {
-    const options: Config = { ...(this._tile?.getGridOptions?.() ?? { columns: 6 }), rows: "auto" };
+    const options: Config = { ...this._tile?.getGridOptions?.(), columns: 12, rows: "auto" };
     delete options.min_rows;
     return options;
   }
