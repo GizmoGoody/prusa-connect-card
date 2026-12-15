@@ -83,11 +83,32 @@
     await wait(50);
     check("reload", tileOf(left).config.features.length === 1 && tileOf(left).config.features[0].type === "custom:prusa-movement",
       `the compact view a print's end chose is remembered (${localStorage.getItem(key)})`);
-    localStorage.setItem(key, JSON.stringify({ view: "collapsed", phase: "idle" }));
+    localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: false }));
     const reloaded = addCard("MK4S, a print started during the reload", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
       { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
     await wait(50);
     check("reload", tileOf(reloaded).config.features.length === 2, `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
+    // Attention outside a print (a prompt on the printer) is no print: the next printing is a start, seen or not
+    localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: false }));
+    const prompted = addCard("MK4S, a prompt while idle, then a print", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    await wait(50);
+    prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "attention" });
+    await wait(50);
+    const promptedLater = addCard("MK4S, left during the prompt, loaded while printing", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
+    await wait(50);
+    check("reload", tileOf(prompted).config.features.length === 2, "a print after a prompt while idle expands the card");
+    check("reload", tileOf(promptedLater).config.features.length === 2, `left during a prompt while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
+    // Attention during a print, then printing again, is the same print
+    tap(prompted);
+    await wait(50);
+    prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "attention" });
+    await wait(50);
+    prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
+    await wait(50);
+    check("reload", tileOf(prompted).config.features.length === 1, "attention during a print, then printing again, is no new start");
 
     // Each view's features are made anew: Home Assistant keeps a feature's element by its place, whatever feature is
     // given there later, so a view that moves features would show the wrong ones

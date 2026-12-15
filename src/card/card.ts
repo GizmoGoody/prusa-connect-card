@@ -56,6 +56,10 @@ type Tile = HTMLElement & {
   config?: Config; updateComplete?: Promise<unknown>; getGridOptions?(): Config;
 };
 
+// A print is under way from its start (printing, or paused) until it ends (see _followJob)
+const JOB_STARTS = ["printing", "paused"];
+const JOB_ENDS = ["finished", "stopped", "idle", "ready"];
+
 /** The tile card's features and their position, to tell when they change. */
 const featuresKey = (config: Config): string => JSON.stringify([config.features_position, config.features ?? []]);
 
@@ -77,8 +81,8 @@ export class PrusaConnectCard extends LitElement {
   private _hass?: HomeAssistant;
   private _tile?: Tile;
   private _view: View = "collapsed";
-  // The phase last followed (see _followJob), and the phase shown
-  private _phase?: string;
+  // Whether a print was under way when last seen (see _followJob), and the phase shown
+  private _job?: boolean;
   private _phaseNow?: string;
   private _preview?: boolean;
   private _layoutValue?: string;
@@ -131,8 +135,8 @@ export class PrusaConnectCard extends LitElement {
     checkConfig(config);
     this._config = config;
     this._view = config.collapsible === false ? "expanded" : this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
-    // The printer's state when the card was left, so a print that started or ended since is followed (see _followJob)
-    this._phase = this._preview ? undefined : this._stored().phase;
+    // Whether a print was under way when the card was left, so a print that started or ended since is followed (see _followJob)
+    this._job = this._stored().job;
     const tile = this._innerConfig();
     if (this._tile) {
       this._configureTile(tile);
@@ -280,12 +284,12 @@ export class PrusaConnectCard extends LitElement {
     return `prusa-connect-card:${this._config?.entity}`;
   }
 
-  private _stored(): { view?: View; phase?: string } {
+  private _stored(): { view?: View; job?: boolean } {
     try {
       const stored = JSON.parse(window.localStorage.getItem(this._storageKey) ?? "{}");
       return {
         view: VIEWS.includes(stored?.view) ? stored.view : undefined,
-        phase: typeof stored?.phase === "string" ? stored.phase : undefined,
+        job: typeof stored?.job === "boolean" ? stored.job : undefined,
       };
     } catch {
       // Storage can be unavailable (private windows), or hold something else; the card still works
@@ -293,10 +297,12 @@ export class PrusaConnectCard extends LitElement {
     }
   }
 
+  /** Remember the view (not the preview's) and whether a print is under way (the preview's too). */
   private _store(): void {
-    if (this._preview || !this._config || this._config.collapsible === false) return;
+    if (!this._config || this._config.collapsible === false) return;
     try {
-      window.localStorage.setItem(this._storageKey, JSON.stringify({ view: this._view, phase: this._phase }));
+      const view = this._preview ? this._stored().view : this._view;
+      window.localStorage.setItem(this._storageKey, JSON.stringify({ view, job: this._job }));
     } catch {
       // Storage can be unavailable (private windows); the card still works
     }
@@ -309,23 +315,27 @@ export class PrusaConnectCard extends LitElement {
 
   /**
    * A collapsible card follows the print, as its options say
-   * (when_print_starts, when_print_ends): when the printer starts printing
-   * it can show the compact view for a print start or expand, and when the
-   * print finishes or is stopped it can show the compact view for a print
-   * end or collapse. Only a change of state does either, including one
-   * since the card was left (its state then is remembered with its view).
+   * (when_print_starts, when_print_ends): when a print starts it can show
+   * the compact view for a print start or expand, and when the print
+   * finishes or is stopped it can show the compact view for a print end or
+   * collapse. A print is under way from printing until finished, stopped,
+   * idle or ready. Attention, busy, an error or no connection can come
+   * during a print or outside one, so they change nothing. Only a start or
+   * an end does either, including one since the card was left (whether a
+   * print was under way is remembered with the view, also in the preview).
    */
   private _followJob(phase: string): void {
-    const was = this._phase;
-    this._phase = phase;
+    const was = this._job;
+    const job = JOB_STARTS.includes(phase) ? true : JOB_ENDS.includes(phase) ? false : was;
+    if (job === was) return;
+    this._job = job;
     const c = this._config!;
-    if (was === phase || c.collapsible === false || this._preview) return;
-    const started = was !== undefined && phase === "printing" && !JOB_PHASES.includes(was);
-    const ended = was !== undefined && ["finished", "stopped"].includes(phase) && JOB_PHASES.includes(was);
+    const started = was === false && job === true && phase === "printing";
+    const ended = was === true && ["finished", "stopped"].includes(phase);
     const { starts, ends } = printActions(c);
     const to: View | undefined = started ? ({ expand: "expanded", compact: "compact_start" } as Record<string, View>)[starts]
       : ended ? ({ collapse: "collapsed", compact: "compact_end" } as Record<string, View>)[ends] : undefined;
-    if (to && to !== this._view) this._setView(to);
+    if (to && to !== this._view && c.collapsible !== false && !this._preview) this._setView(to);
     else this._store();
   }
 
