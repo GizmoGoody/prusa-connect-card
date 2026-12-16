@@ -7,7 +7,7 @@ import { fire, select, StatesProvider, type Config, type HomeAssistant } from ".
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
-  COMPACT_KEYS, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, minimal, OWN_KEYS,
+  COMPACT_KEYS, DEFAULT_FEATURES_POSITION, GESTURES, GESTURE_VIEWS, gestureViews, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, minimal, OWN_KEYS,
   printActions, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, tileConfig,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
@@ -20,6 +20,20 @@ const compactHelper = (c: Config, view: "compact_start" | "compact_end", when: s
   return `Compact: shows the title row and the features that have "Show when a print ${when}" turned on.`
     + (shown ? "" : " No feature has this turned on yet, so only the title row shows.");
 };
+
+// Each gesture's label, and its name in the tile card's Interactions
+const GESTURE_LABELS: Record<string, [string, string]> = {
+  tap_view: ["Tap the card", "Tap behavior"], double_tap_view: ["Double tap the card", "Double tap behavior"], hold_view: ["Hold the card", "Hold behavior"],
+};
+
+/** What the chosen view does for a gesture. */
+const gestureHelper = (view: string, behavior: string): string => ({
+  compact: "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view is the one for a print start; otherwise the compact view is the one for a print end.",
+  expanded: "Shows every feature, or collapses the card from the expanded view.",
+  cycle: "Steps from collapsed to compact to expanded, and back to collapsed.",
+  action: `Does what ${behavior} (under Interactions) sets.`,
+  nothing: "Does nothing.",
+} as Record<string, string>)[view] ?? "";
 
 // Tile card options this card sets itself, so they are left out of its editor:
 // the printer is chosen above it (as a device), and the icon is the state's
@@ -231,7 +245,7 @@ export class PrusaConnectCardEditor extends LitElement {
       },
       {
         name: "collapsible", label: "Collapsible",
-        helper: "Tapping the card expands or collapses the card, in place of the card's Tap behavior (under Interactions). Tapping the icon still does what Icon tap behavior (under Interactions) sets.",
+        helper: "The card shows a collapsed, compact or expanded view, chosen by a tap, double tap or hold on the card and by a print's start and end. Tapping the icon still does what Icon tap behavior (under Interactions) sets.",
         selector: { boolean: {} },
       },
       ...(c.collapsible !== false ? [
@@ -244,6 +258,10 @@ export class PrusaConnectCardEditor extends LitElement {
           name: "when_print_ends", label: "When a print ends",
           helper: `A print ends when it finishes or is stopped. ${compactHelper(c, "compact_end", "ends")} Collapse: shows only the title row, plus the first feature when features are inline.`, selector: select(PRINT_ENDS),
         },
+        ...GESTURES.map((g) => ({
+          name: g.key, label: GESTURE_LABELS[g.key][0],
+          helper: gestureHelper(gestureViews(c)[g.key], GESTURE_LABELS[g.key][1]), selector: select(GESTURE_VIEWS),
+        })),
       ] : []),
       ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
         name: "last_feature_full_width", label: "Last feature full width",
@@ -298,6 +316,7 @@ export class PrusaConnectCardEditor extends LitElement {
       expanded_at_load: c.expanded_at_load === true,
       when_print_starts: printActions(c).starts,
       when_print_ends: printActions(c).ends,
+      ...gestureViews(c),
       last_feature_full_width: c.last_feature_full_width !== false,
     };
   }
@@ -330,6 +349,7 @@ export class PrusaConnectCardEditor extends LitElement {
       expanded_at_load: v.expanded_at_load === true,
       when_print_starts: v.when_print_starts,
       when_print_ends: v.when_print_ends,
+      ...Object.fromEntries(GESTURES.map((g) => [g.key, v[g.key]])),
       last_feature_full_width: v.last_feature_full_width !== false,
     });
   }

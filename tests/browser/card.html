@@ -15,7 +15,8 @@
   const badge = (card, kind) => card.shadowRoot.querySelector(`.badge.${kind}`);
   const door = (card) => card.shadowRoot.getElementById("door");
   // A tap on the title row, as the tile card sends its fire-dom-event action
-  const tap = (card) => tileOf(card).dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: tileOf(card).config.tap_action }));
+  // A tap, double tap or hold on the card: the tile card's action for it, which the card set
+  const tap = (card, gesture = "tap") => tileOf(card).dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: tileOf(card).config[`${gesture}_action`] }));
 
   runChecks(async () => {
     try { localStorage.clear(); } catch (err) { /* no storage */ }
@@ -35,14 +36,54 @@
     const grid = core.getGridOptions();
     check("size", grid.columns === 12 && grid.rows === "auto", `recommended size: the full width, fit to content (${JSON.stringify(grid)})`);
 
-    // Collapsible: a tap shows or hides the features below the title
+    // Collapsible: a double tap shows or hides every feature below the title
     check("collapse", tile.config.features.length === 2, "expanded at load (as set): both features");
-    tap(core);
+    tap(core, "double_tap");
     await wait(50);
-    check("collapse", tileOf(core).config.features.length === 1, "a tap collapses to the first feature (inline)");
-    tap(core);
+    check("collapse", tileOf(core).config.features.length === 1, "a double tap collapses to the first feature (inline)");
+    tap(core, "double_tap");
     await wait(50);
-    check("collapse", tileOf(core).config.features.length === 2, "another tap expands");
+    check("collapse", tileOf(core).config.features.length === 2, "another double tap expands");
+
+    // Tap, double tap and hold: by default a tap shows the compact view, a double tap the expanded view, and a hold
+    // is the tile card's own; the compact view follows the printer (a print start's while a print is under way)
+    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    const gestures = addCard("CORE One, tap, double tap and hold", {
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures", compact_when_print_starts: true }, { type: "custom:prusa-movement", compact_when_print_ends: true }],
+    }, { hass: makeHass({ "sensor.office_core_one_state": "idle" }) });
+    await wait(50);
+    gestures.hass = makeHass({ "sensor.office_core_one_state": "printing" });
+    await wait(50);
+    const typesOf = (card) => tileOf(card).config.features.map((f) => f.type.replace("custom:", "")).join();
+    check("gestures", tileOf(gestures).config.hold_action === undefined, "a hold is the tile card's own action");
+    tap(gestures, "double_tap");
+    await wait(50);
+    tap(gestures);
+    await wait(50);
+    check("gestures", typesOf(gestures) === "prusa-temperatures", `while printing, a tap shows the compact view for a print start (${typesOf(gestures)})`);
+    tap(gestures);
+    await wait(50);
+    check("gestures", typesOf(gestures) === "prusa-print", `a tap in the compact view collapses the card (${typesOf(gestures)})`);
+    gestures.hass = makeHass({ "sensor.office_core_one_state": "idle" });
+    await wait(50);
+    tap(gestures);
+    await wait(50);
+    check("gestures", typesOf(gestures) === "prusa-movement", `while idle, a tap shows the compact view for a print end (${typesOf(gestures)})`);
+    tap(gestures, "double_tap");
+    await wait(50);
+    check("gestures", tileOf(gestures).config.features.length === 3, "a double tap expands the card from the compact view");
+    gestures.setConfig({ ...gestures.config, tap_view: "cycle", hold_view: "nothing" });
+    await wait(50);
+    check("gestures", tileOf(gestures).config.hold_action?.action === "none", "a hold set to Nothing does nothing");
+    const cycled = [];
+    for (let i = 0; i < 3; i++) {
+      tap(gestures);
+      await wait(50);
+      cycled.push(typesOf(gestures));
+    }
+    check("gestures", cycled.join(" / ") === "prusa-print / prusa-movement / prusa-print,prusa-temperatures,prusa-movement",
+      `Cycle: collapsed, compact, expanded (${cycled.join(" / ")})`);
+    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
 
     // Follows the print job
     const job = addCard("MK4S, idle then printing", { entity: "sensor.workshop_mk4s_state", expanded_at_load: false, features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement" }] },
@@ -67,7 +108,7 @@
     await wait(50);
     const shown = tileOf(compact).config.features;
     check("compact", shown.length === 1 && shown[0].type === "custom:prusa-movement", `only the feature turned on for a print end (${shown.map((f) => f.type)})`);
-    tap(compact);
+    tap(compact, "double_tap");
     await wait(50);
     check("compact", tileOf(compact).config.features.length === 2, "a tap expands it");
 
@@ -102,7 +143,7 @@
     check("reload", tileOf(prompted).config.features.length === 2, "a print after a prompt while idle expands the card");
     check("reload", tileOf(promptedLater).config.features.length === 2, `left during a prompt while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
     // Attention during a print, then printing again, is the same print
-    tap(prompted);
+    tap(prompted, "double_tap");
     await wait(50);
     prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "attention" });
     await wait(50);
@@ -123,7 +164,7 @@
     const madeOf = (card) => deep(card, "hui-card-feature").map((f) => f.shadowRoot.firstElementChild?.localName).join();
     check("views", madeOf(views) === "prusa-temperatures,prusa-cameras", `each feature shown once, in its order (${madeOf(views)})`);
     check("views", tileOf(views).config.features_position === "inline", "the temperatures beside the title");
-    tap(views);
+    tap(views, "double_tap");
     await wait(100);
     check("views", madeOf(views) === "prusa-print,prusa-temperatures,prusa-cameras", `expanded: every feature, in its order (${madeOf(views)})`);
     // A first feature that does not fit beside the title: the place stays empty, every feature below the title
@@ -131,7 +172,7 @@
     await wait(100);
     check("views", tileOf(pictureFirst).config.features_position === "bottom" && madeOf(pictureFirst) === "prusa-cameras,prusa-print",
       `nothing beside the title (${tileOf(pictureFirst).config.features_position}: ${madeOf(pictureFirst)})`);
-    tap(pictureFirst);
+    tap(pictureFirst, "double_tap");
     await wait(100);
     check("views", tileOf(pictureFirst).config.features.length === 0, "collapsed: the title row alone");
     // The cards after these start from no remembered view

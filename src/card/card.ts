@@ -357,7 +357,7 @@ export class PrusaConnectCard extends LitElement {
     });
   }
 
-  // A tap on the card collapses it when expanded, and expands it otherwise (see innerTileConfig), except a tap between the features
+  // A tap, double tap or hold on the card changes its view as its options say (see GESTURE_VIEWS), except one between the features
   private _pointerDown = {
     handleEvent: (ev: PointerEvent) => {
       this._tapAt = { x: ev.clientX, y: ev.clientY };
@@ -365,13 +365,20 @@ export class PrusaConnectCard extends LitElement {
     capture: true,
   };
 
-  private _toggle = (ev: CustomEvent) => {
-    if (ev.detail?.prusa_connect_card !== "toggle") return;
+  private _gesture = (ev: CustomEvent) => {
+    const gesture = ev.detail?.prusa_connect_card;
+    if (!["compact", "expanded", "cycle"].includes(gesture)) return;
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
     if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
-    this._setView(this._view === "expanded" ? "collapsed" : "expanded");
+    // The compact view for a print start while a print is under way, for a print end otherwise
+    const compact: View = this._job ? "compact_start" : "compact_end";
+    const isCompact = this._view === "compact_start" || this._view === "compact_end";
+    const to: View = gesture === "compact" ? (isCompact ? "collapsed" : compact)
+      : gesture === "expanded" ? (this._view === "expanded" ? "collapsed" : "expanded")
+        : this._view === "collapsed" ? compact : isCompact ? "expanded" : "collapsed";
+    this._setView(to);
   };
 
   /**
@@ -531,7 +538,7 @@ export class PrusaConnectCard extends LitElement {
       "--prusa-field-text": door?.ink, "--prusa-field-edge": door && "var(--prusa-edge)",
     };
     return html`<div class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}" style=${styleMap(frame)}
-      @pointerdown=${this._pointerDown} @ll-custom=${this._toggle}>
+      @pointerdown=${this._pointerDown} @ll-custom=${this._gesture}>
       <div class="clip under"><div id="body"></div><div id="door" data-bar=${bar?.[1] ?? nothing}
         style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}></div
       ><div id="areas"></div></div>

@@ -65,13 +65,26 @@ describe("the compact views (K-8)", () => {
   });
 });
 
+describe("tap, double tap and hold (K-11)", () => {
+  it("saves only what differs from the defaults, and nothing when the card is not collapsible", () => {
+    expect(minimal({ entity: "sensor.a", tap_view: "compact", double_tap_view: "expanded", hold_view: "cycle" })).toEqual({ entity: "sensor.a", hold_view: "cycle" });
+    expect(minimal({ entity: "sensor.a", collapsible: false, tap_view: "cycle" })).toEqual({ entity: "sensor.a", collapsible: false });
+  });
+  it("leaves the tile card's actions alone when the card is not collapsible", () => {
+    const tile = innerTileConfig({ entity: "sensor.a", collapsible: false, tap_action: { action: "more-info" } }, "expanded");
+    expect([tile.tap_action, tile.double_tap_action, tile.hold_action]).toEqual([{ action: "more-info" }, undefined, undefined]);
+  });
+});
+
 describe("the tile card inside (K-1: collapsible, features inline)", () => {
   const config = { entity: "sensor.a", features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] };
   it("collapsed: only the feature beside the title", () => expect(innerTileConfig(config, "collapsed").features).toEqual([config.features[0]]));
-  it("expanded: every feature, and a tap toggles", () => {
-    const tile = innerTileConfig(config, "expanded");
+  it("expanded: every feature; a tap shows the compact view, a double tap the expanded view, and a hold is the tile card's", () => {
+    const tile = innerTileConfig({ ...config, hold_action: { action: "navigate", navigation_path: "/printer" } }, "expanded");
     expect(tile.features).toHaveLength(2);
-    expect(tile.tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "toggle" });
+    expect(tile.tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "compact" });
+    expect(tile.double_tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "expanded" });
+    expect(tile.hold_action).toEqual({ action: "navigate", navigation_path: "/printer" });
     expect(tile.features_position).toBe("inline");
     expect(tile.state_content).toEqual(["state", "progress", "time_remaining"]);
   });

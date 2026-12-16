@@ -5,7 +5,7 @@ A Home Assistant dashboard card for Prusa 3D printers. It is Home Assistant's ow
 - **The printer's colors:** the frame of its family (CORE, MINI, MK, Pro HT90 or XL) behind the card, and on the CORE Family a door whose RGB status bar lights up as the printer's does.
 - **Badges** on the state icon: the active tool on a multi-tool printer, a Prusa Connect update, and whether Prusa Connect reaches the printer.
 - **A progress edge** along the card while a print runs.
-- **Collapsing** to the title row with a tap, and following the print: by default the card expands when a print starts and collapses when it finishes or is stopped. Either can instead show a compact view: the title row and only the features you choose for that moment, such as the camera when a print ends.
+- **Collapsing** to the title row, or showing a compact or expanded view, with a tap, double tap or hold, and following the print: by default the card expands when a print starts and collapses when it finishes or is stopped. Either can instead show a compact view: the title row and only the features you choose for that moment, such as the camera when a print ends.
 - **Prusa features**, added like any tile feature: Prusa print, Prusa temperatures, Prusa history, Prusa nozzles, Prusa movement, Prusa lights, Prusa utilities and Prusa cameras. In each feature, you choose which controls to show and in what order.
 
 The card needs the [Prusa Connect (on-premise) integration](https://github.com/prusa3d/prusa-connect-homeassistant).
@@ -77,10 +77,13 @@ The card's own options:
 | `status_badge` | `[active_tool, server_update]` | The statuses the top right badge shows, the first that applies |
 | `connection_badge` | `true` | The bottom right badge: connected, disconnected or unavailable |
 | `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `show_percentage`, `show_while` |
-| `collapsible` | `true` | A tap expands or collapses the card |
+| `collapsible` | `true` | The card shows a collapsed, compact or expanded view, chosen by a tap, double tap or hold and by a print's start and end |
 | `expanded_at_load` | `false` | Expanded the first time the card loads in a browser; after that it loads as you left it, and follows a print that started or ended since |
 | `when_print_starts` | `expand` | `nothing`, `compact` (the title row and the features with `compact_when_print_starts: true`), or `expand` |
 | `when_print_ends` | `collapse` | When a print finishes or is stopped: `nothing`, `compact` (the title row and the features with `compact_when_print_ends: true`), or `collapse` |
+| `tap_view` | `compact` | What a tap on the card does: `compact` (the compact view for a print start while a print is under way, for a print end otherwise), `expanded`, `cycle` (collapsed, compact, expanded), `action` (the tile card's `tap_action`) or `nothing`. Showing the view already shown collapses the card |
+| `double_tap_view` | `expanded` | The same, for a double tap (`action`: the tile card's `double_tap_action`) |
+| `hold_view` | `action` | The same, for a hold (`action`: the tile card's `hold_action`) |
 | `last_feature_full_width` | `true` | A last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 
 ### Features

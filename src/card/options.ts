@@ -36,7 +36,7 @@ export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAU
 
 // Options this card adds to the tile card's
 export const OWN_KEYS = ["style", "features_style", "enabled_color", "status_badge", "connection_badge", "progress_edge", "collapsible",
-  "expanded_at_load", "when_print_starts", "when_print_ends", "last_feature_full_width"];
+  "expanded_at_load", "when_print_starts", "when_print_ends", "tap_view", "double_tap_view", "hold_view", "last_feature_full_width"];
 
 /**
  * How a collapsible card shows its features: collapsed (the title row, and
@@ -59,6 +59,27 @@ export const printActions = (config?: Config): { starts: string; ends: string } 
   starts: PRINT_STARTS.some(([id]) => id === config?.when_print_starts) ? config!.when_print_starts : "expand",
   ends: PRINT_ENDS.some(([id]) => id === config?.when_print_ends) ? config!.when_print_ends : "collapse",
 });
+
+/**
+ * What a tap, double tap or hold on a collapsible card does: show the
+ * compact view (the one for a print start while a print is under way, the
+ * one for a print end otherwise), show the expanded view, step through the
+ * views, or the tile card's own action for that gesture (under
+ * Interactions). Showing the view already shown collapses the card.
+ */
+export const GESTURE_VIEWS: [string, string][] = [
+  ["compact", "Compact view"], ["expanded", "Expanded view"], ["cycle", "Cycle through the views"], ["action", "Home Assistant action"], ["nothing", "Nothing"],
+];
+// Each gesture's option, the tile card's action it replaces, and its default
+export const GESTURES: { key: string; action: string; default: string }[] = [
+  { key: "tap_view", action: "tap_action", default: "compact" },
+  { key: "double_tap_view", action: "double_tap_action", default: "expanded" },
+  { key: "hold_view", action: "hold_action", default: "action" },
+];
+/** What each gesture does: as chosen, or its default. */
+export const gestureViews = (config?: Config): Record<string, string> => Object.fromEntries(GESTURES.map((g) =>
+  [g.key, GESTURE_VIEWS.some(([id]) => id === config?.[g.key]) ? config![g.key] : g.default]));
+
 export const DEFAULT_FEATURES_POSITION = "inline";
 // The printer's name (its device's), not the State sensor's
 const DEFAULT_NAME = { type: "device" };
@@ -93,8 +114,10 @@ export function tileConfig(config: Config): Config {
 }
 
 /**
- * The tile card inside the card: with Collapsible, a tap on the card
- * expands or collapses it instead of its Tap behavior, and only the
+ * The tile card inside the card: with Collapsible, a tap, double tap or
+ * hold on the card does what the card's options for it say (see
+ * GESTURE_VIEWS) instead of the tile card's action, unless the option is
+ * the Home Assistant action, and only the
  * features of its view are passed on (see View), in their order. With the
  * features inline, the first of them sits beside the title when it fits
  * there (fits: one row at half width); when it does not, the place beside
@@ -106,7 +129,14 @@ export function innerTileConfig(config: Config, view: View, fits: (feature: Conf
   const tile = tileConfig(config);
   const features: Config[] = Array.isArray(config.features) ? config.features : [];
   const collapsible = config.collapsible !== false;
-  if (collapsible) tile.tap_action = { action: "fire-dom-event", prusa_connect_card: "toggle" };
+  if (collapsible) {
+    const views = gestureViews(config);
+    for (const g of GESTURES) {
+      const view = views[g.key];
+      if (view === "nothing") tile[g.action] = { action: "none" };
+      else if (view !== "action") tile[g.action] = { action: "fire-dom-event", prusa_connect_card: view };
+    }
+  }
   const shown = !collapsible || view === "expanded" ? features
     : view === "collapsed" ? features.slice(0, 1)
       : features.filter((f) => f?.[COMPACT_KEYS[view]] === true);
@@ -157,6 +187,11 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   else delete c.when_print_starts;
   if (c.collapsible !== false && actions.ends !== "collapse") c.when_print_ends = actions.ends;
   else delete c.when_print_ends;
+  const views = gestureViews(c);
+  for (const g of GESTURES) {
+    if (c.collapsible !== false && views[g.key] !== g.default) c[g.key] = views[g.key];
+    else delete c[g.key];
+  }
   if (c.last_feature_full_width !== false || (c.features_position ?? DEFAULT_FEATURES_POSITION) !== "inline") delete c.last_feature_full_width;
   if (c.features_position === DEFAULT_FEATURES_POSITION) delete c.features_position;
   if (same(c.name, DEFAULT_NAME)) delete c.name;
