@@ -67,7 +67,8 @@ describe("the compact views (K-8)", () => {
 
 describe("tap, double tap and hold (K-11)", () => {
   it("saves only what differs from the defaults, and nothing when the card is not collapsible", () => {
-    expect(minimal({ entity: "sensor.a", tap_view: "compact", double_tap_view: "expanded", hold_view: "cycle" })).toEqual({ entity: "sensor.a", hold_view: "cycle" });
+    expect(minimal({ entity: "sensor.a", tap_view: "compact", double_tap_view: "expanded", hold_view: "cycle", icon_tap_view: "action", icon_hold_view: "expanded" }))
+      .toEqual({ entity: "sensor.a", hold_view: "cycle", icon_hold_view: "expanded" });
     expect(minimal({ entity: "sensor.a", collapsible: false, tap_view: "cycle" })).toEqual({ entity: "sensor.a", collapsible: false });
   });
   it("leaves the tile card's actions alone when the card is not collapsible", () => {
@@ -85,6 +86,9 @@ describe("the tile card inside (K-1: collapsible, features inline)", () => {
     expect(tile.tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "compact" });
     expect(tile.double_tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "expanded" });
     expect(tile.hold_action).toEqual({ action: "navigate", navigation_path: "/printer" });
+    expect([tile.icon_tap_action, tile.icon_double_tap_action, tile.icon_hold_action]).toEqual([undefined, undefined, undefined]);
+    const icon = innerTileConfig({ ...config, icon_tap_view: "cycle", icon_hold_view: "nothing" }, "expanded");
+    expect([icon.icon_tap_action, icon.icon_hold_action]).toEqual([{ action: "fire-dom-event", prusa_connect_card: "cycle" }, { action: "none" }]);
     expect(tile.features_position).toBe("inline");
     expect(tile.state_content).toEqual(["state", "progress", "time_remaining"]);
   });

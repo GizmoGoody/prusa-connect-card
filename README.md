@@ -84,6 +84,7 @@ The card's own options:
 | `tap_view` | `compact` | What a tap on the card does: `compact` (the compact view for a print start while a print is under way, for a print end otherwise), `expanded`, `cycle` (collapsed, compact, expanded), `action` (the tile card's `tap_action`) or `nothing`. Showing the view already shown collapses the card |
 | `double_tap_view` | `expanded` | The same, for a double tap (`action`: the tile card's `double_tap_action`) |
 | `hold_view` | `action` | The same, for a hold (`action`: the tile card's `hold_action`) |
+| `icon_tap_view`, `icon_double_tap_view`, `icon_hold_view` | `action` | The same, for a tap, double tap or hold on the icon (`action`: the tile card's `icon_tap_action`, `icon_double_tap_action` or `icon_hold_action`) |
 | `last_feature_full_width` | `true` | A last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 
 ### Features

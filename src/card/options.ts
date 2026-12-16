@@ -36,7 +36,8 @@ export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAU
 
 // Options this card adds to the tile card's
 export const OWN_KEYS = ["style", "features_style", "enabled_color", "status_badge", "connection_badge", "progress_edge", "collapsible",
-  "expanded_at_load", "when_print_starts", "when_print_ends", "tap_view", "double_tap_view", "hold_view", "last_feature_full_width"];
+  "expanded_at_load", "when_print_starts", "when_print_ends", "tap_view", "double_tap_view", "hold_view",
+  "icon_tap_view", "icon_double_tap_view", "icon_hold_view", "last_feature_full_width"];
 
 /**
  * How a collapsible card shows its features: collapsed (the title row, and
@@ -61,7 +62,7 @@ export const printActions = (config?: Config): { starts: string; ends: string } 
 });
 
 /**
- * What a tap, double tap or hold on a collapsible card does: show the
+ * What a tap, double tap or hold on a collapsible card, or on its icon, does: show the
  * compact view (the one for a print start while a print is under way, the
  * one for a print end otherwise), show the expanded view, step through the
  * views, or the tile card's own action for that gesture (under
@@ -75,6 +76,9 @@ export const GESTURES: { key: string; action: string; default: string }[] = [
   { key: "tap_view", action: "tap_action", default: "compact" },
   { key: "double_tap_view", action: "double_tap_action", default: "expanded" },
   { key: "hold_view", action: "hold_action", default: "action" },
+  { key: "icon_tap_view", action: "icon_tap_action", default: "action" },
+  { key: "icon_double_tap_view", action: "icon_double_tap_action", default: "action" },
+  { key: "icon_hold_view", action: "icon_hold_action", default: "action" },
 ];
 /** What each gesture does: as chosen, or its default. */
 export const gestureViews = (config?: Config): Record<string, string> => Object.fromEntries(GESTURES.map((g) =>

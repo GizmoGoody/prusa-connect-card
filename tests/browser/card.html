@@ -75,6 +75,7 @@
     gestures.setConfig({ ...gestures.config, tap_view: "cycle", hold_view: "nothing" });
     await wait(50);
     check("gestures", tileOf(gestures).config.hold_action?.action === "none", "a hold set to Nothing does nothing");
+    check("gestures", tileOf(gestures).config.icon_tap_action === undefined, "the icon's gestures are the tile card's own by default");
     const cycled = [];
     for (let i = 0; i < 3; i++) {
       tap(gestures);
@@ -83,6 +84,11 @@
     }
     check("gestures", cycled.join(" / ") === "prusa-print / prusa-movement / prusa-print,prusa-temperatures,prusa-movement",
       `Cycle: collapsed, compact, expanded (${cycled.join(" / ")})`);
+    gestures.setConfig({ ...gestures.config, icon_double_tap_view: "compact" });
+    await wait(50);
+    tap(gestures, "icon_double_tap");
+    await wait(50);
+    check("gestures", typesOf(gestures) === "prusa-movement", `a double tap on the icon, set to Compact view, shows the compact view (${typesOf(gestures)})`);
     try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
 
     // Follows the print job

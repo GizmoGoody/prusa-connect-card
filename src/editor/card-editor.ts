@@ -26,7 +26,12 @@ const GESTURE_LABELS: Record<string, [string, string]> = {
   tap_view: ["Tap behavior", "Home Assistant tap action"],
   double_tap_view: ["Double tap behavior", "Home Assistant double tap action"],
   hold_view: ["Hold behavior", "Home Assistant hold action"],
+  icon_tap_view: ["Icon tap behavior", "Home Assistant icon tap action"],
+  icon_double_tap_view: ["Icon double tap behavior", "Home Assistant icon double tap action"],
+  icon_hold_view: ["Icon hold behavior", "Home Assistant icon hold action"],
 };
+// The order Interactions shows them in
+const GESTURE_ORDER = ["tap_view", "icon_tap_view", "double_tap_view", "icon_double_tap_view", "hold_view", "icon_hold_view"];
 const GESTURE_KEYS = GESTURES.map((g) => g.key);
 
 /** What the chosen view does for a gesture on the card. */
@@ -40,35 +45,30 @@ const gestureHelper = (view: string): string => ({
 
 /** A gesture's choice, and Home Assistant's action picker for that gesture when the choice is Home Assistant action. */
 const gestureItems = (g: { key: string }, picker: Config | undefined, views: Record<string, string>): Config[] => [
-  { name: g.key, label: GESTURE_LABELS[g.key][0], helper: gestureHelper(views[g.key]), selector: select(GESTURE_VIEWS) },
+  { name: g.key, label: GESTURE_LABELS[g.key][0], helper: gestureHelper(views[g.key]), required: true, selector: select(GESTURE_VIEWS) },
   ...(picker && views[g.key] === "action" ? [{ ...picker, label: GESTURE_LABELS[g.key][1] }] : []),
 ];
 
 /**
  * The tile card's Interactions with the card's choice for each gesture on
- * the card: Tap behavior in place of the tile card's, and Double tap
- * behavior and Hold behavior always shown, above Add interaction (which
- * keeps the icon's). Each gesture's Home Assistant action picker shows
- * below its choice only when the choice is Home Assistant action.
+ * the card and on its icon, in place of the tile card's action menus, every
+ * one shown so its default is visible (so Add interaction has nothing left
+ * to add). Each gesture's Home Assistant action picker shows below its
+ * choice only when the choice is Home Assistant action.
  */
 function withGestures(schema: Config[], views: Record<string, string>): Config[] {
   return schema.map((item) => {
     if (!Array.isArray(item.schema)) return item;
     if (item.name !== "interactions") return { ...item, schema: withGestures(item.schema, views) };
-    const out: Config[] = [];
-    for (const sub of item.schema) {
-      if (sub.name === GESTURES[0].action) {
-        out.push(...gestureItems(GESTURES[0], sub, views));
-      } else if (sub.type === "optional_actions" && Array.isArray(sub.schema)) {
-        for (const g of GESTURES.slice(1)) {
-          out.push({ name: "", type: "divider" }, ...gestureItems(g, sub.schema.find((a: Config) => a.name === g.action), views));
-        }
-        out.push({ ...sub, schema: sub.schema.filter((a: Config) => !GESTURES.some((g) => g.action === a.name)) });
-      } else {
-        out.push(sub);
-      }
-    }
-    return { ...item, schema: out };
+    // Home Assistant's action pickers, wherever Interactions has them (Add interaction's included)
+    const pickers = new Map<string, Config>();
+    const collect = (items: Config[]) => items.forEach((s) => (Array.isArray(s.schema) ? collect(s.schema) : s.name && pickers.set(s.name, s)));
+    collect(item.schema);
+    const ours = new Set(GESTURES.map((g) => g.action));
+    const others = item.schema.filter((s: Config) => s.name && !ours.has(s.name) && s.type !== "optional_actions");
+    const gestures = GESTURE_ORDER.map((key) => GESTURES.find((g) => g.key === key)!)
+      .flatMap((g, i) => [...(i ? [{ name: "", type: "divider" }] : []), ...gestureItems(g, pickers.get(g.action), views)]);
+    return { ...item, schema: [...gestures, ...others] };
   });
 }
 
@@ -82,7 +82,7 @@ function hideOptions(schema: Config[]): Config[] {
     .map((item) => (Array.isArray(item.schema) ? { ...item, schema: hideOptions(item.schema) } : item));
 }
 
-type PatchedEditor = HTMLElement & {
+type PatchedEditor =HTMLElement & {
   _schema?: unknown; _computeLabelCallback?: unknown; _computeHelperCallback?: unknown; _config?: Config;
   setConfig(config: Config): void; prusaGestures?: Record<string, string>; prusaPatched?: boolean;
 };
@@ -320,7 +320,7 @@ export class PrusaConnectCardEditor extends LitElement {
       },
       {
         name: "collapsible", label: "Collapsible",
-        helper: "The card shows a collapsed, compact or expanded view, chosen by a print's start and end and by a tap, double tap or hold on the card, as Tap behavior, Double tap behavior and Hold behavior (under Interactions) set. Tapping the icon still does what Icon tap behavior sets.",
+        helper: "The card shows a collapsed, compact or expanded view, chosen by a print's start and end and by a tap, double tap or hold on the card or its icon, as the behaviors under Interactions set.",
         selector: { boolean: {} },
       },
       ...(c.collapsible !== false ? [
