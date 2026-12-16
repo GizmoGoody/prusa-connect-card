@@ -21,19 +21,56 @@ const compactHelper = (c: Config, view: "compact_start" | "compact_end", when: s
     + (shown ? "" : " No feature has this turned on yet, so only the title row shows.");
 };
 
-// Each gesture's label, and its name in the tile card's Interactions
+// Each gesture's label in Interactions, and the label of Home Assistant's action picker below it
 const GESTURE_LABELS: Record<string, [string, string]> = {
-  tap_view: ["Tap the card", "Tap behavior"], double_tap_view: ["Double tap the card", "Double tap behavior"], hold_view: ["Hold the card", "Hold behavior"],
+  tap_view: ["Tap behavior", "Home Assistant tap action"],
+  double_tap_view: ["Double tap behavior", "Home Assistant double tap action"],
+  hold_view: ["Hold behavior", "Home Assistant hold action"],
 };
+const GESTURE_KEYS = GESTURES.map((g) => g.key);
 
-/** What the chosen view does for a gesture. */
-const gestureHelper = (view: string, behavior: string): string => ({
+/** What the chosen view does for a gesture on the card. */
+const gestureHelper = (view: string): string => ({
   compact: "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view is the one for a print start; otherwise the compact view is the one for a print end.",
   expanded: "Shows every feature, or collapses the card from the expanded view.",
   cycle: "Steps from collapsed to compact to expanded, and back to collapsed.",
-  action: `Does what ${behavior} (under Interactions) sets.`,
+  action: "Runs the Home Assistant action chosen below.",
   nothing: "Does nothing.",
 } as Record<string, string>)[view] ?? "";
+
+/** A gesture's choice, and Home Assistant's action picker for that gesture when the choice is Home Assistant action. */
+const gestureItems = (g: { key: string }, picker: Config | undefined, views: Record<string, string>): Config[] => [
+  { name: g.key, label: GESTURE_LABELS[g.key][0], helper: gestureHelper(views[g.key]), selector: select(GESTURE_VIEWS) },
+  ...(picker && views[g.key] === "action" ? [{ ...picker, label: GESTURE_LABELS[g.key][1] }] : []),
+];
+
+/**
+ * The tile card's Interactions with the card's choice for each gesture on
+ * the card: Tap behavior in place of the tile card's, and Double tap
+ * behavior and Hold behavior always shown, above Add interaction (which
+ * keeps the icon's). Each gesture's Home Assistant action picker shows
+ * below its choice only when the choice is Home Assistant action.
+ */
+function withGestures(schema: Config[], views: Record<string, string>): Config[] {
+  return schema.map((item) => {
+    if (!Array.isArray(item.schema)) return item;
+    if (item.name !== "interactions") return { ...item, schema: withGestures(item.schema, views) };
+    const out: Config[] = [];
+    for (const sub of item.schema) {
+      if (sub.name === GESTURES[0].action) {
+        out.push(...gestureItems(GESTURES[0], sub, views));
+      } else if (sub.type === "optional_actions" && Array.isArray(sub.schema)) {
+        for (const g of GESTURES.slice(1)) {
+          out.push({ name: "", type: "divider" }, ...gestureItems(g, sub.schema.find((a: Config) => a.name === g.action), views));
+        }
+        out.push({ ...sub, schema: sub.schema.filter((a: Config) => !GESTURES.some((g) => g.action === a.name)) });
+      } else {
+        out.push(sub);
+      }
+    }
+    return { ...item, schema: out };
+  });
+}
 
 // Tile card options this card sets itself, so they are left out of its editor:
 // the printer is chosen above it (as a device), and the icon is the state's
@@ -45,28 +82,53 @@ function hideOptions(schema: Config[]): Config[] {
     .map((item) => (Array.isArray(item.schema) ? { ...item, schema: hideOptions(item.schema) } : item));
 }
 
+type PatchedEditor = HTMLElement & {
+  _schema?: unknown; _computeLabelCallback?: unknown; _computeHelperCallback?: unknown; _config?: Config;
+  setConfig(config: Config): void; prusaGestures?: Record<string, string>; prusaPatched?: boolean;
+};
+
 /**
- * The tile card's editor, with the options above left out. It is the tile
- * card's own editor class, so it keeps every future change to it.
+ * The tile card's editor, with the options above left out and, on a
+ * collapsible card, the card's gesture choices in its Interactions (see
+ * withGestures; prusaGestures holds them, and the editor shows them as
+ * part of its options, while the tile card's own check sees only its own).
+ * It is the tile card's own editor class, so it keeps every future change
+ * to it.
  */
 function tileEditorType(): string | null {
   if (customElements.get(TILE_EDITOR_TYPE)) return TILE_EDITOR_TYPE;
-  const Base = customElements.get("hui-tile-card-editor") as (new () => HTMLElement & { _schema?: unknown }) | undefined;
+  const Base = customElements.get("hui-tile-card-editor") as (new () => PatchedEditor) | undefined;
   if (!Base) return null;
   customElements.define(TILE_EDITOR_TYPE, class extends Base {
     constructor() {
       super();
       const original = this._schema;
       if (typeof original !== "function") return;
-      let lastIn: unknown, lastOut: unknown;
+      let lastIn: unknown, lastViews: string | undefined, lastOut: unknown;
       this._schema = (...args: unknown[]) => {
         const schema = original.apply(this, args);
-        if (schema !== lastIn) {
+        const views = this.prusaGestures ? JSON.stringify(this.prusaGestures) : undefined;
+        if (schema !== lastIn || views !== lastViews) {
           lastIn = schema;
-          lastOut = Array.isArray(schema) ? hideOptions(schema) : schema;
+          lastViews = views;
+          const shown = Array.isArray(schema) ? hideOptions(schema) : schema;
+          lastOut = Array.isArray(shown) && this.prusaGestures ? withGestures(shown, this.prusaGestures) : shown;
         }
         return lastOut;
       };
+      // The card's fields carry their own label and help
+      for (const [name, key] of [["_computeLabelCallback", "label"], ["_computeHelperCallback", "helper"]] as const) {
+        const callback = this[name];
+        if (typeof callback === "function") this[name] = (item: Config, ...rest: unknown[]) => item?.[key] ?? callback(item, ...rest);
+      }
+      this.prusaPatched = true;
+    }
+
+    override setConfig(config: Config): void {
+      const tile = { ...config };
+      for (const key of GESTURE_KEYS) delete tile[key];
+      super.setConfig(tile);
+      if (this.prusaPatched && this.prusaGestures) this._config = { ...tile, ...this.prusaGestures };
     }
   });
   return TILE_EDITOR_TYPE;
@@ -80,7 +142,9 @@ function withSensorAttributes(hass: HomeAssistant, entityId?: string): HomeAssis
   return { ...hass, states: { ...hass.states, [entityId!]: { ...stateObj, attributes } } };
 }
 
-type TileEditor = HTMLElement & { hass?: HomeAssistant; lovelace?: unknown; setConfig(config: Config): void };
+type TileEditor = HTMLElement & {
+  hass?: HomeAssistant; lovelace?: unknown; setConfig(config: Config): void; prusaGestures?: Record<string, string>; prusaPatched?: boolean;
+};
 type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
@@ -152,7 +216,16 @@ export class PrusaConnectCardEditor extends LitElement {
   private async _setTileEditorConfig(): Promise<void> {
     this._loading ??= this._loadTileEditor();
     await this._loading;
-    if (this._config) this._tileEditor?.setConfig(tileConfig(this._config));
+    this._configureTileEditor();
+  }
+
+  /** The tile editor's options, with the card's gesture choices when its Interactions shows them (see withGestures). */
+  private _configureTileEditor(): void {
+    const editor = this._tileEditor;
+    const c = this._config;
+    if (!editor || !c) return;
+    editor.prusaGestures = editor.prusaPatched && c.collapsible !== false ? gestureViews(c) : undefined;
+    editor.setConfig(tileConfig(c));
   }
 
   private async _loadTileEditor(): Promise<void> {
@@ -167,13 +240,15 @@ export class PrusaConnectCardEditor extends LitElement {
       // The tile card's options changed: keep ours and pass the whole card on
       ev.stopPropagation();
       const c = this._config!;
-      const own = Object.fromEntries(OWN_KEYS.filter((k) => k in c).map((k) => [k, c[k]]));
+      // The gesture choices are edited in the tile editor's Interactions, when it shows them
+      const kept = editor.prusaGestures ? OWN_KEYS.filter((k) => !GESTURE_KEYS.includes(k)) : OWN_KEYS;
+      const own = Object.fromEntries(kept.filter((k) => k in c).map((k) => [k, c[k]]));
       const next: Config = { ...(ev as CustomEvent).detail.config, ...own, type: c.type };
       delete next.show_entity_picture;
       this._config = minimal(next, this._hass);
       this._fire();
       this.requestUpdate();
-      editor.setConfig(tileConfig(this._config));
+      this._configureTileEditor();
     });
     if (this._lovelace) editor.lovelace = this._lovelace;
     this._tileEditor = editor;
@@ -245,7 +320,7 @@ export class PrusaConnectCardEditor extends LitElement {
       },
       {
         name: "collapsible", label: "Collapsible",
-        helper: "The card shows a collapsed, compact or expanded view, chosen by a tap, double tap or hold on the card and by a print's start and end. Tapping the icon still does what Icon tap behavior (under Interactions) sets.",
+        helper: "The card shows a collapsed, compact or expanded view, chosen by a print's start and end and by a tap, double tap or hold on the card, as Tap behavior, Double tap behavior and Hold behavior (under Interactions) set. Tapping the icon still does what Icon tap behavior sets.",
         selector: { boolean: {} },
       },
       ...(c.collapsible !== false ? [
@@ -258,10 +333,8 @@ export class PrusaConnectCardEditor extends LitElement {
           name: "when_print_ends", label: "When a print ends",
           helper: `A print ends when it finishes or is stopped. ${compactHelper(c, "compact_end", "ends")} Collapse: shows only the title row, plus the first feature when features are inline.`, selector: select(PRINT_ENDS),
         },
-        ...GESTURES.map((g) => ({
-          name: g.key, label: GESTURE_LABELS[g.key][0],
-          helper: gestureHelper(gestureViews(c)[g.key], GESTURE_LABELS[g.key][1]), selector: select(GESTURE_VIEWS),
-        })),
+        // Without the tile editor's Interactions to hold them, the gesture choices are here
+        ...(this._tileEditor?.prusaPatched ? [] : GESTURES.flatMap((g) => gestureItems(g, undefined, gestureViews(c)))),
       ] : []),
       ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
         name: "last_feature_full_width", label: "Last feature full width",
@@ -316,7 +389,7 @@ export class PrusaConnectCardEditor extends LitElement {
       expanded_at_load: c.expanded_at_load === true,
       when_print_starts: printActions(c).starts,
       when_print_ends: printActions(c).ends,
-      ...gestureViews(c),
+      ...(this._tileEditor?.prusaPatched ? {} : gestureViews(c)),
       last_feature_full_width: c.last_feature_full_width !== false,
     };
   }
@@ -349,17 +422,21 @@ export class PrusaConnectCardEditor extends LitElement {
       expanded_at_load: v.expanded_at_load === true,
       when_print_starts: v.when_print_starts,
       when_print_ends: v.when_print_ends,
-      ...Object.fromEntries(GESTURES.map((g) => [g.key, v[g.key]])),
+      ...(this._tileEditor?.prusaPatched ? {} : Object.fromEntries(GESTURES.map((g) => [g.key, v[g.key]]))),
       last_feature_full_width: v.last_feature_full_width !== false,
     });
   }
 
   private _update(changes: Config): void {
+    const wasCollapsible = this._config?.collapsible !== false;
     this._config = minimal({ ...this._config, ...changes }, this._hass);
     this.requestUpdate();
     if ("entity" in changes) {
       this._setTileEditorHass();
       this._setTileEditorConfig();
+    } else if ((this._config.collapsible !== false) !== wasCollapsible) {
+      // Interactions shows the card's gesture choices only on a collapsible card
+      this._configureTileEditor();
     }
     this._fire();
   }

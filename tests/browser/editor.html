@@ -66,6 +66,36 @@
     check("tile editor", tile && !/"name":"icon"|"name":"show_entity_picture"|"name":"entity"/.test(tile.schemaNames), "without the entity, icon and picture options");
     check("tile editor", tile?.config && !("style" in tile.config), "it gets only the tile card's options");
 
+    // The card's gesture choices in Interactions: Tap behavior in place of the tile card's, then Double tap behavior and
+    // Hold behavior above Add interaction; Home Assistant's picker for a gesture only below Home Assistant action
+    const interactions = () => tile._schema().find((s) => s.name === "interactions").schema;
+    const namesIn = () => interactions().flatMap((s) => s.type === "optional_actions" ? [`add:${s.schema.map((a) => a.name).join("+")}`] : s.name ? [s.name] : []);
+    check("interactions", namesIn().join() === "tap_view,icon_tap_action,double_tap_view,hold_view,hold_action,add:icon_hold_action+icon_double_tap_action",
+      `the card's choices in Interactions (${namesIn().join()})`);
+    const tapItem = interactions().find((s) => s.name === "tap_view");
+    check("interactions", tile._computeLabelCallback(tapItem) === "Tap behavior" && /compact view/.test(tile._computeHelperCallback(tapItem)),
+      "labeled Tap behavior, with help for the choice");
+    check("interactions", tile._computeLabelCallback(interactions().find((s) => s.name === "hold_action")) === "Home Assistant hold action",
+      "Home Assistant's picker for a hold, under Home Assistant action");
+    check("interactions", tile.config.tap_view === "compact" && tile.config.double_tap_view === "expanded" && tile.config.hold_view === "action",
+      "the tile editor shows the choices, defaults included");
+    check("interactions", !["tap_view", "double_tap_view", "hold_view"].some((n) => editor.shadowRoot.getElementById("form").schema.some((s) => s.name === n)),
+      "and the Prusa section does not");
+    tile.change({ tap_view: "action", tap_action: { action: "navigate", navigation_path: "/printer" } });
+    await wait(50);
+    check("interactions", fired.tap_view === "action" && fired.tap_action?.navigation_path === "/printer" && !("double_tap_view" in fired),
+      `a choice in Interactions is saved, defaults left out (${JSON.stringify({ tap_view: fired.tap_view, tap_action: fired.tap_action })})`);
+    check("interactions", namesIn().slice(0, 2).join() === "tap_view,tap_action", `Home Assistant action shows Home Assistant's picker below (${namesIn().join()})`);
+    const prusaForm = editor.shadowRoot.getElementById("form");
+    change(prusaForm, { ...prusaForm.data, collapsible: false });
+    await wait(50);
+    check("interactions", namesIn().join() === "tap_action,icon_tap_action,add:hold_action+icon_hold_action+double_tap_action+icon_double_tap_action",
+      `not collapsible: the tile card's Interactions as they are (${namesIn().join()})`);
+    change(prusaForm, { ...prusaForm.data, collapsible: true });
+    await wait(50);
+    editor.setConfig({ ...fired, tap_view: undefined, tap_action: undefined });
+    await wait(50);
+
     // A feature changed in the card's YAML while its editor is open: the
     // editor Home Assistant reopens with its old copy takes the latest
     const before = { type: "custom:prusa-history", entities: ["sensor.office_core_one_state", "camera.office_core_one_camera_chamber"] };

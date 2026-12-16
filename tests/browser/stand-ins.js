@@ -660,7 +660,9 @@ customElements.define("hui-tile-card", class extends HTMLElement {
   }
 });
 
-// hui-tile-card-editor: the tile card's editor, with its form layout in _schema
+// hui-tile-card-editor: the tile card's editor, with its form layout in _schema (Interactions as in Home Assistant
+// 2026.12), its configuration in _config, and its label and help callbacks
+const uiAction = (name, defaultAction) => ({ name, selector: { ui_action: { default_action: defaultAction } } });
 customElements.define("hui-tile-card-editor", class extends HTMLElement {
   constructor() {
     super();
@@ -672,7 +674,20 @@ customElements.define("hui-tile-card-editor", class extends HTMLElement {
           { name: "", type: "grid", schema: [{ name: "icon" }, { name: "color" }, { name: "show_entity_picture" }, { name: "hide_state" }] },
         ],
       },
+      {
+        name: "interactions", type: "expandable", flatten: true, schema: [
+          uiAction("tap_action", "more-info"),
+          { name: "", type: "divider" },
+          uiAction("icon_tap_action", "none"),
+          {
+            name: "", type: "optional_actions", flatten: true,
+            schema: ["hold_action", "icon_hold_action", "double_tap_action", "icon_double_tap_action"].map((n) => uiAction(n, "none")),
+          },
+        ],
+      },
     ];
+    this._computeLabelCallback = (schema) => `generic.${schema.name}`;
+    this._computeHelperCallback = () => undefined;
   }
 
   // Like Home Assistant's, it refuses options it does not know
@@ -682,8 +697,20 @@ customElements.define("hui-tile-card-editor", class extends HTMLElement {
       "icon_tap_action", "icon_hold_action", "icon_double_tap_action", "features", "features_position", "time_format"];
     const unknown = Object.keys(config).find((key) => !known.includes(key));
     if (unknown) throw new Error(`At path: ${unknown} -- Expected a value of type \`never\``);
-    this.config = config;
-    this.schemaNames = JSON.stringify(this._schema());
+    this._config = config;
+  }
+
+  get config() {
+    return this._config;
+  }
+
+  get schemaNames() {
+    return JSON.stringify(this._schema());
+  }
+
+  /** Change the form's values, as its ha-form does: the whole configuration goes out in config-changed. */
+  change(value) {
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: { ...this._config, ...value } }, bubbles: true, composed: true }));
   }
 });
 
