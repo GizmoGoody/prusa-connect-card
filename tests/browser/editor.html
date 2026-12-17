@@ -56,8 +56,11 @@
     // The card's own options
     const form = editor.shadowRoot.getElementById("form");
     const names = form.schema.map((s) => s.name);
-    check("options", ["features_style", "collapsible", "expanded_at_load", "when_print_starts", "when_print_ends"].every((n) => names.includes(n)),
-      `the card's options (${names.join(", ")})`);
+    const viewNames = form.schema.find((s) => s.name === "views")?.schema.map((s) => s.name) ?? [];
+    check("options", ["features_style", "views"].every((n) => names.includes(n)) && viewNames.join() === "card_load,print_start,print_end",
+      `the card's options (${names.join(", ")}; views: ${viewNames.join(", ")})`);
+    const loadItem = form.schema.find((s) => s.name === "views").schema[0];
+    check("options", /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper), "help for the option chosen only");
 
     // The tile card's own editor, without what the card decides
     await wait(100);
@@ -66,35 +69,36 @@
     check("tile editor", tile && !/"name":"icon"|"name":"show_entity_picture"|"name":"entity"/.test(tile.schemaNames), "without the entity, icon and picture options");
     check("tile editor", tile?.config && !("style" in tile.config), "it gets only the tile card's options");
 
-    // The card's gesture choices in Interactions, for the card and its icon, every one shown (nothing left for Add
-    // interaction); Home Assistant's picker for a gesture only below Home Assistant action
+    // The card's gesture menus in Interactions: Tap behavior and Double tap behavior shown, the others under Add
+    // interaction as the tile card has them; Home Assistant's picker for a gesture only below Home Assistant action
     const interactions = () => tile._schema().find((s) => s.name === "interactions").schema;
     const namesIn = () => interactions().flatMap((s) => s.type === "optional_actions" ? [`add:${s.schema.map((a) => a.name).join("+")}`] : s.name ? [s.name] : []);
-    check("interactions", namesIn().join() === "tap_view,icon_tap_view,icon_tap_action,double_tap_view,icon_double_tap_view,icon_double_tap_action,hold_view,hold_action,icon_hold_view,icon_hold_action",
-      `the card's choices in Interactions (${namesIn().join()})`);
-    const tapItem = interactions().find((s) => s.name === "tap_view");
+    check("interactions", namesIn().join() === "prusa_tap_action,prusa_double_tap_action,add:icon_tap_action+hold_action+icon_hold_action+icon_double_tap_action",
+      `the card's menus in Interactions (${namesIn().join()})`);
+    const tapItem = interactions().find((s) => s.name === "prusa_tap_action");
     check("interactions", tile._computeLabelCallback(tapItem) === "Tap behavior" && /compact view/.test(tile._computeHelperCallback(tapItem)) && tapItem.required === true,
       "labeled Tap behavior, with help for the choice, and no clear button (required)");
-    check("interactions", tile._computeLabelCallback(interactions().find((s) => s.name === "hold_action")) === "Home Assistant hold action",
-      "Home Assistant's picker for a hold, under Home Assistant action");
-    check("interactions", tile.config.tap_view === "compact" && tile.config.double_tap_view === "expanded" && tile.config.hold_view === "action"
-      && ["icon_tap_view", "icon_double_tap_view", "icon_hold_view"].every((n) => tile.config[n] === "action"),
-      "the tile editor shows the choices, defaults included");
-    check("interactions", !["tap_view", "double_tap_view", "hold_view", "icon_tap_view"].some((n) => editor.shadowRoot.getElementById("form").schema.some((s) => s.name === n)),
-      "and the Prusa section does not");
-    tile.change({ tap_view: "action", tap_action: { action: "navigate", navigation_path: "/printer" } });
+    const holdItem = interactions().find((s) => s.type === "optional_actions").schema.find((s) => s.name === "hold_action");
+    check("interactions", tile._computeLabelCallback(holdItem) === "Hold behavior" && holdItem.schema.map((s) => s.name).join() === "prusa_hold_action,hold_action"
+      && tile._computeLabelCallback(holdItem.schema[1]) === "Home Assistant hold action",
+      `under Add interaction, Hold behavior: its menu, and Home Assistant's picker under Home Assistant action (${holdItem.schema.map((s) => s.name)})`);
+    check("interactions", tile.config.prusa_tap_action === "compact" && tile.config.prusa_double_tap_action === "expanded" && tile.config.prusa_hold_action === "action"
+      && !("tap_action" in tile.config) && !("hold_action" in tile.config), "the menus show the card's defaults; the tile card's check sees only its own options");
+    check("interactions", !editor.shadowRoot.getElementById("form").schema.find((s) => s.name === "views").schema.some((s) => /prusa_/.test(s.name)),
+      "and the Prusa section has no gesture menus");
+    tile.change({ prusa_tap_action: "action", tap_action: { action: "navigate", navigation_path: "/printer" } });
     await wait(50);
-    check("interactions", fired.tap_view === "action" && fired.tap_action?.navigation_path === "/printer" && !("double_tap_view" in fired),
-      `a choice in Interactions is saved, defaults left out (${JSON.stringify({ tap_view: fired.tap_view, tap_action: fired.tap_action })})`);
-    check("interactions", namesIn().slice(0, 2).join() === "tap_view,tap_action", `Home Assistant action shows Home Assistant's picker below (${namesIn().join()})`);
-    const prusaForm = editor.shadowRoot.getElementById("form");
-    change(prusaForm, { ...prusaForm.data, collapsible: false });
+    check("interactions", fired.tap_action?.navigation_path === "/printer" && !("double_tap_action" in fired) && !Object.keys(fired).some((k) => k.startsWith("prusa_")),
+      `Home Assistant action saves the tile card's action as it is, defaults left out (${JSON.stringify(fired.tap_action)})`);
+    check("interactions", namesIn().slice(0, 2).join() === "prusa_tap_action,tap_action", `with Home Assistant's picker below (${namesIn().join()})`);
+    tile.change({ prusa_tap_action: "action", tap_action: undefined });
     await wait(50);
-    check("interactions", namesIn().join() === "tap_action,icon_tap_action,add:hold_action+icon_hold_action+double_tap_action+icon_double_tap_action",
-      `not collapsible: the tile card's Interactions as they are (${namesIn().join()})`);
-    change(prusaForm, { ...prusaForm.data, collapsible: true });
+    check("interactions", fired.tap_action?.action === "more-info", `Home Assistant action with its default saves that default, not the card's (${JSON.stringify(fired.tap_action)})`);
+    tile.change({ prusa_hold_action: "cycle" });
     await wait(50);
-    editor.setConfig({ ...fired, tap_view: undefined, tap_action: undefined });
+    check("interactions", fired.hold_action?.action === "view-cycle", `a menu set to one of the card's views saves it as the gesture's action (${JSON.stringify(fired.hold_action)})`);
+    check("interactions", "hold_action" in tile.config && tile.config.prusa_hold_action === "cycle", "and the gesture stays shown under Add interaction");
+    editor.setConfig({ ...fired, tap_action: undefined, hold_action: undefined });
     await wait(50);
 
     // A feature changed in the card's YAML while its editor is open: the
@@ -117,6 +121,13 @@
     featureEditor.setConfig(after);
     await wait(50);
     check("feature editor", featureFired === undefined, "and nothing more once it is current");
+    // The compact view's switches are saved as views.compact, each left out when off
+    const featureForm = featureEditor.shadowRoot.querySelector("ha-form");
+    change(featureForm, { ...featureForm.data, compact_print_start: true, compact_print_end: false });
+    check("feature editor", JSON.stringify(featureFired?.views) === JSON.stringify({ compact: { print_start: true } }) && !("compact_print_start" in featureFired),
+      `Show when a print starts saves views.compact.print_start (${JSON.stringify(featureFired)})`);
+    change(featureForm, { ...featureForm.data, compact_print_start: false });
+    check("feature editor", !("views" in featureFired), `turned off, nothing is saved (${JSON.stringify(featureFired)})`);
 
     // Every option the card adds is checked by setConfig
     let error;

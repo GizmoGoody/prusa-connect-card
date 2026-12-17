@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featurePlaces } from "../../src/card/layout";
-import { innerTileConfig, minimal, printActions } from "../../src/card/options";
+import { innerTileConfig, minimal, viewChanges, viewOptions } from "../../src/card/options";
 
 const small = { tall: false, full: false, height: 36 };
 
@@ -31,7 +31,7 @@ describe("featurePlaces (L-1: half width, as the xTool card places features)", (
 
 describe("options (O-1: saved without defaults)", () => {
   it("leaves out every option at its default", () => {
-    expect(minimal({ entity: "sensor.a", collapsible: true, features_style: "console", connection_badge: true, expanded_at_load: false }))
+    expect(minimal({ entity: "sensor.a", features_style: "console", connection_badge: true, views: { card_load: "collapsed" }, tap_action: { action: "view-compact" } }))
       .toEqual({ entity: "sensor.a" });
   });
   it("keeps only the progress edge options that differ", () => {
@@ -41,43 +41,43 @@ describe("options (O-1: saved without defaults)", () => {
 
 describe("the compact views (K-8)", () => {
   const features = [
-    { type: "custom:prusa-print", compact_when_print_starts: true },
+    { type: "custom:prusa-print", views: { compact: { print_start: true } } },
     { type: "custom:prusa-history" },
-    { type: "custom:prusa-cameras", compact_when_print_ends: true },
+    { type: "custom:prusa-cameras", views: { compact: { print_end: true } } },
   ];
-  it("shows only the features turned on for that event", () => {
-    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_start").features).toEqual([features[0]]);
-    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_end").features).toEqual([features[2]]);
+  it("shows only the features turned on for the moment: a print start's while a print is under way, a print end's otherwise", () => {
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact", true).features).toEqual([features[0]]);
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact", false).features).toEqual([features[2]]);
   });
   it("puts its first feature beside the title only when that feature fits there; otherwise every feature goes below", () => {
     const fits = (f: { type: string }) => f.type !== "custom:prusa-cameras";
-    expect(innerTileConfig({ entity: "sensor.a", features }, "compact_start", fits).features_position).toBe("inline");
-    const end = innerTileConfig({ entity: "sensor.a", features }, "compact_end", fits);
+    expect(innerTileConfig({ entity: "sensor.a", features }, "compact", true, fits).features_position).toBe("inline");
+    const end = innerTileConfig({ entity: "sensor.a", features }, "compact", false, fits);
     expect([end.features_position, end.features]).toEqual(["bottom", [features[2]]]);
   });
   it("collapsed: the title row alone when the first feature does not fit beside the title", () => {
     const fits = (f: { type: string }) => f.type !== "custom:prusa-print";
-    expect(innerTileConfig({ entity: "sensor.a", features }, "collapsed", fits).features).toEqual([]);
+    expect(innerTileConfig({ entity: "sensor.a", features }, "collapsed", false, fits).features).toEqual([]);
   });
   it("expands when a print starts and collapses when it ends unless set, and saves only what differs", () => {
-    expect(printActions({})).toEqual({ starts: "expand", ends: "collapse" });
-    expect(minimal({ entity: "sensor.a", when_print_starts: "expand", when_print_ends: "compact" })).toEqual({ entity: "sensor.a", when_print_ends: "compact" });
+    expect(viewOptions({})).toEqual({ card_load: "collapsed", print_start: "expanded", print_end: "collapsed" });
+    expect(minimal({ entity: "sensor.a", views: { print_start: "expanded", print_end: "compact" } })).toEqual({ entity: "sensor.a", views: { print_end: "compact" } });
   });
 });
 
-describe("tap, double tap and hold (K-11)", () => {
-  it("saves only what differs from the defaults, and nothing when the card is not collapsible", () => {
-    expect(minimal({ entity: "sensor.a", tap_view: "compact", double_tap_view: "expanded", hold_view: "cycle", icon_tap_view: "action", icon_hold_view: "expanded" }))
-      .toEqual({ entity: "sensor.a", hold_view: "cycle", icon_hold_view: "expanded" });
-    expect(minimal({ entity: "sensor.a", collapsible: false, tap_view: "cycle" })).toEqual({ entity: "sensor.a", collapsible: false });
+describe("gestures (K-11)", () => {
+  it("saves only what differs from the card's defaults", () => {
+    expect(minimal({ entity: "sensor.a", tap_action: { action: "view-compact" }, double_tap_action: { action: "view-expanded" }, hold_action: { action: "view-cycle" } }))
+      .toEqual({ entity: "sensor.a", hold_action: { action: "view-cycle" } });
   });
-  it("leaves the tile card's actions alone when the card is not collapsible", () => {
-    const tile = innerTileConfig({ entity: "sensor.a", collapsible: false, tap_action: { action: "more-info" } }, "expanded");
-    expect([tile.tap_action, tile.double_tap_action, tile.hold_action]).toEqual([{ action: "more-info" }, undefined, undefined]);
+  it("the card changes views only when something can change them", () => {
+    expect(viewChanges({})).toBe(true);
+    const fixed = { views: { card_load: "expanded", print_start: "none", print_end: "none" }, tap_action: { action: "more-info" }, double_tap_action: { action: "none" } };
+    expect(viewChanges(fixed)).toBe(false);
   });
 });
 
-describe("the tile card inside (K-1: collapsible, features inline)", () => {
+describe("the tile card inside (K-1: features inline)", () => {
   const config = { entity: "sensor.a", features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] };
   it("collapsed: only the feature beside the title", () => expect(innerTileConfig(config, "collapsed").features).toEqual([config.features[0]]));
   it("expanded: every feature; a tap shows the compact view, a double tap the expanded view, and a hold is the tile card's", () => {
@@ -87,7 +87,7 @@ describe("the tile card inside (K-1: collapsible, features inline)", () => {
     expect(tile.double_tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "expanded" });
     expect(tile.hold_action).toEqual({ action: "navigate", navigation_path: "/printer" });
     expect([tile.icon_tap_action, tile.icon_double_tap_action, tile.icon_hold_action]).toEqual([undefined, undefined, undefined]);
-    const icon = innerTileConfig({ ...config, icon_tap_view: "cycle", icon_hold_view: "nothing" }, "expanded");
+    const icon = innerTileConfig({ ...config, icon_tap_action: { action: "view-cycle" }, icon_hold_action: { action: "none" } }, "expanded");
     expect([icon.icon_tap_action, icon.icon_hold_action]).toEqual([{ action: "fire-dom-event", prusa_connect_card: "cycle" }, { action: "none" }]);
     expect(tile.features_position).toBe("inline");
     expect(tile.state_content).toEqual(["state", "progress", "time_remaining"]);

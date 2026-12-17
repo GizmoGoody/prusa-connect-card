@@ -77,8 +77,11 @@ export class PrusaCameras extends PrusaFeature {
         },
         {
           name: "camera_view", label: "Camera view",
-          helper: "Auto: a still picture that Home Assistant refreshes about every 10 seconds. Live: the camera's video stream, or, for a camera without a video stream, the camera's pictures as often as Home Assistant can fetch them.",
           selector: select(CAMERA_VIEWS),
+          choices: {
+            auto: "Auto: a still picture that Home Assistant refreshes about every 10 seconds.",
+            live: "Live: the camera's video stream, or, for a camera without a video stream, the camera's pictures as often as Home Assistant can fetch them.",
+          },
         },
         {
           name: "tap_action", label: "Tap behavior",

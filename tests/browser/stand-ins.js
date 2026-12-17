@@ -82,6 +82,7 @@ function printer(id, { state, progress, bed, bedTarget, tools, extra = [] }) {
     [`sensor.${id}_state`, "state", state, { device_class: "enum", options: ["idle", "busy", "ready", "printing", "paused", "finished", "stopped", "attention", "error"] }],
     [`sensor.${id}_progress`, "progress", progress, { unit_of_measurement: "%" }],
     [`sensor.${id}_time_remaining`, "time_remaining", progress === "unknown" ? "unknown" : "62", { unit_of_measurement: "min", device_class: "duration" }],
+    [`sensor.${id}_print_time`, "time_printing", progress === "unknown" ? "unknown" : "40", { unit_of_measurement: "min", device_class: "duration" }],
     [`sensor.${id}_finish_time`, "finish_time", progress === "unknown" ? "unknown" : "2026-11-19T18:20:00+00:00", { device_class: "timestamp" }],
     [`sensor.${id}_job_name`, "job_name", progress === "unknown" ? "unknown" : "Fan_duct_0.4n_0.2mm_ASA_COREONE_2h05m.bgcode"],
     [`sensor.${id}_bed_temperature`, "bed_temperature", bed, TEMP],

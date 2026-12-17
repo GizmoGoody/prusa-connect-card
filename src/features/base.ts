@@ -15,7 +15,11 @@ import { featureStyles } from "./styles";
 const DISPLAYS: [string, string][] = [["icons", "Icons"], ["names", "Names"], ["both", "Icons and names"]];
 export const displayOf = (config?: Config, fallback = "icons"): string =>
   (DISPLAYS.some(([value]) => value === config?.show) ? config!.show : fallback);
-export const displayField = () => ({ name: "show", label: "Show", selector: select(DISPLAYS) });
+// choices: the help for each option, which the feature editor shows for the option chosen
+export const displayField = () => ({
+  name: "show", label: "Show", selector: select(DISPLAYS),
+  choices: { icons: "Each control shows its icon.", names: "Each control shows its name.", both: "Each control shows its icon and its name." },
+});
 
 /** What a key shows with Show: its icon, its text, or both. */
 function faceOf(b: Item, display: string) {

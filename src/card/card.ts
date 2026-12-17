@@ -7,8 +7,8 @@
 // - an optional style: the printer family's frame behind the card, and the
 //   door behind the title (the CORE One's), which can light up as the
 //   printer's RGB status bar does,
-// - an option to collapse the card to its title row, expand it or show a
-//   compact view, following the print,
+// - views: the card collapsed to its title row, expanded, or compact,
+//   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -23,7 +23,7 @@ import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, innerTileConfig, minimal,
-  printActions, PROGRESS_DEFAULTS, progressOptions, VIEWS, type View,
+  PROGRESS_DEFAULTS, progressOptions, viewChanges, viewOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
@@ -81,8 +81,10 @@ export class PrusaConnectCard extends LitElement {
   private _hass?: HomeAssistant;
   private _tile?: Tile;
   private _view: View = "collapsed";
-  // Whether a print was under way when last seen (see _followJob), and the phase shown
+  // Whether a print was under way when last seen, and its elapsed print time then (see _followJob), and the phase shown
   private _job?: boolean;
+  private _elapsed?: number;
+  private _storedElapsed?: number;
   private _phaseNow?: string;
   private _preview?: boolean;
   private _layoutValue?: string;
@@ -134,9 +136,11 @@ export class PrusaConnectCard extends LitElement {
   setConfig(config: Config): void {
     checkConfig(config);
     this._config = config;
-    this._view = config.collapsible === false ? "expanded" : this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
+    this._view = this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
     // Whether a print was under way when the card was left, so a print that started or ended since is followed (see _followJob)
-    this._job = this._stored().job;
+    const stored = this._stored();
+    this._job = stored.job;
+    this._elapsed = this._storedElapsed = stored.elapsed;
     const tile = this._innerConfig();
     if (this._tile) {
       this._configureTile(tile);
@@ -156,11 +160,16 @@ export class PrusaConnectCard extends LitElement {
     this.requestUpdate();
   }
 
-  /** The tile card's configuration for the view now (see innerTileConfig). */
+  /** The view shown: collapsed while the printer is unavailable or unknown, whatever the view. */
+  private get _shown(): View {
+    return this._phaseNow === "off" ? "collapsed" : this._view;
+  }
+
+  /** The tile card's configuration for the view shown (see innerTileConfig). */
   private _innerConfig(): Config {
     const c = this._config!;
     const device = this._hass ? deviceOf(this._hass, c.entity) : undefined;
-    return innerTileConfig(c, this._view, (feature) => !device || fitsBesideTitle(feature, device));
+    return innerTileConfig(c, this._shown, this._job === true, (feature) => !device || fitsBesideTitle(feature, device));
   }
 
   /**
@@ -213,7 +222,7 @@ export class PrusaConnectCard extends LitElement {
     if (!this._config) return;
     if (this._tile && !changedFor(before, hass, this._config.entity)) return;
     const phase = phaseNow(hass, this._config.entity);
-    this._followJob(phase);
+    this._followJob(phase, this._elapsedNow(hass));
     this._phaseNow = phase;
     if (this._tile) {
       // Whether a feature fits beside the title can depend on the printer (such as its tools)
@@ -234,7 +243,7 @@ export class PrusaConnectCard extends LitElement {
     const was = this._preview;
     this._preview = value;
     if (this._tile) this._tile.preview = value;
-    if (!this._config || this._config.collapsible === false || !value === !was) return;
+    if (!this._config || !value === !was) return;
     this._setView(value ? PREVIEW_OPEN.get(this._config.entity) ?? "expanded" : this._loadView(), false);
   }
 
@@ -284,12 +293,13 @@ export class PrusaConnectCard extends LitElement {
     return `prusa-connect-card:${this._config?.entity}`;
   }
 
-  private _stored(): { view?: View; job?: boolean } {
+  private _stored(): { view?: View; job?: boolean; elapsed?: number } {
     try {
       const stored = JSON.parse(window.localStorage.getItem(this._storageKey) ?? "{}");
       return {
         view: VIEWS.includes(stored?.view) ? stored.view : undefined,
         job: typeof stored?.job === "boolean" ? stored.job : undefined,
+        elapsed: Number.isFinite(stored?.elapsed) ? stored.elapsed : undefined,
       };
     } catch {
       // Storage can be unavailable (private windows), or hold something else; the card still works
@@ -297,45 +307,68 @@ export class PrusaConnectCard extends LitElement {
     }
   }
 
-  /** Remember the view (not the preview's) and whether a print is under way (the preview's too). */
+  /** Remember the view (not the preview's), whether a print is under way and its elapsed print time (the preview's too). */
   private _store(): void {
-    if (!this._config || this._config.collapsible === false) return;
+    if (!this._config) return;
     try {
       const view = this._preview ? this._stored().view : this._view;
-      window.localStorage.setItem(this._storageKey, JSON.stringify({ view, job: this._job }));
+      window.localStorage.setItem(this._storageKey, JSON.stringify({ view, job: this._job, elapsed: this._elapsed }));
+      this._storedElapsed = this._elapsed;
     } catch {
       // Storage can be unavailable (private windows); the card still works
     }
   }
 
-  /** The view the card was left in, or as Expanded at load has it. */
+  /**
+   * The view the card was left in, or as views.card_load has it. When
+   * nothing can change the view (see viewChanges), the view left in is
+   * ignored: views.card_load is the view.
+   */
   private _loadView(): View {
-    return this._stored().view ?? (this._config?.expanded_at_load === true ? "expanded" : "collapsed");
+    const c = this._config;
+    const view = viewChanges(c) ? this._stored().view : undefined;
+    return view ?? (viewOptions(c).card_load as View);
+  }
+
+  /** The print's elapsed print time, while the printer has one. */
+  private _elapsedNow(hass: HomeAssistant): number | undefined {
+    const id = deviceOf(hass, this._config!.entity).roles.time_printing;
+    const value = id ? Number(hass.states[id]?.state) : NaN;
+    return Number.isFinite(value) ? value : undefined;
   }
 
   /**
-   * A collapsible card follows the print, as its options say
-   * (when_print_starts, when_print_ends): when a print starts it can show
-   * the compact view for a print start or expand, and when the print
-   * finishes or is stopped it can show the compact view for a print end or
-   * collapse. A print is under way from printing until finished, stopped,
-   * idle or ready. Attention, busy, an error or no connection can come
-   * during a print or outside one, so they change nothing. Only a start or
-   * an end does either, including one since the card was left (whether a
-   * print was under way is remembered with the view, also in the preview).
+   * The card follows the print, as its views options say: when a print
+   * starts (views.print_start) it can show the compact view or expand, and
+   * when the print finishes or is stopped (views.print_end) it can show the
+   * compact view or collapse. A print is under way from printing until
+   * finished, stopped, idle or ready. Attention, busy, an error or no
+   * connection can come during a print or outside one, so they change
+   * nothing. Only a start or an end does either, including one since the
+   * card was left: whether a print was under way is remembered with the
+   * view (also in the preview), with the print's elapsed print time, so a
+   * print that ended and a new one that started while no card saw them is
+   * told apart (the new print's elapsed time is lower).
    */
-  private _followJob(phase: string): void {
-    const was = this._job;
+  private _followJob(phase: string, elapsed?: number): void {
+    let was = this._job;
+    if (was && phase === "printing" && elapsed !== undefined && this._elapsed !== undefined && elapsed < this._elapsed - 0.5) was = false;
     const job = JOB_STARTS.includes(phase) ? true : JOB_ENDS.includes(phase) ? false : was;
-    if (job === was) return;
+    const nextElapsed = job ? (phase === "printing" && elapsed !== undefined ? Math.max(elapsed, was === job ? this._elapsed ?? 0 : 0) : this._elapsed) : undefined;
+    if (job === this._job && was === this._job) {
+      // The same print: its elapsed time is remembered as it grows (each minute at most)
+      this._elapsed = nextElapsed;
+      if (nextElapsed !== undefined && (this._storedElapsed === undefined || nextElapsed >= this._storedElapsed + 1)) this._store();
+      return;
+    }
     this._job = job;
-    const c = this._config!;
+    this._elapsed = nextElapsed;
+    const views = viewOptions(this._config);
     const started = was === false && job === true && phase === "printing";
     const ended = was === true && ["finished", "stopped"].includes(phase);
-    const { starts, ends } = printActions(c);
-    const to: View | undefined = started ? ({ expand: "expanded", compact: "compact_start" } as Record<string, View>)[starts]
-      : ended ? ({ collapse: "collapsed", compact: "compact_end" } as Record<string, View>)[ends] : undefined;
-    if (to && to !== this._view && c.collapsible !== false && !this._preview) this._setView(to);
+    const to = started ? views.print_start : ended ? views.print_end : "none";
+    // Otherwise the hass setter gives the tile card the features again: the compact view follows whether a print is under way
+    if (to !== "none" && to !== this._view && !this._preview) this._setView(to as View);
     else this._store();
   }
 
@@ -357,7 +390,7 @@ export class PrusaConnectCard extends LitElement {
     });
   }
 
-  // A tap, double tap or hold on the card changes its view as its options say (see GESTURE_VIEWS), except one between the features
+  // A tap, double tap or hold set to one of the card's actions changes its view (see VIEW_ACTIONS), except one between the features
   private _pointerDown = {
     handleEvent: (ev: PointerEvent) => {
       this._tapAt = { x: ev.clientX, y: ev.clientY };
@@ -371,13 +404,13 @@ export class PrusaConnectCard extends LitElement {
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
+    // Collapsed while the printer is unavailable or unknown: no gesture changes that
+    if (this._shown !== this._view) return;
     if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
-    // The compact view for a print start while a print is under way, for a print end otherwise
-    const compact: View = this._job ? "compact_start" : "compact_end";
-    const isCompact = this._view === "compact_start" || this._view === "compact_end";
-    const to: View = gesture === "compact" ? (isCompact ? "collapsed" : compact)
-      : gesture === "expanded" ? (this._view === "expanded" ? "collapsed" : "expanded")
-        : this._view === "collapsed" ? compact : isCompact ? "expanded" : "collapsed";
+    const view = this._view;
+    const to: View = gesture === "compact" ? (view === "compact" ? "collapsed" : "compact")
+      : gesture === "expanded" ? (view === "expanded" ? "collapsed" : "expanded")
+        : view === "collapsed" ? "compact" : view === "compact" ? "expanded" : "collapsed";
     this._setView(to);
   };
 
