@@ -7,7 +7,7 @@
 // Nozzle once the camera is calibrated, and the presets made in the
 // feature's editor; see crops.ts) and Custom, showing the one in use.
 // Custom: two opposite corners of the crop area tapped on the picture; it
-// stays until something else is chosen. Both are kept in this browser's memory until the page is reloaded (the camera
+// stays until something else is chosen. Both are kept in this browser, also through page reloads (the camera
 // is not changed). A crop only zooms the picture in its box: the box and
 // the picture keep their shape, so a crop can neither collapse nor stretch them.
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
@@ -27,6 +27,36 @@ const CROPPING = new Set<string>();
 // The cameras whose custom crop is being marked (on the whole picture)
 const MARKING = new Set<string>();
 const CHOSEN = new Map<string, string>();
+// Each camera's crop is kept in this browser, through page reloads, as the card keeps its view
+const STORAGE = "prusa-connect-card:crop:";
+const LOADED = new Set<string>();
+const isCrop = (c: unknown): c is Crop =>
+  !!c && typeof c === "object" && ["x", "y", "w", "h"].every((k) => typeof (c as Record<string, unknown>)[k] === "number");
+
+/** A camera's crop as this browser last kept it (once a page): the custom crop, whether Custom is chosen, and the preset chosen. */
+function loadCrop(camera: string): void {
+  if (LOADED.has(camera)) return;
+  LOADED.add(camera);
+  try {
+    const kept = JSON.parse(window.localStorage.getItem(STORAGE + camera) ?? "{}");
+    if (isCrop(kept.crop)) CROPS.set(camera, kept.crop);
+    if (kept.custom === true && CROPS.has(camera)) CROPPING.add(camera);
+    if (typeof kept.chosen === "string") CHOSEN.set(camera, kept.chosen);
+  } catch {
+    // Nothing kept, or storage that cannot be read: the camera starts uncropped
+  }
+}
+
+/** Keep a camera's crop in this browser (Custom counts only once a custom crop is marked). */
+function storeCrop(camera: string): void {
+  try {
+    window.localStorage.setItem(STORAGE + camera, JSON.stringify({
+      crop: CROPS.get(camera), custom: CROPPING.has(camera) && CROPS.has(camera), chosen: CHOSEN.get(camera),
+    }));
+  } catch {
+    // Storage that cannot be written: the crop lasts until the page is reloaded
+  }
+}
 // The Crop choice that marks a crop of its own
 const CUSTOM = "custom";
 // A tap moves the pointer less than this between press and release (px)
@@ -90,7 +120,7 @@ export class PrusaCameras extends PrusaFeature {
         },
         {
           name: "controls", label: "Controls",
-          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop lasts in this browser until the page is reloaded.",
+          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop, and the custom crop, are kept in this browser, also through page reloads.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
@@ -288,6 +318,7 @@ export class PrusaCameras extends PrusaFeature {
     const cameras = this._cameras();
     const ids = cameras.map((c) => c.entityId);
     const current = this._picked && ids.includes(this._picked) ? this._picked : ids[0];
+    if (current) loadCrop(current);
     if (current !== this._camera) {
       this._camera = current;
       this._pictureAt = undefined;
@@ -364,6 +395,7 @@ export class PrusaCameras extends PrusaFeature {
     CHOSEN.set(camera, id);
     CROPPING.delete(camera);
     MARKING.delete(camera);
+    storeCrop(camera);
     this._marks = [];
     this._area = undefined;
     this.requestUpdate();
@@ -381,6 +413,7 @@ export class PrusaCameras extends PrusaFeature {
       CROPPING.add(camera);
       MARKING.add(camera);
     }
+    storeCrop(camera);
     this._marks = [];
     this._area = undefined;
     this.requestUpdate();
@@ -439,6 +472,7 @@ export class PrusaCameras extends PrusaFeature {
       // The second corner: the crop shows
       CROPS.set(this._camera!, crop);
       MARKING.delete(this._camera!);
+      storeCrop(this._camera!);
       this._marks = [];
       this._area = undefined;
       this.requestUpdate();

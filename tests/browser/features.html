@@ -250,8 +250,21 @@
     menuIn(cropping).choose("custom");
     await wait(50);
     check("crop", hint() === "" && doubled(), "and the custom crop marked before is kept");
+    const keptHere = JSON.parse(localStorage.getItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber") ?? "{}");
+    check("crop", keptHere.custom === true && keptHere.crop?.w > 0.4, `the custom crop, and Custom chosen, are kept in the browser (${JSON.stringify(keptHere)})`);
     menuIn(cropping).choose("uncropped");
     await wait(50);
+    const keptOff = JSON.parse(localStorage.getItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber") ?? "{}");
+    check("crop", keptOff.custom === false && keptOff.chosen === "uncropped" && keptOff.crop?.w > 0.4, `and so is the preset chosen, with the custom crop kept for later (${JSON.stringify(keptOff)})`);
+    // A page reloaded: a camera's crop kept in the browser shows again
+    localStorage.setItem("prusa-connect-card:crop:camera.garage_xl_camera_top", JSON.stringify({ crop: { x: .25, y: .25, w: .5, h: .5 }, custom: true }));
+    const reloaded = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.garage_xl_camera_top"] }, {});
+    await wait(200);
+    const reloadedZoom = reloaded.shadowRoot.querySelector("hui-image")?.style.transform ?? "";
+    check("crop", menuIn(reloaded)?.value === "custom" && Math.abs(parseFloat(reloadedZoom.match(/scale\(([\d.]+)\)/)?.[1] ?? "0") - 2) < 0.05,
+      `after a page reload, the custom crop kept shows again (${menuIn(reloaded)?.value}, ${reloadedZoom})`);
+    localStorage.removeItem("prusa-connect-card:crop:camera.garage_xl_camera_top");
+    localStorage.removeItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber");
 
     // Keep camera aspect ratio: on, the box keeps the camera's shape; off, it takes the crop's (square to 21:9)
     const shaped = addFeature({ type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.makerspace"], keep_aspect_ratio: false }, { entityId: "sensor.workshop_mk4s_state" });
