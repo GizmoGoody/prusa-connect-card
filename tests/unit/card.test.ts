@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { featurePlaces } from "../../src/card/layout";
+import { featurePlaces, percentPlace } from "../../src/card/layout";
 import { innerTileConfig, minimal, thresholdColor, thresholdsOf, viewChanges, viewOptions } from "../../src/card/options";
 
 const small = { tall: false, full: false, height: 36 };
@@ -112,5 +112,25 @@ describe("progress edge thresholds (K-6)", () => {
   it("take the configured ranges, lowest first, whatever their order", () => {
     const ranges = thresholdsOf({ progress_edge: { thresholds: [{ color: "blue" }, { below: 50, color: "purple" }, { below: 10, color: "pink" }] } });
     expect([5, 30, 90].map((p) => thresholdColor(ranges, p))).toEqual(["pink", "purple", "blue"]);
+  });
+});
+
+describe("the percentage's place (K-6)", () => {
+  const W = 400, H = 200, w = 30, h = 16, off = 4;
+  const at = (edge: string, value: number, counter = false) => percentPlace({ edge, counter, start: 0, end: 100, value }, W, H, w, h, off);
+  it("waits at the bar's start until it fits inside the fill, just inside the card's edge", () => {
+    expect(at("top", 0.05)).toEqual({ left: 4, top: 4 });
+    expect(at("bottom", 0.05)).toEqual({ left: W - w - 4, top: H - h - 4 });
+  });
+  it("then ends the same offset short of the fill's tip", () => {
+    expect(at("top", 0.5)).toEqual({ left: 200 - 4 - w, top: 4 });
+    expect(at("top", 0.5, true)).toEqual({ left: 200 + 4, top: 4 });
+    expect(at("left", 0.5)).toEqual({ left: 4, top: 100 + 4 });
+  });
+  it("stays inside the card at the end of the bar", () => {
+    expect(at("top", 1)).toEqual({ left: W - 4 - w, top: 4 });
+  });
+  it("follows the tip around the card from the top's middle", () => {
+    expect(at("around", 0.5).top).toBe(H - h - 4);
   });
 });

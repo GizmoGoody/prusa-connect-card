@@ -87,3 +87,54 @@ export function featureRadius(el: Element, height: number): number {
   const radius = Number.isFinite(themed) ? themed : Number.isFinite(own) ? own : 0;
   return Math.min(radius, height / 2);
 }
+
+export interface PercentAt {
+  edge: string;
+  counter: boolean;
+  // The bar's ends along its edge, and the progress (0 to 1)
+  start: number;
+  end: number;
+  value: number;
+}
+
+/**
+ * Where the percentage sits (its top left corner, px), over the card: offset
+ * inside the card's edge along the progress edge. Along the edge it stays at
+ * the bar's start, the same offset in, until it fits inside the filled part;
+ * then it ends the same offset short of the fill's tip and moves with it.
+ * Around the card it follows the tip around the perimeter, from the top's
+ * middle, kept inside the card at the corners.
+ */
+export function percentPlace(at: PercentAt, width: number, height: number, w: number, h: number, offset: number): { left: number; top: number } {
+  const clampX = (x: number) => Math.max(offset, Math.min(width - w - offset, x));
+  const clampY = (y: number) => Math.max(offset, Math.min(height - h - offset, y));
+  if (at.edge === "around") {
+    const perimeter = 2 * (width + height);
+    let rest = Math.max(offset + w / 2, at.value * perimeter - offset - w / 2);
+    // Clockwise from the top's middle: the top's right half, the right, the bottom, the left, the top's left half
+    const sides: [string, number][] = [["top", width / 2], ["right", height], ["bottom", width], ["left", height], ["top", width / 2]];
+    let left = 0, top = 0;
+    for (const [i, [side, length]] of sides.entries()) {
+      if (rest > length && i < sides.length - 1) { rest -= length; continue; }
+      if (side === "top") [left, top] = [clampX((i === 0 ? width / 2 + rest : rest) - w / 2), offset];
+      else if (side === "right") [left, top] = [width - w - offset, clampY(rest - h / 2)];
+      else if (side === "bottom") [left, top] = [clampX(width - rest - w / 2), height - h - offset];
+      else [left, top] = [offset, clampY(height - rest - h / 2)];
+      break;
+    }
+    return { left: at.counter ? width - left - w : left, top };
+  }
+  const horizontal = at.edge === "top" || at.edge === "bottom";
+  const length = horizontal ? width : height, size = horizontal ? w : h;
+  const from = (length * at.start) / 100, to = (length * at.end) / 100;
+  const tip = from + (to - from) * at.value;
+  const along = Math.max(from + offset, Math.min(to - offset - size, tip - offset - size));
+  // Which end the bar starts from: clockwise, the top fills from the left, the right from the top,
+  // the bottom from the right and the left from the bottom; counterclockwise the other way
+  const fromLeftOrTop = { top: !at.counter, right: !at.counter, bottom: at.counter, left: at.counter }[at.edge as "top"];
+  const position = fromLeftOrTop ? along : length - along - size;
+  if (at.edge === "top") return { left: position, top: offset };
+  if (at.edge === "bottom") return { left: position, top: height - h - offset };
+  if (at.edge === "left") return { left: offset, top: position };
+  return { left: width - w - offset, top: position };
+}

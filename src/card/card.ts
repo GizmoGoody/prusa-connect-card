@@ -19,7 +19,7 @@ import {
 import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes } from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
 import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
-import { featurePlaces, featureRadius } from "./layout";
+import { featurePlaces, featureRadius, percentPlace, type PercentAt } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
@@ -36,6 +36,8 @@ const BAR_DIRECTION: Record<string, Record<string, string>> = {
   right: { clockwise: "to bottom", counterclockwise: "to top" },
 };
 const TRACK = "var(--disabled-color, rgba(127, 127, 127, .35))";
+// How far the percentage sits inside the card's edge, and from the bar's start or tip (px)
+const PERCENT_OFFSET = 4;
 // Where the badges sit, as a share of the icon's radius (the xTool card's spacing)
 const BADGE_RING = 16.7 / 20;
 
@@ -86,6 +88,8 @@ export class PrusaConnectCard extends LitElement {
   private _elapsed?: number;
   private _storedElapsed?: number;
   private _phaseNow?: string;
+  // Where the percentage goes, while it shows (see _placePercent)
+  private _percentAt?: PercentAt;
   private _preview?: boolean;
   private _layoutValue?: string;
   private _tapAt?: { x: number; y: number };
@@ -537,6 +541,7 @@ export class PrusaConnectCard extends LitElement {
       sweep = color;
     }
     const pct = p.show_percentage && determinate ? `${Math.round(value! * 100)}%` : undefined;
+    this._percentAt = pct ? { edge: p.edge, counter, start, end, value: value! } : undefined;
     return { classes: classes.filter(Boolean).join(" "), style, sweep, pct, pctColor: color };
   }
 
@@ -618,6 +623,16 @@ export class PrusaConnectCard extends LitElement {
     this._drawDoor();
     this._drawAreas();
     this._placeBadges();
+    this._placePercent();
+  }
+
+  /** The percentage over the card, just inside its edge, at the bar's start or following its tip (see percentPlace). */
+  private _placePercent(): void {
+    const pct = this.renderRoot.querySelector<HTMLElement>("#pct");
+    const over = pct?.parentElement;
+    if (!pct || !over || !this._percentAt) return;
+    const { left, top } = percentPlace(this._percentAt, over.clientWidth, over.clientHeight, pct.offsetWidth, pct.offsetHeight, PERCENT_OFFSET);
+    pct.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 
   /**

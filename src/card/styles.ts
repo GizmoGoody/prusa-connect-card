@@ -82,9 +82,11 @@ export const cardStyles = css`
     #edge.indeterminate.horizontal .sweep { left: 35%; }
     #edge.indeterminate.vertical .sweep { top: 35%; }
   }
+  /* The percentage: a pill outlined in the edge's color, over the card (placed by the card, see percentPlace) */
   #pct {
-    position: absolute; right: 16px; bottom: 12px; display: none;
-    font: 700 14px/1 var(--ha-font-family-body, inherit); text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
+    position: absolute; left: 0; top: 0; display: none; padding: 3px 6px; border-radius: 9px; border: 1.5px solid currentColor;
+    background: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 85%, transparent);
+    font-family: var(--ha-font-family-body); font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap;
   }
   #pct.on { display: block; }
 
