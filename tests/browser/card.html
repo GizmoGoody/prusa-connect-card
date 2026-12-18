@@ -39,6 +39,28 @@
     await wait(100);
     check("tile", tileOf(xlTool).hass.states["sensor.garage_xl_state"].attributes.active_tool === "Tool 2", "the XL's active tool: the second");
     xlTool.closest("figure").remove();
+    // The progress edge (the shared progress bar): along the top while printing, no text by default
+    const fill = (card) => card.shadowRoot.querySelector(".clip.over .pb-fill path");
+    const text = (card) => card.shadowRoot.querySelector(".clip.over .pb-text");
+    await wait(200);
+    check("progress edge", !!fill(core) && fill(core).getAttribute("d").startsWith("M0 "), "along the top while printing");
+    check("progress edge", !text(core), "no text by default");
+    const withText = addCard("CORE One, progress text", { progress_edge: { path: "full", text: { enabled: true, template: "{value}% · {remaining}" } } });
+    await wait(300);
+    check("progress edge", /^\d+% · \S/.test(text(withText)?.textContent ?? "") && text(withText).classList.contains("pb-outlined") && text(withText).classList.contains("placed"),
+      `the text, filled in, outlined, placed (${text(withText)?.textContent})`);
+    withText.closest("figure").remove();
+    const idle = addCard("MK4S, idle", { entity: "sensor.workshop_mk4s_state" }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    await wait(300);
+    check("progress edge", !fill(idle), "hidden while the printer is idle (the default visibility)");
+    idle.closest("figure").remove();
+    const always = addCard("MK4S, idle, always", { entity: "sensor.workshop_mk4s_state", progress_edge: { visibility: [] } }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    await wait(300);
+    check("progress edge", !!always.shadowRoot.querySelector(".clip.over .pb"), "shown while idle with no visibility conditions");
+    always.closest("figure").remove();
+    // These cards left the MK4S's view in this browser's storage
+    try { localStorage.removeItem("prusa-connect-card:sensor.workshop_mk4s_state"); } catch (err) { /* no storage */ }
+
     // Features in title row: off by default, the title row shows only the title and every feature sits below it
     const plain = addDefaultCard("CORE One, title row off", { entity: "sensor.office_core_one_state", views: { card_load: "expanded" },
       features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] });
@@ -296,13 +318,6 @@
     let error;
     try { document.createElement("prusa-connect-card").setConfig({ entity: "sensor.office_core_one_state", style: { family: "mk5" } }); } catch (err) { error = err.message; }
     check("options", error === "Unknown style family: mk5", `an unknown family (${error})`);
-
-    // Progress edge while printing
-    await wait(50);
-    check("progress edge", core.shadowRoot.getElementById("edge").classList.contains("on"), "shown while printing");
-    const idleEdge = addCard("MK4S, idle", { entity: "sensor.workshop_mk4s_state" });
-    await wait(50);
-    check("progress edge", !idleEdge.shadowRoot.getElementById("edge").classList.contains("on"), "hidden while idle");
 
     // A new card: a printer, with Prusa print and Prusa temperatures
     const stub = customElements.get("prusa-connect-card").getStubConfig(makeHass());

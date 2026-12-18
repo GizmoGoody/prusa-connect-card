@@ -1,14 +1,15 @@
 // The card's editor: the printer (a device of the integration), the tile
 // card's own editor without the options the card decides, and the card's
 // own options under Prusa.
+import { loadConditionsEditor, progressFormData, progressFromForm, progressSchema, type EditorCard } from "@gizmogoody/progress-border";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import { fire, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
-  badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
-  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, STATUS_BADGES, thresholdsOf, tileConfig, VIEW_ACTIONS,
+  badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
+  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressVisibility, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
   viewOptions, type Moment,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
@@ -202,33 +203,16 @@ function fromMenus(config: Config, values: Config, before: Config): Config {
 type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
-// Which way the progress edge grows, by edge: [clockwise, counterclockwise]
-const GROWS: Record<string, [string, string]> = {
-  top: ["The edge grows from left to right.", "The edge grows from right to left."],
-  bottom: ["The edge grows from right to left.", "The edge grows from left to right."],
-  left: ["The edge grows from bottom to top.", "The edge grows from top to bottom."],
-  right: ["The edge grows from top to bottom.", "The edge grows from bottom to top."],
-  around: ["The edge grows clockwise around the card.", "The edge grows counterclockwise around the card."],
+// The progress edge's fields (the shared progress bar's), with the card's own defaults, State color and placeholders
+const PROGRESS_EDITOR: EditorCard = {
+  defaults: PROGRESS_DEFAULTS as Config,
+  color: {
+    include_state: true, default_color: "state",
+    help: { state: "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished)." },
+  },
+  placeholders: "Use {value} for the progress in %, and {remaining} for the time remaining.",
 };
-
-/** The progress edge as its form shows it: the three threshold ranges as a color and an upper limit each. */
-function edgeData(c: Config): Config {
-  const { thresholds: _saved, ...edge } = progressOptions(c);
-  const ranges = thresholdsOf(c);
-  return { ...edge, color_1: ranges[0]?.color, split_1: ranges[0]?.below, color_2: ranges[1]?.color, split_2: ranges[1]?.below, color_3: ranges[2]?.color };
-}
-
-/** The progress edge from its form: the ranges back as thresholds (an emptied field keeps the default's). */
-function edgeConfig(v: Config): Config {
-  const { color_1, split_1, color_2, split_2, color_3, ...edge } = v;
-  const [low, middle, high] = PROGRESS_DEFAULTS.thresholds as Config[];
-  const thresholds = [
-    { below: split_1 ?? low.below, color: color_1 || low.color },
-    { below: split_2 ?? middle.below, color: color_2 || middle.color },
-    { color: color_3 || high.color },
-  ];
-  return { ...PROGRESS_DEFAULTS, ...edge, thresholds };
-}
+const edgeGiven = (c: Config): Config => (c.progress_edge && typeof c.progress_edge === "object" ? c.progress_edge : {});
 
 // The door's RGB status bar, below Randomize reflections (only with a door)
 const STATUS_BAR_SCHEMA = [{
@@ -252,6 +236,8 @@ export class PrusaConnectCardEditor extends LitElement {
     .content { padding: 12px; display: grid; gap: 16px; }
     .row { display: flex; align-items: center; gap: 12px; }
     .group { padding: 12px; display: grid; gap: 16px; }
+    .visibility .heading { font-weight: 500; }
+    .visibility .help { margin: 4px 0 12px; color: var(--secondary-text-color); }
   `;
 
   private _hass?: HomeAssistant;
@@ -260,9 +246,15 @@ export class PrusaConnectCardEditor extends LitElement {
   private _tileEditor?: TileEditor;
   private _loading?: Promise<void>;
   private _statesProvider = new StatesProvider(this);
+  // Home Assistant's conditions editor, for the progress edge's visibility, once it is loaded
+  private _conditionsReady = false;
 
   constructor() {
     super();
+    loadConditionsEditor().then(() => {
+      this._conditionsReady = true;
+      this.requestUpdate();
+    });
     // A new editor: its preview starts expanded
     PREVIEW_OPEN.clear();
   }
@@ -376,6 +368,20 @@ export class PrusaConnectCardEditor extends LitElement {
           </ha-expansion-panel>
           <ha-form id="form" .hass=${hass} .schema=${c ? this._schema(c, !!look) : []} .data=${c ? this._data(c) : {}}
             .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
+          <ha-expansion-panel id="progress-panel" outlined>
+            <div slot="header" role="heading" aria-level="3">Progress edge</div>
+            <div class="group">
+              <ha-form id="progress" .hass=${hass} .schema=${c ? progressSchema(edgeGiven(c), PROGRESS_EDITOR) : []}
+                .data=${c ? progressFormData(edgeGiven(c), PROGRESS_EDITOR) : {}}
+                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._progressChanged}></ha-form>
+              <div class="visibility">
+                <div class="heading">Visibility</div>
+                <p class="help">The progress edge shows when all conditions below are met. With no conditions, it always shows. By default, it shows while the printer is printing or paused.</p>
+                ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass}
+                  .conditions=${progressVisibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
+              </div>
+            </div>
+          </ha-expansion-panel>
         </div>
       </ha-expansion-panel>`;
   }
@@ -410,7 +416,6 @@ export class PrusaConnectCardEditor extends LitElement {
 
   private _schema(c: Config, styled: boolean): Config[] {
     const views = viewOptions(c);
-    const edge = progressOptions(c);
     const features = featuresOptions(c);
     const collapsedHelp = features.title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
       ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
@@ -494,58 +499,6 @@ export class PrusaConnectCardEditor extends LitElement {
           ...(this._tileEditor?.prusaPatched ? [] : GESTURES.flatMap((g) => gestureItems(g.action, undefined, gestureMenus(c)))),
         ],
       },
-      {
-        type: "expandable", name: "progress_edge", title: "Progress edge",
-        schema: [
-          {
-            name: "edge", label: "Edge", selector: select(EDGES),
-            helper: choiceHelp("", edge.edge, {
-              none: "No progress edge.", top: "Along the top of the card.", bottom: "Along the bottom of the card.",
-              left: "Up the left side of the card.", right: "Up the right side of the card.", around: "Around the whole card.",
-            }),
-          },
-          {
-            type: "grid", name: "", schema: [
-              { name: "thickness", label: "Thickness", selector: { number: { mode: "box", min: 1, max: 24, step: 1, unit_of_measurement: "px" } } },
-              { name: "starts_at", label: "Starts at", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
-              { name: "ends_at", label: "Ends at", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
-            ],
-          },
-          {
-            name: "direction", label: "Direction", selector: select(DIRECTIONS),
-            helper: GROWS[edge.edge]?.[edge.direction === "counterclockwise" ? 1 : 0] ?? "",
-          },
-          {
-            name: "color", label: "Color",
-            helper: choiceHelp("", ["state", "thresholds"].includes(edge.color) ? edge.color : "color", {
-              state: "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished).",
-              thresholds: "Thresholds: the color of the range the progress is in, set below.",
-              color: "The edge is always this color.",
-            }),
-            selector: { ui_color: { include_state: true, default_color: "state", extra_options: [{ value: "thresholds", label: "Thresholds", icon: "mdi:gauge" }] } },
-          },
-          ...(edge.color === "thresholds" ? [
-            {
-              type: "grid", name: "", schema: [
-                { name: "color_1", label: "Low color", selector: { ui_color: {} } },
-                { name: "split_1", label: "Up to", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
-              ],
-            },
-            {
-              type: "grid", name: "", schema: [
-                { name: "color_2", label: "Middle color", selector: { ui_color: {} } },
-                { name: "split_2", label: "Up to", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
-              ],
-            },
-            { name: "color_3", label: "High color", helper: "Above the middle range, up to 100%.", selector: { ui_color: {} } },
-          ] : []),
-          { name: "show_percentage", label: "Show percentage", selector: { boolean: {} } },
-          {
-            name: "show_while", label: "Show while",
-            selector: { select: { multiple: true, mode: "list", options: SHOW_WHILE.map(([value, text]) => ({ value, label: text })) } },
-          },
-        ],
-      },
     ];
   }
 
@@ -553,7 +506,6 @@ export class PrusaConnectCardEditor extends LitElement {
     return {
       badges: badgeOptions(c),
       features_options: featuresOptions(c),
-      progress_edge: edgeData(c),
       views: { ...viewOptions(c), ...(this._tileEditor?.prusaPatched ? {} : menusData(c)) },
     };
   }
@@ -579,10 +531,19 @@ export class PrusaConnectCardEditor extends LitElement {
     this._update({
       badges: { ...v.badges, status: v.badges?.status ?? [] },
       features_options: v.features_options,
-      progress_edge: edgeConfig(v.progress_edge ?? {}),
       views: Object.fromEntries(["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]])),
       ...(this._tileEditor?.prusaPatched ? {} : fromMenus({}, v.views ?? {}, this._config!)),
     });
+  }
+
+  private _progressChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+    this._update({ progress_edge: progressFromForm(ev.detail.value, edgeGiven(this._config!)) });
+  }
+
+  private _visibilityChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+    this._update({ progress_edge: { ...edgeGiven(this._config!), visibility: ev.detail.value } });
   }
 
   private _update(changes: Config): void {

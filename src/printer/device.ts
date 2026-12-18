@@ -206,7 +206,7 @@ export function heaterState(current: number, target: number, chamber = false): s
  * time) as a time, a duration in hours and minutes, and a file without its
  * G-code extension; any other as Home Assistant shows it.
  */
-function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
+export function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
   const { device_class: deviceClass, unit_of_measurement: unit } = stateObj.attributes;
   const factor: Record<string, number> = { s: 1 / 60, min: 1, h: 60, d: 1440 };
   const short = !known(stateObj) ? undefined

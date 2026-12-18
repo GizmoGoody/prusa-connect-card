@@ -59,37 +59,6 @@ export const cardStyles = css`
       inset 0 -1px 0 rgba(255, 255, 255, .14), 0 1px 0 rgba(255, 255, 255, .18);
   }
 
-  /* The progress edge */
-  #edge { position: absolute; display: none; overflow: hidden; }
-  #edge.on { display: block; }
-  #edge.around {
-    inset: 0; border-radius: inherit; box-sizing: border-box;
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-  }
-  #edge .sweep { position: absolute; display: none; border-radius: 3px; }
-  #edge.indeterminate .sweep { display: block; }
-  #edge.indeterminate.horizontal .sweep { top: 0; bottom: 0; width: 30%; animation: sweep-x 2.2s ease-in-out infinite; }
-  #edge.indeterminate.vertical .sweep { left: 0; right: 0; height: 30%; animation: sweep-y 2.2s ease-in-out infinite; }
-  #edge.indeterminate.around { animation: pulse 2s ease-in-out infinite; }
-  @keyframes sweep-x { from { left: -30%; } to { left: 100%; } }
-  @keyframes sweep-y { from { top: -30%; } to { top: 100%; } }
-  @keyframes pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) {
-    #edge.indeterminate .sweep, #edge.indeterminate.around { animation: none; }
-    #edge.indeterminate.horizontal .sweep { left: 35%; }
-    #edge.indeterminate.vertical .sweep { top: 35%; }
-  }
-  /* The percentage: a pill outlined in the edge's color, over the card (placed by the card, see percentPlace) */
-  #pct {
-    position: absolute; left: 0; top: 0; display: none; padding: 3px 6px; border-radius: 9px; border: 1.5px solid currentColor;
-    background: color-mix(in srgb, var(--ha-card-background, var(--card-background-color, #1c1c1c)) 85%, transparent);
-    font-family: var(--ha-font-family-body); font-size: 11px; font-weight: 700; line-height: 1; white-space: nowrap;
-  }
-  #pct.on { display: block; }
-
   /* The badges on the icon: the status badge at the top right, the connection badge at the bottom right */
   .badge {
     position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { featurePlaces, percentPlace } from "../../src/card/layout";
-import { innerTileConfig, minimal, thresholdColor, thresholdsOf, viewChanges, viewOptions } from "../../src/card/options";
+import { featurePlaces } from "../../src/card/layout";
+import { checkConfig, innerTileConfig, minimal, progressOf, progressVisibility, viewChanges, viewOptions } from "../../src/card/options";
 
 const small = { tall: false, full: false, height: 36 };
 
@@ -39,7 +39,7 @@ describe("options (O-1: saved without defaults)", () => {
     expect(minimal({ entity: "sensor.a", progress_edge: { color: "thresholds", thresholds: defaults } })).toEqual({ entity: "sensor.a", progress_edge: { color: "thresholds" } });
   });
   it("keeps only the progress edge options that differ", () => {
-    expect(minimal({ entity: "sensor.a", progress_edge: { edge: "top", thickness: 6 } })).toEqual({ entity: "sensor.a", progress_edge: { thickness: 6 } });
+    expect(minimal({ entity: "sensor.a", progress_edge: { path: "top", thickness: 6, start_at: "left", text: { enabled: false } } })).toEqual({ entity: "sensor.a", progress_edge: { thickness: 6 } });
   });
 });
 
@@ -104,33 +104,20 @@ describe("the tile card inside (K-1: features inline)", () => {
   });
 });
 
-describe("progress edge thresholds (K-6)", () => {
-  it("are red below 20%, amber below 60% and green above by default", () => {
-    const ranges = thresholdsOf({});
-    expect([10, 20, 59, 60, 100].map((p) => thresholdColor(ranges, p))).toEqual(["error", "warning", "warning", "success", "success"]);
+describe("the progress edge (K-6: the shared progress bar)", () => {
+  it("runs along the top with a track in its dimmed color, in the state's color, without text, by default", () => {
+    const o = progressOf({});
+    expect([o.enabled, o.path, o.track, o.color, o.text.enabled, o.text.style]).toEqual([true, "top", "match", "state", false, "outlined"]);
   });
-  it("take the configured ranges, lowest first, whatever their order", () => {
-    const ranges = thresholdsOf({ progress_edge: { thresholds: [{ color: "blue" }, { below: 50, color: "purple" }, { below: 10, color: "pink" }] } });
-    expect([5, 30, 90].map((p) => thresholdColor(ranges, p))).toEqual(["pink", "purple", "blue"]);
+  it("shows while the printer is printing or paused, unless its visibility says otherwise", () => {
+    expect(progressVisibility({ entity: "sensor.core_one_state" }, undefined)).toEqual([{ condition: "state", entity: "sensor.core_one_state", state: ["printing", "paused"] }]);
+    expect(progressVisibility({ entity: "sensor.a", progress_edge: { visibility: [] } }, undefined)).toEqual([]);
   });
-});
-
-describe("the percentage's place (K-6)", () => {
-  const W = 400, H = 200, w = 30, h = 16, off = 4;
-  const at = (edge: string, value: number, counter = false) => percentPlace({ edge, counter, start: 0, end: 100, value }, W, H, w, h, off);
-  it("waits at the bar's start until it fits inside the fill, just inside the card's edge", () => {
-    expect(at("top", 0.05)).toEqual({ left: 4, top: 4 });
-    expect(at("bottom", 0.05)).toEqual({ left: W - w - 4, top: H - h - 4 });
+  it("keeps an empty visibility, so the edge always shows", () => {
+    expect(minimal({ entity: "sensor.a", progress_edge: { visibility: [] } })).toEqual({ entity: "sensor.a", progress_edge: { visibility: [] } });
   });
-  it("then ends the same offset short of the fill's tip", () => {
-    expect(at("top", 0.5)).toEqual({ left: 200 - 4 - w, top: 4 });
-    expect(at("top", 0.5, true)).toEqual({ left: 200 + 4, top: 4 });
-    expect(at("left", 0.5)).toEqual({ left: 4, top: 100 + 4 });
-  });
-  it("stays inside the card at the end of the bar", () => {
-    expect(at("top", 1)).toEqual({ left: W - 4 - w, top: 4 });
-  });
-  it("follows the tip around the card from the top's middle", () => {
-    expect(at("around", 0.5).top).toBe(H - h - 4);
+  it("names a wrong option", () => {
+    expect(() => checkConfig({ entity: "sensor.a", progress_edge: { path: "around" } })).toThrow(/progress_edge.path/);
+    expect(() => checkConfig({ entity: "sensor.a", progress_edge: { path: "full", ends: "spoke", effect: "comet" } })).not.toThrow();
   });
 });

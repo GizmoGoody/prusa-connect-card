@@ -60,7 +60,7 @@
     const form = editor.shadowRoot.getElementById("form");
     const names = form.schema.map((s) => s.name);
     const viewNames = form.schema.find((s) => s.name === "views")?.schema.map((s) => s.name) ?? [];
-    check("options", names.join() === "badges,features_options,views,progress_edge" && viewNames.join() === "card_load,print_start,print_end",
+    check("options", names.join() === "badges,features_options,views" && viewNames.join() === "card_load,print_start,print_end",
       `the card's options, in groups (${names.join(", ")}; views: ${viewNames.join(", ")})`);
     const groupNames = (name) => form.schema.find((s) => s.name === name)?.schema.map((s) => s.name).join() ?? "";
     check("options", groupNames("badges") === "status,connection" && groupNames("features_options") === "title_row,last_full_width,style,enabled_color",
@@ -74,22 +74,41 @@
       `saved in their groups, defaults left out (${JSON.stringify(fired.features_options)}, ${JSON.stringify(fired.badges)})`);
     editor.setConfig(fired);
     await wait(50);
-    // Progress edge: Home Assistant's color picker (State, Thresholds, a theme color or any color typed), and the thresholds' ranges
-    const edgeItems = () => form.schema.find((s) => s.name === "progress_edge").schema;
+    // Progress edge: the shared progress bar's fields in their own panel, Home Assistant's color picker (State,
+    // Thresholds, a theme color or any color typed), the thresholds' ranges, and Home Assistant's conditions editor
+    const edgeForm = () => editor.shadowRoot.getElementById("progress");
+    const edgeItems = () => edgeForm().schema;
+    check("progress edge", !!editor.shadowRoot.querySelector("#progress-panel #progress"), "the progress edge has its own panel");
+    const itemNames = edgeItems().map((s) => s.name || s.schema?.map((f) => f.name).join("+")).join();
+    check("progress edge", itemNames === "enabled,path,thickness+starts_at+ends_at,direction,ends,color,track,effect,text",
+      `the fields for the top edge (${itemNames})`);
     const colorItem = edgeItems().find((s) => s.name === "color");
     check("progress edge", colorItem.selector.ui_color?.include_state === true && colorItem.selector.ui_color.extra_options?.[0]?.value === "thresholds",
       "Color is Home Assistant's color picker, with State and Thresholds");
     check("progress edge", !edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")), "no ranges unless Thresholds is chosen");
-    change(form, { ...form.data, progress_edge: { ...form.data.progress_edge, color: "thresholds" } });
+    change(edgeForm(), { ...edgeForm().data, color: "thresholds" });
     editor.setConfig(fired);
     await wait(50);
-    const ranges = editor.shadowRoot.getElementById("form").data.progress_edge;
+    const ranges = edgeForm().data;
     check("progress edge", edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")) && ranges.split_1 === 20 && ranges.color_3 === "success",
       `Thresholds shows the three ranges, the defaults filled in (${ranges.split_1}, ${ranges.split_2}, ${ranges.color_3})`);
-    change(form, { ...form.data, progress_edge: { ...ranges, split_2: 75, color_3: "blue" } });
+    change(edgeForm(), { ...ranges, split_2: 75, color_3: "blue" });
     check("progress edge", JSON.stringify(fired.progress_edge) === JSON.stringify({ color: "thresholds", thresholds: [{ below: 20, color: "error" }, { below: 75, color: "warning" }, { color: "blue" }] }),
       `a changed range saves the thresholds (${JSON.stringify(fired.progress_edge)})`);
     editor.setConfig(fired);
+    await wait(50);
+    change(edgeForm(), { ...edgeForm().data, path: "full" });
+    editor.setConfig(fired);
+    await wait(50);
+    check("progress edge", edgeItems().some((s) => s.name === "start_at") && !edgeItems().some((s) => s.schema?.some((f) => f.name === "starts_at"))
+      && /Full border/.test(edgeItems().find((s) => s.name === "path").helper),
+      "the full border offers Start at, without Starts at and Ends at, with help for the path chosen");
+    const conditions = editor.shadowRoot.getElementById("visibility");
+    check("progress edge", JSON.stringify(conditions?.conditions) === JSON.stringify([{ condition: "state", entity: fired.entity, state: ["printing", "paused"] }]),
+      `Visibility is Home Assistant's conditions editor, with the default conditions (${JSON.stringify(conditions?.conditions)})`);
+    conditions.dispatchEvent(new CustomEvent("value-changed", { detail: { value: [] }, bubbles: true, composed: true }));
+    check("progress edge", JSON.stringify(fired.progress_edge?.visibility) === "[]", "no conditions saves an empty visibility: the edge always shows");
+    editor.setConfig({ ...fired, progress_edge: { ...fired.progress_edge, path: undefined, visibility: undefined } });
     await wait(50);
     const loadItem = form.schema.find((s) => s.name === "views").schema[0];
     check("options", /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper), "help for the option chosen only");

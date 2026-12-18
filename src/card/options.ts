@@ -1,5 +1,6 @@
 // The card's own options: their values, defaults, checks, and the tile
 // card's options as the card passes them on.
+import { checkProgress, minimalProgress, progressOptions, type ProgressOptions } from "@gizmogoody/progress-border";
 import { ENABLED_COLOR } from "../const";
 import { same, type Config, type HomeAssistant } from "../ha";
 import { deviceOf } from "../printer/device";
@@ -25,38 +26,19 @@ export const badgeOptions = (config?: Config): Config => ({ ...BADGES_DEFAULTS, 
 export const FEATURES_DEFAULTS: Config = { title_row: false, last_full_width: true, style: DEFAULT_FEATURES_STYLE, enabled_color: ENABLED_COLOR };
 export const featuresOptions = (config?: Config): Config => ({ ...FEATURES_DEFAULTS, ...groupOf(config, "features_options") });
 
-export const EDGES: [string, string][] = [["none", "None"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["around", "Around the card"]];
-export const DIRECTIONS: [string, string][] = [["clockwise", "Clockwise"], ["counterclockwise", "Counterclockwise"]];
-export const SHOW_WHILE: [string, string][] = [["printing", "Printing"], ["paused", "Paused"], ["attention", "Attention"], ["finished", "Finished"], ["error", "Error"]];
-export const PROGRESS_DEFAULTS: Config = {
-  edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state",
-  // With color: thresholds, the color of the range the progress is in: [{below, color}, ..., {color}], lowest first
-  thresholds: [{ below: 20, color: "error" }, { below: 60, color: "warning" }, { color: "success" }],
-  show_percentage: false, show_while: ["printing", "paused"],
-};
+// The progress edge: the shared progress bar (see @gizmogoody/progress-border), with the card's own defaults
+export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state", text: { enabled: false } } as const;
+// The printer states the progress edge shows in, unless its visibility says otherwise
+export const PROGRESS_STATES = ["printing", "paused"];
+export const progressOf = (config?: Config): ProgressOptions => progressOptions(groupOf(config, "progress_edge"), PROGRESS_DEFAULTS as Config);
 
-export interface Threshold {
-  below?: number;
-  color?: string;
+/** The progress edge's visibility conditions: as given (empty: always), or while the printer's state is printing or paused. */
+export function progressVisibility(config: Config | undefined, hass: HomeAssistant | undefined): unknown[] {
+  const given = groupOf(config, "progress_edge").visibility;
+  if (Array.isArray(given)) return given;
+  const entity = config?.entity ? deviceOf(hass, config.entity).roles.state ?? config.entity : undefined;
+  return entity ? [{ condition: "state", entity, state: PROGRESS_STATES }] : [];
 }
-
-/** The progress edge's thresholds, lowest first, with the last one (no below) at the end; the defaults when none are given. */
-export function thresholdsOf(config?: Config): Threshold[] {
-  const given = progressOptions(config).thresholds;
-  const ranges: Threshold[] = Array.isArray(given) ? given.filter((r: unknown) => r && typeof r === "object") : [];
-  const bounded = ranges.filter((r) => typeof r.below === "number").sort((a, b) => a.below! - b.below!);
-  const rest = ranges.find((r) => typeof r.below !== "number");
-  return rest ? [...bounded, rest] : bounded;
-}
-
-/** The color of the range a progress (0 to 100) falls in, or undefined when no range holds it. */
-export function thresholdColor(thresholds: Threshold[], percent: number): string | undefined {
-  for (const range of thresholds) {
-    if (typeof range.below !== "number" || percent < range.below) return range.color;
-  }
-  return undefined;
-}
-export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAULTS, ...(config?.progress_edge ?? {}) });
 
 // Options this card adds to the tile card's
 export const OWN_KEYS = ["style", "features_options", "badges", "progress_edge", "views"];
@@ -134,14 +116,10 @@ export function checkConfig(config: Config): void {
   }
   const featuresStyle = config.features_options?.style;
   if (featuresStyle !== undefined && !FEATURES_STYLES.some(([id]) => id === featuresStyle)) throw new Error(`Unknown features_options style: ${featuresStyle}`);
-  if (config.progress_edge !== undefined && (typeof config.progress_edge !== "object" || Array.isArray(config.progress_edge))) {
-    throw new Error("progress_edge must be a set of options, such as edge: top");
-  }
+  checkProgress(config.progress_edge, "progress_edge", ["state"]);
   if (config.views !== undefined && (typeof config.views !== "object" || Array.isArray(config.views))) {
     throw new Error("views must be a set of options, such as print_start: compact");
   }
-  const edge = progressOptions(config).edge;
-  if (!EDGES.some(([id]) => id === edge)) throw new Error(`Unknown progress edge: ${edge}`);
 }
 
 /** The tile card's own options (as its editor shows them), with the card's defaults. */
@@ -222,11 +200,9 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
     if (Object.keys(group).length) c[key] = group;
     else delete c[key];
   }
-  if (c.progress_edge && typeof c.progress_edge === "object") {
-    const edge = Object.fromEntries(Object.entries(c.progress_edge).filter(([key, value]) => !same(value, PROGRESS_DEFAULTS[key])));
-    if (Object.keys(edge).length) c.progress_edge = edge;
-    else delete c.progress_edge;
-  }
+  const edge = minimalProgress(isOptions(c.progress_edge) ? c.progress_edge : undefined, PROGRESS_DEFAULTS as Config);
+  if (edge) c.progress_edge = edge;
+  else delete c.progress_edge;
   const views = Object.fromEntries(Object.entries(viewOptions(c)).filter(([key, value]) => value !== VIEW_DEFAULTS[key]));
   if (Object.keys(views).length) c.views = views;
   else delete c.views;

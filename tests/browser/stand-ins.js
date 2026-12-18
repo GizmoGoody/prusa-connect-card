@@ -749,12 +749,45 @@ customElements.define("ha-control-select-menu", class extends HTMLElement {
 customElements.define("ha-form", class extends HTMLElement {});
 customElements.define("ha-expansion-panel", class extends HTMLElement {});
 
+// Home Assistant's conditional card: hidden (its hidden attribute) while its
+// state conditions are not met, set only when that changes; its editor brings
+// the conditions editor, which holds the conditions it is given
+window.defineConditional = () => {
+  if (customElements.get("hui-conditional-card")) return;
+  customElements.define("hui-conditional-card", class extends HTMLElement {
+    static async getConfigElement() {
+      if (!customElements.get("ha-card-conditions-editor")) customElements.define("ha-card-conditions-editor", class extends HTMLElement {});
+      return document.createElement("div");
+    }
+    setConfig(config) {
+      this._config = config;
+    }
+    get updateComplete() {
+      return Promise.resolve(true);
+    }
+    set hass(hass) {
+      this._hass = hass;
+      const met = (this._config?.conditions ?? []).every((c) => c.condition !== "state" || [].concat(c.state).includes(hass.states[c.entity]?.state));
+      if (this.hidden !== !met) this.toggleAttribute("hidden", !met);
+    }
+    get hass() {
+      return this._hass;
+    }
+  });
+};
+
 window.cardHelperCalls = [];
 window.loadCardHelpers = async () => ({
   createCardElement: (config) => {
     window.cardHelperCalls.push(config);
     // A picture card brings hui-image with it, as in Home Assistant
     if (config.type === "picture-entity" && !customElements.get("hui-image")) setTimeout(() => window.defineHuiImage(), 10);
+    if (config.type === "conditional") {
+      window.defineConditional();
+      const card = document.createElement("hui-conditional-card");
+      card.setConfig(config);
+      return card;
+    }
     return document.createElement(config.type === "tile" ? "hui-tile-card" : config.type === "history-graph" ? "hui-history-graph-card" : "div");
   },
   // An entity row: a number row brings Home Assistant's input with it

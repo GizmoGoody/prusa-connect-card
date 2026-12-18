@@ -3,41 +3,34 @@
 // card option works the same way. The card adds:
 // - the state's icon in its color in place of the entity's icon,
 // - a status badge (the active tool, a server update) and a connection badge,
-// - a progress edge along one side of the card, or around it,
+// - a progress edge along one side of the card, or around it (the shared
+//   progress bar, see @gizmogoody/progress-border),
 // - an optional style: the printer family's frame behind the card, and the
 //   door behind the title (the CORE One's), which can light up as the
 //   printer's RGB status bar does,
 // - views: the card collapsed to its title row, expanded, or compact,
 //   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
+import { barColor, formatText, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/progress-border";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
 import {
   adopt, findAllDeep, findDeep, isOn, known, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant,
 } from "../ha";
-import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes } from "../printer/device";
+import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes, shortState } from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
 import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
-import { featurePlaces, featureRadius, percentPlace, type PercentAt } from "./layout";
+import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
-  PROGRESS_DEFAULTS, progressOptions, thresholdColor, thresholdsOf, viewChanges, viewOptions, VIEWS, type View,
+  progressOf, progressVisibility, viewChanges, viewOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
 // The door's edge inside the title row (px)
 const WINDOW_MARGIN = 4;
-const BAR_DIRECTION: Record<string, Record<string, string>> = {
-  top: { clockwise: "to right", counterclockwise: "to left" },
-  bottom: { clockwise: "to left", counterclockwise: "to right" },
-  left: { clockwise: "to top", counterclockwise: "to bottom" },
-  right: { clockwise: "to bottom", counterclockwise: "to top" },
-};
-const TRACK = "var(--disabled-color, rgba(127, 127, 127, .35))";
-// How far the percentage sits inside the card's edge, and from the bar's start or tip (px)
-const PERCENT_OFFSET = 4;
 // Where the badges sit, as a share of the icon's radius (the xTool card's spacing)
 const BADGE_RING = 16.7 / 20;
 
@@ -77,7 +70,7 @@ function statesWith(states: Record<string, HassEntity>, entityId: string, stateO
 }
 
 export class PrusaConnectCard extends LitElement {
-  static override styles = cardStyles;
+  static override styles = [cardStyles, progressStyles];
 
   private _config?: Config;
   private _hass?: HomeAssistant;
@@ -88,8 +81,8 @@ export class PrusaConnectCard extends LitElement {
   private _elapsed?: number;
   private _storedElapsed?: number;
   private _phaseNow?: string;
-  // Where the percentage goes, while it shows (see _placePercent)
-  private _percentAt?: PercentAt;
+  // The progress edge, over the card
+  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".clip.over"));
   private _preview?: boolean;
   private _layoutValue?: string;
   private _tapAt?: { x: number; y: number };
@@ -492,66 +485,18 @@ export class PrusaConnectCard extends LitElement {
       .hass=${this._hass}></ha-state-icon><span class="text">${badge?.text ?? ""}</span></span>`;
   }
 
-  /** The progress edge, as configured, for the printer's state: its classes, its place and fill, and the percentage. */
-  private _edge(): { classes: string; style: Record<string, string>; sweep?: string; pct?: string; pctColor?: string } {
-    const p = progressOptions(this._config);
-    const phase = this._phaseNow;
-    const showWhile: string[] = Array.isArray(p.show_while) ? p.show_while : PROGRESS_DEFAULTS.show_while;
-    if (!phase || !this._hass || p.edge === "none" || !showWhile.includes(phase)) return { classes: "", style: {} };
-    const raw = Number(this._hass.states[deviceOf(this._hass, this._config!.entity).roles.progress]?.state);
-    const value = phase === "finished" ? 1 : Number.isFinite(raw) ? Math.max(0, Math.min(1, raw / 100)) : undefined;
-    const determinate = value !== undefined;
-    const color = this._edgeColor(p.color, phase, value);
-    const thickness = Math.max(1, Math.min(24, Number(p.thickness) || PROGRESS_DEFAULTS.thickness));
-    const clamp = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : d);
-    let start = clamp(p.starts_at, 0), end = clamp(p.ends_at, 100);
-    if (start > end) [start, end] = [end, start];
-    const counter = p.direction === "counterclockwise";
-    const classes = ["on", determinate ? "" : "indeterminate"];
-    let style: Record<string, string>;
-    let sweep: string | undefined;
-    if (p.edge === "around") {
-      classes.push("around");
-      const deg = Math.round((value ?? 0) * 36000) / 100;
-      style = {
-        padding: `${thickness}px`,
-        background: !determinate ? color : counter
-          ? `conic-gradient(from 0deg, ${TRACK} 0deg ${360 - deg}deg, ${color} ${360 - deg}deg 360deg)`
-          : `conic-gradient(from 0deg, ${color} 0deg ${deg}deg, ${TRACK} ${deg}deg 360deg)`,
-      };
-    } else {
-      const horizontal = p.edge === "top" || p.edge === "bottom";
-      classes.push(horizontal ? "horizontal" : "vertical");
-      const size = `${thickness}px`;
-      const place: Record<string, Record<string, string>> = {
-        top: { top: "0", left: "0", right: "0", height: size },
-        bottom: { bottom: "0", left: "0", right: "0", height: size },
-        left: { top: "0", bottom: "0", left: "0", width: size },
-        right: { top: "0", bottom: "0", right: "0", width: size },
-      };
-      const direction = BAR_DIRECTION[p.edge][counter ? "counterclockwise" : "clockwise"];
-      const stop = Math.round((start + (end - start) * (value ?? 0)) * 100) / 100;
-      style = {
-        ...place[p.edge],
-        background: determinate
-          ? `linear-gradient(${direction}, ${TRACK} 0%, ${TRACK} ${start}%, ${color} ${start}%, ${color} ${stop}%, ${TRACK} ${stop}%, ${TRACK} 100%)`
-          : TRACK,
-        transition: "background 3s linear",
-      };
-      sweep = color;
-    }
-    const pct = p.show_percentage && determinate ? `${Math.round(value! * 100)}%` : undefined;
-    this._percentAt = pct ? { edge: p.edge, counter, start, end, value: value! } : undefined;
-    return { classes: classes.filter(Boolean).join(" "), style, sweep, pct, pctColor: color };
-  }
-
-  private _edgeColor(spec: string, phase: string, value?: number): string {
-    if (spec === "thresholds" && value !== undefined) {
-      const color = thresholdColor(thresholdsOf(this._config), value * 100);
-      if (color) return cssColor(color);
-    }
-    if (!spec || spec === "state" || spec === "thresholds") return PRINTER_STATES[phase].color;
-    return cssColor(spec);
+  /** The progress edge for the printer now: the progress (finished: full; unknown: none), its color, and its text. */
+  private _edge(): ProgressDraw | undefined {
+    const c = this._config, hass = this._hass, phase = this._phaseNow;
+    if (!c || !hass || !phase) return undefined;
+    const options = progressOf(c);
+    const device = deviceOf(hass, c.entity);
+    const raw = Number(hass.states[device.roles.progress]?.state);
+    const percent = phase === "finished" ? 100 : Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : undefined;
+    const color = barColor(options, percent, PRINTER_STATES[phase].color);
+    const remaining = hass.states[device.roles.time_remaining];
+    const text = formatText(options.text.template, percent, { remaining: remaining && known(remaining) ? shortState(hass, remaining) : "" });
+    return { options, percent, color, text };
   }
 
   /** The style's look now (see lookOf), or undefined for none. */
@@ -567,6 +512,7 @@ export class PrusaConnectCard extends LitElement {
     const style = styleOptions(c, this._hass);
     const bar = door && style.status_bar && this._phaseNow ? STATUS_BAR[this._phaseNow] : undefined;
     const edge = this._edge();
+    this._progress.watch(progressVisibility(c, this._hass), this._hass);
     const ready = !!this._hass;
     const frame: Record<string, string | undefined> = {
       "--prusa-body": look?.body, "--prusa-glass": door?.glass, "--prusa-edge": door?.edge,
@@ -580,9 +526,7 @@ export class PrusaConnectCard extends LitElement {
         style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}></div
       ><div id="areas"></div></div>
       ${this._tile ?? nothing}
-      <div class="clip over"><div id="edge" class=${edge.classes} style=${styleMap(edge.style)}><div class="sweep"
-        style=${styleMap({ background: edge.sweep })}></div></div><span id="pct" class=${edge.pct ? "on" : ""}
-        style=${styleMap({ color: edge.pct ? edge.pctColor : undefined })}>${edge.pct ?? ""}</span></div>
+      <div class="clip over">${this._progress.render(edge)}</div>
       ${this._badge("status", ready ? this._statusBadge() : undefined)}
       ${this._badge("connection", ready ? this._connectionBadge() : undefined)}
     </div>`;
@@ -623,16 +567,6 @@ export class PrusaConnectCard extends LitElement {
     this._drawDoor();
     this._drawAreas();
     this._placeBadges();
-    this._placePercent();
-  }
-
-  /** The percentage over the card, just inside its edge, at the bar's start or following its tip (see percentPlace). */
-  private _placePercent(): void {
-    const pct = this.renderRoot.querySelector<HTMLElement>("#pct");
-    const over = pct?.parentElement;
-    if (!pct || !over || !this._percentAt) return;
-    const { left, top } = percentPlace(this._percentAt, over.clientWidth, over.clientHeight, pct.offsetWidth, pct.offsetHeight, PERCENT_OFFSET);
-    pct.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   }
 
   /**

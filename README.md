@@ -78,7 +78,19 @@ The card's own options:
 | `features_options.last_full_width` | `true` | With `features_position: inline`: a last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 | `features_options.style` | `console` | `match`, `flat` or `console` |
 | `features_options.enabled_color` | `info` | The color of buttons that are on, and of sliders |
-| `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `thresholds`, `show_percentage` (the percentage over the card, just inside its edge, following the bar's tip), `show_while`. `color`: `state` (the state icon's color, the default), `thresholds`, or any color. `thresholds`: the color of the range the progress is in, lowest first, such as `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` (the default) |
+| `progress_edge.enabled` | `true` | The progress edge, the same progress bar as the Border Card's |
+| `progress_edge.path` | `top` | `full` (the whole border), `top`, `right`, `bottom`, `left`, or `custom` (between `start` and `end`, in degrees clockwise from the top's middle) |
+| `progress_edge.start_at` | `top` | With `path: full`: the side whose middle the bar starts from |
+| `progress_edge.starts_at`, `progress_edge.ends_at` | `0`, `100` | Along one side: where the bar starts and ends, in % of the side, the way it grows |
+| `progress_edge.thickness` | `4` | 0 to 50 px |
+| `progress_edge.direction` | `clockwise` | `clockwise` or `counterclockwise` |
+| `progress_edge.ends` | `straight` | `straight`, `round`, or `spoke` (pointing at the card's center; with `full` and `custom`) |
+| `progress_edge.color` | `state` | `state` (the state icon's color), `thresholds`, or any color |
+| `progress_edge.thresholds` | `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` | With `color: thresholds`: the color of the range the progress is in, lowest first |
+| `progress_edge.track` | `match` | The unfilled part: `none`, `match` (the bar's color, dimmed), or `custom` (`track_color`, dimmed) |
+| `progress_edge.effect` | `none` | `glow`, `pulse`, `breathe`, `flicker`, `shimmer`, `comet`, `chase` or `rainbow` |
+| `progress_edge.text` | `enabled: false` | The text over the card, just inside its edge by the bar, at the bar's start until it fits inside the filled part, then just short of the fill's tip. `style`: `outlined` (the default), `filled` or `plain`. `template`: `{value}%` by default; `{value}` is the progress in %, `{remaining}` the time remaining. `color`: `bar` (the bar's color, the default) or any color |
+| `progress_edge.visibility` | while printing or paused | Home Assistant's visibility conditions, as in a card's Visibility tab: the bar shows only while they are met. `[]`: always |
 | `views` | `card_load: collapsed`, `print_start: expanded`, `print_end: collapsed` | `card_load`: the view the first time the card loads in a browser (`collapsed`, `compact` or `expanded`); after that it loads in the view it was left in, and follows a print that started or ended since. `print_start`: `none`, `compact` or `expanded`. `print_end` (a print finishes or is stopped): `none`, `compact` or `collapsed`. While the printer is unavailable or unknown, the card is collapsed |
 | `tap_action` | `action: view-compact` | As on the tile card, plus the card's actions: `view-compact` (the compact view; from it, collapsed), `view-expanded` (every feature; from it, collapsed) and `view-cycle` (collapsed, compact, expanded) |
 | `double_tap_action` | `action: view-expanded` | The same |
@@ -123,8 +135,9 @@ style:
 features_options:
   style: console
 progress_edge:
-  edge: around
-  show_percentage: true
+  path: full
+  text:
+    enabled: true
 features:
   - type: custom:prusa-print
   - type: custom:prusa-temperatures
