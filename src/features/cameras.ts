@@ -136,7 +136,7 @@ export class PrusaCameras extends PrusaFeature {
         },
         {
           name: "full_width", label: "Full width",
-          helper: "Features sit beside the title in two columns. On: the picture stretches across both columns. Off: the picture takes one column, and the next features sit beside the picture.",
+          helper: "Features sit below the title in two columns. On: the picture stretches across both columns. Off: the picture takes one column, and the next features sit beside the picture.",
           selector: { boolean: {} },
         },
       ],

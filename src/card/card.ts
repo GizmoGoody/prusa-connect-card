@@ -22,7 +22,7 @@ import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEAT
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
-  CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, innerTileConfig, minimal,
+  badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
   PROGRESS_DEFAULTS, progressOptions, viewChanges, viewOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
@@ -452,7 +452,7 @@ export class PrusaConnectCard extends LitElement {
   /** What the status badge shows, or undefined: the first of the chosen statuses that applies. */
   private _statusBadge(): Badge | undefined {
     const hass = this._hass!, c = this._config!;
-    const chosen: string[] = Array.isArray(c.status_badge) ? c.status_badge : defaultStatusBadges(hass, c.entity);
+    const chosen: string[] = Array.isArray(badgeOptions(c).status) ? badgeOptions(c).status : [];
     const device = deviceOf(hass, c.entity);
     const active = device.tools.length > 1 && JOB_PHASES.includes(this._phaseNow ?? "")
       ? device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]])) : undefined;
@@ -474,7 +474,7 @@ export class PrusaConnectCard extends LitElement {
     const device = deviceOf(hass, c.entity);
     const state = hass.states[device.roles.state];
     if (!state || state.state === "unavailable") return { icon: "mdi:close-thick", color: "#616161", label: "Unavailable" };
-    if (c.connection_badge === false) return undefined;
+    if (badgeOptions(c).connection === false) return undefined;
     const connected = hass.states[device.roles.connected];
     if (!known(connected)) return undefined;
     return isOn(connected)
@@ -585,7 +585,7 @@ export class PrusaConnectCard extends LitElement {
   }
 
   protected override updated(): void {
-    const enabled = this._config?.enabled_color;
+    const enabled = this._config?.features_options?.enabled_color;
     if (enabled) this.style.setProperty("--prusa-enabled-color", cssColor(enabled));
     else this.style.removeProperty("--prusa-enabled-color");
     this._styleState();
@@ -603,7 +603,7 @@ export class PrusaConnectCard extends LitElement {
       const look = this._look;
       this._tile.classList.toggle("dark", look?.tone === "dark");
       this._tile.classList.toggle("light", look?.tone === "light");
-      this._tile.classList.toggle("solid", !!look && (this._config.features_style ?? DEFAULT_FEATURES_STYLE) !== "match");
+      this._tile.classList.toggle("solid", !!look && this._featuresStyle() !== "match");
       this._tile.style.setProperty("--prusa-channel-pad", `${CHANNEL_PAD[this._featuresStyle()]}px`);
       this._tile.style.setProperty("--prusa-window-margin", `${door ? WINDOW_MARGIN : 0}px`);
       this._styleDoorText(door);
@@ -632,7 +632,7 @@ export class PrusaConnectCard extends LitElement {
     const items = all.filter((item) => item.style.display !== "none");
     const c = this._config!;
     const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
-    const lastWide = c.last_feature_full_width !== false;
+    const lastWide = featuresOptions(c).last_full_width !== false;
     const tall = (item: { feature?: Config }) => TALL_FEATURES[item.feature?.type] !== undefined;
     // With nothing beside the title, Home Assistant lays the features below it in one column: the card places them in two
     const below = inline && this._innerConfig().features_position === "bottom";
@@ -809,7 +809,7 @@ export class PrusaConnectCard extends LitElement {
 
   /** The features style drawn: Match without a style. */
   private _featuresStyle(): string {
-    return this._look ? this._config!.features_style ?? DEFAULT_FEATURES_STYLE : "match";
+    return this._look ? featuresOptions(this._config).style : "match";
   }
 
   private _drawAreas(): void {

@@ -43,12 +43,15 @@
     const families = style.schema[0].selector.select.options.map((o) => o.value ?? o[0]);
     check("style", families.includes("core") && families.includes("ht90") && !families.some((f) => /indx/i.test(f)), `CORE (with the INDX) and Pro HT90 apart (${families.join()})`);
     check("style", style.data.family === "xl", `the XL's own family by default (${style.data.family})`);
-    check("style", !style.schema.some((s) => s.name === "status_bar"), "no RGB status bar option without a door");
+    check("style", !editor.shadowRoot.getElementById("status-bar").schema.length, "no RGB status bar option without a door");
     change(style, { door: "#202020" });
     check("style", fired.style?.door === "#202020", "a door color is saved in style");
     editor.setConfig(fired);
     await wait(50);
-    check("style", style.schema.some((s) => s.name === "status_bar") && style.data.status_bar === true, "with a door: the RGB status bar, on by default");
+    const statusBar = editor.shadowRoot.getElementById("status-bar");
+    check("style", statusBar.schema.some((s) => s.name === "status_bar") && statusBar.data.status_bar === true, "with a door: the RGB status bar, on by default");
+    const styleGroup = [...editor.shadowRoot.getElementById("style-panel").querySelectorAll("ha-form, .row")].map((e) => e.id).join();
+    check("style", styleGroup === "style,row,status-bar", `Style groups its options, Randomize reflections below the door color (${styleGroup})`);
     check("style", editor.shadowRoot.getElementById("row").style.display === "", "and Randomize reflections");
     editor.shadowRoot.getElementById("randomize").click();
     check("style", Number.isInteger(fired.style?.reflections), "Randomize reflections saves a seed");
@@ -57,8 +60,20 @@
     const form = editor.shadowRoot.getElementById("form");
     const names = form.schema.map((s) => s.name);
     const viewNames = form.schema.find((s) => s.name === "views")?.schema.map((s) => s.name) ?? [];
-    check("options", ["features_style", "views"].every((n) => names.includes(n)) && viewNames.join() === "card_load,print_start,print_end",
-      `the card's options (${names.join(", ")}; views: ${viewNames.join(", ")})`);
+    check("options", names.join() === "badges,features_options,views,progress_edge" && viewNames.join() === "card_load,print_start,print_end",
+      `the card's options, in groups (${names.join(", ")}; views: ${viewNames.join(", ")})`);
+    const groupNames = (name) => form.schema.find((s) => s.name === name)?.schema.map((s) => s.name).join() ?? "";
+    check("options", groupNames("badges") === "status,connection" && groupNames("features_options") === "title_row,last_full_width,style,enabled_color",
+      `Badges and Features (${groupNames("badges")}; ${groupNames("features_options")})`);
+    const statusItem = form.schema.find((s) => s.name === "badges").schema[0];
+    check("options", statusItem.selector.select.options.map((o) => o.value).join() === "active_tool,server_update" && form.data.badges.status.join() === "active_tool,server_update",
+      "every status is offered and chosen by default, whatever the printer has");
+    check("options", form.data.features_options.title_row === false, "Features in title row is off by default");
+    change(form, { ...form.data, features_options: { ...form.data.features_options, title_row: true }, badges: { ...form.data.badges, connection: false } });
+    check("options", JSON.stringify(fired.features_options) === '{"title_row":true}' && JSON.stringify(fired.badges) === '{"connection":false}',
+      `saved in their groups, defaults left out (${JSON.stringify(fired.features_options)}, ${JSON.stringify(fired.badges)})`);
+    editor.setConfig(fired);
+    await wait(50);
     const loadItem = form.schema.find((s) => s.name === "views").schema[0];
     check("options", /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper), "help for the option chosen only");
 

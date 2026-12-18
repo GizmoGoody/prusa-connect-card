@@ -7,8 +7,8 @@ import { fire, select, StatesProvider, type Config, type HomeAssistant } from ".
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
-  CARD_LOADS, DEFAULT_FEATURES_POSITION, DEFAULT_FEATURES_STYLE, defaultStatusBadges, DIRECTIONS, EDGES, FEATURES_STYLES, gestureAction, GESTURES,
-  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, statusBadgesOf, tileConfig, VIEW_ACTIONS,
+  badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
+  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
   viewOptions, type Moment,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
@@ -202,6 +202,12 @@ function fromMenus(config: Config, values: Config, before: Config): Config {
 type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
+// The door's RGB status bar, below Randomize reflections (only with a door)
+const STATUS_BAR_SCHEMA = [{
+  name: "status_bar", label: "RGB status bar",
+  helper: "The door lights up as the printer's RGB status bar does: blue while printing, green when finished, yellow pulsing when paused or needing attention, red pulsing on an error, and dark otherwise.",
+  selector: { boolean: {} },
+}];
 const helper = (s: Config) => s.helper;
 
 export class PrusaConnectCardEditor extends LitElement {
@@ -217,6 +223,7 @@ export class PrusaConnectCardEditor extends LitElement {
     ha-expansion-panel > [slot="header"] { margin: 0; font-size: inherit; font-weight: inherit; }
     .content { padding: 12px; display: grid; gap: 16px; }
     .row { display: flex; align-items: center; gap: 12px; }
+    .group { padding: 12px; display: grid; gap: 16px; }
   `;
 
   private _hass?: HomeAssistant;
@@ -328,10 +335,17 @@ export class PrusaConnectCardEditor extends LitElement {
         <ha-domain-icon slot="leading-icon" .hass=${hass} domain=${DOMAIN} brand-fallback></ha-domain-icon>
         <div slot="header" role="heading" aria-level="3">Prusa</div>
         <div class="content">
-          <ha-form id="style" .hass=${hass} .schema=${style ? this._styleSchema(style.family, !!look?.door) : []}
-            .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "", status_bar: style.status_bar } : {}}
-            .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
-          <div class="row" id="row" style=${look?.door ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>
+          <ha-expansion-panel id="style-panel" outlined>
+            <div slot="header" role="heading" aria-level="3">Style</div>
+            <div class="group">
+              <ha-form id="style" .hass=${hass} .schema=${style ? this._styleSchema(style.family) : []}
+                .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "" } : {}}
+                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
+              <div class="row" id="row" style=${look?.door ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>
+              <ha-form id="status-bar" .hass=${hass} .schema=${look?.door ? STATUS_BAR_SCHEMA : []} .data=${{ status_bar: style?.status_bar }}
+                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
+            </div>
+          </ha-expansion-panel>
           <ha-form id="form" .hass=${hass} .schema=${c ? this._schema(c, !!look) : []} .data=${c ? this._data(c) : {}}
             .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
         </div>
@@ -345,7 +359,7 @@ export class PrusaConnectCardEditor extends LitElement {
     }];
   }
 
-  private _styleSchema(family: string, door: boolean): Config[] {
+  private _styleSchema(family: string): Config[] {
     return [
       {
         name: "family", label: "Style",
@@ -363,31 +377,63 @@ export class PrusaConnectCardEditor extends LitElement {
           { name: "door", label: "Door color", helper: "A color such as #141619. Adds a door to the card for any family. Empty: the door color of the printer's family (only the CORE family has a door).", selector: { text: {} } },
         ],
       }] : []),
-      ...(door ? [{
-        name: "status_bar", label: "RGB status bar",
-        helper: "The door lights up as the printer's RGB status bar does: blue while printing, green when finished, yellow pulsing when paused or needing attention, red pulsing on an error, and dark otherwise.",
-        selector: { boolean: {} },
-      }] : []),
     ];
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
     const views = viewOptions(c);
     const edge = progressOptions(c);
+    const features = featuresOptions(c);
+    const collapsedHelp = features.title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
+      ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
+      : "Collapsed: shows the title row only.";
+    const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
     return [
-      ...(styled ? [{
-        name: "features_style", label: "Features style",
-        helper: choiceHelp("", c.features_style ?? DEFAULT_FEATURES_STYLE, {
-          match: "Match style: the controls sit directly on the frame.",
-          flat: "Flat: each control sits on a plain patch in the frame's color.",
-          console: "Console: each control sits in a channel pressed into the frame.",
-        }),
-        selector: select(FEATURES_STYLES),
-      }] : []),
       {
-        name: "enabled_color", label: "Enabled color",
-        helper: "The color of buttons that are on, and of sliders. The Pause and Stop buttons keep their own colors.",
-        selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
+        type: "expandable", name: "badges", title: "Badges",
+        schema: [
+          {
+            name: "status", label: "Status badge",
+            helper: "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
+            selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: STATUS_BADGES.map(([value, text]) => ({ value, label: text })) } },
+          },
+          {
+            name: "connection", label: "Connection badge",
+            helper: "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
+            selector: { boolean: {} },
+          },
+        ],
+      },
+      {
+        type: "expandable", name: "features_options", title: "Features",
+        schema: [
+          ...(inline ? [
+            {
+              name: "title_row", label: "Features in title row",
+              helper: "On: the first feature sits beside the title when that feature fits there, also in the collapsed view. Off: the title row shows only the title, and every feature sits below it in two columns.",
+              selector: { boolean: {} },
+            },
+            {
+              name: "last_full_width", label: "Last feature full width",
+              helper: "Features sit below the title in two columns. When the last feature ends up alone in a row, the last feature stretches across both columns instead of leaving the second column empty.",
+              selector: { boolean: {} },
+            },
+          ] : []),
+          ...(styled ? [{
+            name: "style", label: "Features style",
+            helper: choiceHelp("", features.style, {
+              match: "Match style: the controls sit directly on the frame.",
+              flat: "Flat: each control sits on a plain patch in the frame's color.",
+              console: "Console: each control sits in a channel pressed into the frame.",
+            }),
+            selector: select(FEATURES_STYLES),
+          }] : []),
+          {
+            name: "enabled_color", label: "Enabled color",
+            helper: "The color of buttons that are on, and of sliders. The Pause and Stop buttons keep their own colors.",
+            selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
+          },
+        ],
       },
       {
         type: "expandable", name: "views", title: "Views",
@@ -395,7 +441,7 @@ export class PrusaConnectCardEditor extends LitElement {
           {
             name: "card_load", label: "When the card loads", required: true, selector: select(CARD_LOADS),
             helper: choiceHelp("The view the first time the card loads in this browser; after that, the card loads in the view it was left in.", views.card_load, {
-              collapsed: "Collapsed: shows the title row, plus the first feature when that feature fits beside the title.",
+              collapsed: collapsedHelp,
               compact: "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
               expanded: "Expanded: shows every feature.",
             }),
@@ -413,27 +459,12 @@ export class PrusaConnectCardEditor extends LitElement {
             helper: choiceHelp("A print ends when it finishes or is stopped.", views.print_end, {
               none: "The view stays as it is.",
               compact: compactHelp(c, "print_end"),
-              collapsed: "Collapsed: shows the title row, plus the first feature when that feature fits beside the title.",
+              collapsed: collapsedHelp,
             }),
           },
           // Without the tile editor's Interactions to hold them, the gesture menus are here
           ...(this._tileEditor?.prusaPatched ? [] : GESTURES.flatMap((g) => gestureItems(g.action, undefined, gestureMenus(c)))),
         ],
-      },
-      ...((c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline" ? [{
-        name: "last_feature_full_width", label: "Last feature full width",
-        helper: "Features sit beside the title in two columns. When the last feature ends up alone in a row, the last feature stretches across both columns instead of leaving the second column empty.",
-        selector: { boolean: {} },
-      }] : []),
-      {
-        name: "status_badge", label: "Status badge",
-        helper: "Shown at the top right of the card's icon. When several statuses apply, the badge shows the first one in this list.",
-        selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: statusBadgesOf(this._hass, c.entity).map(([value, text]) => ({ value, label: text })) } },
-      },
-      {
-        name: "connection_badge", label: "Connection badge",
-        helper: "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
-        selector: { boolean: {} },
       },
       {
         type: "expandable", name: "progress_edge", title: "Progress edge",
@@ -478,13 +509,10 @@ export class PrusaConnectCardEditor extends LitElement {
 
   private _data(c: Config): Config {
     return {
-      features_style: c.features_style ?? DEFAULT_FEATURES_STYLE,
-      enabled_color: c.enabled_color ?? ENABLED_COLOR,
-      status_badge: Array.isArray(c.status_badge) ? c.status_badge : defaultStatusBadges(this._hass, c.entity),
-      connection_badge: c.connection_badge !== false,
+      badges: badgeOptions(c),
+      features_options: featuresOptions(c),
       progress_edge: progressOptions(c),
       views: { ...viewOptions(c), ...(this._tileEditor?.prusaPatched ? {} : menusData(c)) },
-      last_feature_full_width: c.last_feature_full_width !== false,
     };
   }
 
@@ -507,14 +535,11 @@ export class PrusaConnectCardEditor extends LitElement {
     ev.stopPropagation();
     const v = ev.detail.value;
     this._update({
-      features_style: v.features_style,
-      enabled_color: v.enabled_color,
-      status_badge: v.status_badge ?? [],
-      connection_badge: v.connection_badge !== false,
+      badges: { ...v.badges, status: v.badges?.status ?? [] },
+      features_options: v.features_options,
       progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
       views: Object.fromEntries(["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]])),
       ...(this._tileEditor?.prusaPatched ? {} : fromMenus({}, v.views ?? {}, this._config!)),
-      last_feature_full_width: v.last_feature_full_width !== false,
     });
   }
 

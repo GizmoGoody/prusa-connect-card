@@ -2,7 +2,7 @@
 // Assistant's entity and device registries.
 import { DOMAIN, PRINTER_STATES } from "../const";
 import {
-  domainOf, formatShortDuration, formatShortTime, known, type DeviceEntry, type EntityEntry, type HassEntity, type HomeAssistant,
+  domainOf, formatShortDuration, formatShortTime, isOn, known, type DeviceEntry, type EntityEntry, type HassEntity, type HomeAssistant,
 } from "../ha";
 import { familyOf } from "./families";
 
@@ -217,7 +217,7 @@ function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
 }
 
 /**
- * The printer's sensors, binary sensors and the server's version, as
+ * The printer's sensors, binary sensors, the active tool and the server's version, as
  * attributes for the tile card's State content: { role: the state, short
  * (see shortState) }. The card's own entity is left out. Unknown and
  * unavailable states are left out unless all is true (the editor offers
@@ -225,7 +225,11 @@ function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
  */
 export function sensorAttributes(hass: HomeAssistant, entityId: string, all = false): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const [role, id] of Object.entries(deviceOf(hass, entityId).roles)) {
+  const device = deviceOf(hass, entityId);
+  // The tool in use, as the printer's screen counts it (the editor offers it for any printer with a tool)
+  const active = device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]])) ?? (all ? device.tools[0] : undefined);
+  if (active !== undefined) out.active_tool = `Tool ${active}`;
+  for (const [role, id] of Object.entries(device.roles)) {
     const domain = domainOf(id);
     if (id === entityId || !["sensor", "binary_sensor", "update"].includes(domain)) continue;
     const stateObj = hass.states[id];

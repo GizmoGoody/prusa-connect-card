@@ -60,7 +60,7 @@ Every option of the tile card works as on a tile card, except that the card draw
 | Option | Default on this card |
 | --- | --- |
 | `name` | the printer's name (its device's) |
-| `state_content` | `state`, `progress` and `time_remaining` (any of the printer's sensors can be added, such as `tool_1_material` or `job_name`) |
+| `state_content` | `state`, `progress` and `time_remaining` (any of the printer's sensors can be added, such as `tool_1_material` or `job_name`, and `active_tool`: the tool in use, such as Tool 2) |
 | `features_position` | `inline` |
 
 The card's own options:
@@ -72,16 +72,17 @@ The card's own options:
 | `style.door` | the family's | The door color, such as `"#141619"`. Adds a door to any family |
 | `style.status_bar` | `true` | The door lights up as the printer's RGB status bar does |
 | `style.reflections` | `4242` | The seed of the door's reflections (**Randomize reflections** in the editor) |
-| `features_style` | `console` | `match`, `flat` or `console` |
-| `enabled_color` | `info` | The color of buttons that are on, and of sliders |
-| `status_badge` | `[active_tool, server_update]` | The statuses the top right badge shows, the first that applies |
-| `connection_badge` | `true` | The bottom right badge: connected, disconnected or unavailable |
+| `badges.status` | `[active_tool, server_update]` | The statuses the top right badge shows: the first that applies, hidden when none does. `active_tool`: the tool in use, on printers with more than one tool, during a print. `server_update`: a Prusa Connect update is available |
+| `badges.connection` | `true` | The bottom right badge: connected, disconnected or unavailable |
+| `features_options.title_row` | `false` | With `features_position: inline`: the first feature sits beside the title when it fits there, also when collapsed. Off, every feature sits below the title in two columns |
+| `features_options.last_full_width` | `true` | With `features_position: inline`: a last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
+| `features_options.style` | `console` | `match`, `flat` or `console` |
+| `features_options.enabled_color` | `info` | The color of buttons that are on, and of sliders |
 | `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `show_percentage`, `show_while` |
 | `views` | `card_load: collapsed`, `print_start: expanded`, `print_end: collapsed` | `card_load`: the view the first time the card loads in a browser (`collapsed`, `compact` or `expanded`); after that it loads in the view it was left in, and follows a print that started or ended since. `print_start`: `none`, `compact` or `expanded`. `print_end` (a print finishes or is stopped): `none`, `compact` or `collapsed`. While the printer is unavailable or unknown, the card is collapsed |
 | `tap_action` | `action: view-compact` | As on the tile card, plus the card's actions: `view-compact` (the compact view; from it, collapsed), `view-expanded` (every feature; from it, collapsed) and `view-cycle` (collapsed, compact, expanded) |
 | `double_tap_action` | `action: view-expanded` | The same |
 | `hold_action`, `icon_tap_action`, `icon_double_tap_action`, `icon_hold_action` | as on the tile card | The same |
-| `last_feature_full_width` | `true` | A last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 
 ### Features
 
@@ -119,7 +120,8 @@ entity: sensor.core_one_state
 style:
   family: core
   status_bar: true
-features_style: console
+features_options:
+  style: console
 progress_edge:
   edge: around
   show_percentage: true

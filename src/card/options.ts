@@ -2,28 +2,28 @@
 // card's options as the card passes them on.
 import { ENABLED_COLOR } from "../const";
 import { same, type Config, type HomeAssistant } from "../ha";
-import { deviceOf, type Device } from "../printer/device";
+import { deviceOf } from "../printer/device";
 import { FAMILY_IDS } from "../printer/families";
 import { DEFAULT_REFLECTIONS, lookOf, STYLE_KEYS, styleOptions } from "../printer/look";
 
 // The same keys and values as the xTool, SVS and Lampster cards
 export const FEATURES_STYLES: [string, string][] = [["match", "Match style"], ["flat", "Flat"], ["console", "Console"]];
 export const DEFAULT_FEATURES_STYLE = "console";
+
 // How far a features style's patch or channel reaches around each control (px)
 export const CHANNEL_PAD: Record<string, number> = { match: 0, flat: 2, console: 3 };
 
-// Each status the status badge can show: [id, label, whether the printer has it]
-const STATUS_BADGES: [string, string, (device: Device) => boolean][] = [
-  ["active_tool", "Active tool", (device) => device.tools.length > 1],
-  ["server_update", "Prusa Connect update available", (device) => !!device.roles.server],
-];
-const DEFAULT_STATUS_BADGES = ["active_tool", "server_update"];
-export const statusBadgesOf = (hass: HomeAssistant | undefined, entityId?: string) => {
-  const device = deviceOf(hass, entityId);
-  return STATUS_BADGES.filter(([, , has]) => has(device));
-};
-export const defaultStatusBadges = (hass: HomeAssistant | undefined, entityId?: string): string[] =>
-  DEFAULT_STATUS_BADGES.filter((id) => statusBadgesOf(hass, entityId).some(([badge]) => badge === id));
+// Each status the status badge can show, offered for every printer: the badge shows the first chosen that applies
+export const STATUS_BADGES: [string, string][] = [["active_tool", "Active tool"], ["server_update", "Prusa Connect update available"]];
+
+const isOptions = (v: unknown): v is Config => !!v && typeof v === "object" && !Array.isArray(v);
+const groupOf = (config: Config | undefined, key: string): Config => (isOptions(config?.[key]) ? config![key] : {});
+
+// The badges on the card's icon (badges), and how the features look and sit (features_options)
+export const BADGES_DEFAULTS: Config = { status: STATUS_BADGES.map(([id]) => id), connection: true };
+export const badgeOptions = (config?: Config): Config => ({ ...BADGES_DEFAULTS, ...groupOf(config, "badges") });
+export const FEATURES_DEFAULTS: Config = { title_row: false, last_full_width: true, style: DEFAULT_FEATURES_STYLE, enabled_color: ENABLED_COLOR };
+export const featuresOptions = (config?: Config): Config => ({ ...FEATURES_DEFAULTS, ...groupOf(config, "features_options") });
 
 export const EDGES: [string, string][] = [["none", "None"], ["top", "Top"], ["bottom", "Bottom"], ["left", "Left"], ["right", "Right"], ["around", "Around the card"]];
 export const DIRECTIONS: [string, string][] = [["clockwise", "Clockwise"], ["counterclockwise", "Counterclockwise"]];
@@ -35,7 +35,7 @@ export const PROGRESS_DEFAULTS: Config = {
 export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAULTS, ...(config?.progress_edge ?? {}) });
 
 // Options this card adds to the tile card's
-export const OWN_KEYS = ["style", "features_style", "enabled_color", "status_badge", "connection_badge", "progress_edge", "views", "last_feature_full_width"];
+export const OWN_KEYS = ["style", "features_options", "badges", "progress_edge", "views"];
 
 /**
  * How the card shows its features: collapsed (the title row, and the first
@@ -105,9 +105,11 @@ export function checkConfig(config: Config): void {
     throw new Error("style must be a set of options, such as family: core");
   }
   if (config.style?.family !== undefined && !FAMILY_IDS.includes(config.style.family)) throw new Error(`Unknown style family: ${config.style.family}`);
-  if (config.features_style !== undefined && !FEATURES_STYLES.some(([id]) => id === config.features_style)) {
-    throw new Error(`Unknown features_style: ${config.features_style}`);
+  for (const [key, example] of [["features_options", "title_row: true"], ["badges", "connection: false"]]) {
+    if (config[key] !== undefined && !isOptions(config[key])) throw new Error(`${key} must be a set of options, such as ${example}`);
   }
+  const featuresStyle = config.features_options?.style;
+  if (featuresStyle !== undefined && !FEATURES_STYLES.some(([id]) => id === featuresStyle)) throw new Error(`Unknown features_options style: ${featuresStyle}`);
   if (config.progress_edge !== undefined && (typeof config.progress_edge !== "object" || Array.isArray(config.progress_edge))) {
     throw new Error("progress_edge must be a set of options, such as edge: top");
   }
@@ -133,8 +135,8 @@ export function tileConfig(config: Config): Config {
  * The tile card inside the card: a gesture set to one of the card's
  * actions (see VIEW_ACTIONS) is passed on as an action the card handles,
  * and only the features of the view are passed on (see View), in their
- * order; printing says which compact view. With the features inline, the
- * first of them sits beside the title when it fits there (fits: one row at
+ * order; printing says which compact view. With the features inline and
+ * features_options.title_row on, the first of them sits beside the title when it fits there (fits: one row at
  * half width); when it does not, the place beside the title stays empty
  * and every feature goes below the title (the card arranges them there in
  * two columns, see the card's _placeFeatures). Collapsed shows only the
@@ -152,7 +154,7 @@ export function innerTileConfig(config: Config, view: View, printing = false, fi
     : view === "collapsed" ? features.slice(0, 1)
       : features.filter((f) => inCompact(f, moment));
   const inline = tile.features_position === "inline";
-  const beside = inline && shown.length > 0 && fits(shown[0]);
+  const beside = inline && featuresOptions(config).title_row === true && shown.length > 0 && fits(shown[0]);
   if (inline && !beside) tile.features_position = "bottom";
   tile.features = view === "collapsed" ? (beside ? shown : []) : shown;
   return tile;
@@ -182,10 +184,20 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
     delete c.style;
   }
   const styled = hass ? !!lookOf(styleOptions(c, hass), hass) : true;
-  if (!styled || c.features_style === DEFAULT_FEATURES_STYLE || !FEATURES_STYLES.some(([id]) => id === c.features_style)) delete c.features_style;
-  if (!c.enabled_color || c.enabled_color === ENABLED_COLOR) delete c.enabled_color;
-  if (!Array.isArray(c.status_badge) || (hass && same(c.status_badge, defaultStatusBadges(hass, c.entity)))) delete c.status_badge;
-  if (c.connection_badge !== false) delete c.connection_badge;
+  const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
+  const features: Config = { ...groupOf(c, "features_options") };
+  if (!styled || !FEATURES_STYLES.some(([id]) => id === features.style)) delete features.style;
+  if (!features.enabled_color) delete features.enabled_color;
+  if (typeof features.title_row !== "boolean" || !inline) delete features.title_row;
+  if (typeof features.last_full_width !== "boolean" || !inline) delete features.last_full_width;
+  const badges: Config = { ...groupOf(c, "badges") };
+  if (!Array.isArray(badges.status)) delete badges.status;
+  if (typeof badges.connection !== "boolean") delete badges.connection;
+  for (const [key, group, defaults] of [["features_options", features, FEATURES_DEFAULTS], ["badges", badges, BADGES_DEFAULTS]] as const) {
+    for (const [option, value] of Object.entries(group)) if (same(value, defaults[option])) delete group[option];
+    if (Object.keys(group).length) c[key] = group;
+    else delete c[key];
+  }
   if (c.progress_edge && typeof c.progress_edge === "object") {
     const edge = Object.fromEntries(Object.entries(c.progress_edge).filter(([key, value]) => !same(value, PROGRESS_DEFAULTS[key])));
     if (Object.keys(edge).length) c.progress_edge = edge;
@@ -195,7 +207,6 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   if (Object.keys(views).length) c.views = views;
   else delete c.views;
   for (const g of GESTURES) if (g.default && same(c[g.action], { action: g.default })) delete c[g.action];
-  if (c.last_feature_full_width !== false || (c.features_position ?? DEFAULT_FEATURES_POSITION) !== "inline") delete c.last_feature_full_width;
   if (c.features_position === DEFAULT_FEATURES_POSITION) delete c.features_position;
   if (same(c.name, DEFAULT_NAME)) delete c.name;
   if (c.vertical === false) delete c.vertical;

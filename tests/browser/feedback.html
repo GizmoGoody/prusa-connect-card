@@ -207,7 +207,7 @@
         { type: "custom:prusa-temperatures", controls: ["presets", "cool_down"] },
         { type: "custom:prusa-history", full_width: true },
       ],
-      last_feature_full_width: false,
+      features_options: { last_full_width: false },
     }, { width: 340, height: 700 });
     await wait(400);
     const sideFeatures = [...deep(sides.shadowRoot, 'hui-card-features[slot="features"]').shadowRoot.querySelectorAll("hui-card-feature")];
@@ -224,7 +224,7 @@
           other,
           { type: "custom:prusa-history", full_width: true },
         ],
-        last_feature_full_width: false,
+        features_options: { last_full_width: false },
       }, { width: 340, height: 700 });
       await wait(400);
       const [left, right] = [...deep(pairCard.shadowRoot, 'hui-card-features[slot="features"]').shadowRoot.querySelectorAll("hui-card-feature")].map((f) => f.getBoundingClientRect());

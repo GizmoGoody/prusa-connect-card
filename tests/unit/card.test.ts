@@ -31,7 +31,7 @@ describe("featurePlaces (L-1: half width, as the xTool card places features)", (
 
 describe("options (O-1: saved without defaults)", () => {
   it("leaves out every option at its default", () => {
-    expect(minimal({ entity: "sensor.a", features_style: "console", connection_badge: true, views: { card_load: "collapsed" }, tap_action: { action: "view-compact" } }))
+    expect(minimal({ entity: "sensor.a", features_options: { style: "console", title_row: false }, badges: { connection: true, status: ["active_tool", "server_update"] }, views: { card_load: "collapsed" }, tap_action: { action: "view-compact" } }))
       .toEqual({ entity: "sensor.a" });
   });
   it("keeps only the progress edge options that differ", () => {
@@ -51,13 +51,19 @@ describe("the compact views (K-8)", () => {
   });
   it("puts its first feature beside the title only when that feature fits there; otherwise every feature goes below", () => {
     const fits = (f: { type: string }) => f.type !== "custom:prusa-cameras";
-    expect(innerTileConfig({ entity: "sensor.a", features }, "compact", true, fits).features_position).toBe("inline");
-    const end = innerTileConfig({ entity: "sensor.a", features }, "compact", false, fits);
+    const titleRow = { features_options: { title_row: true } };
+    expect(innerTileConfig({ entity: "sensor.a", features, ...titleRow }, "compact", true, fits).features_position).toBe("inline");
+    const end = innerTileConfig({ entity: "sensor.a", features, ...titleRow }, "compact", false, fits);
     expect([end.features_position, end.features]).toEqual(["bottom", [features[2]]]);
   });
   it("collapsed: the title row alone when the first feature does not fit beside the title", () => {
     const fits = (f: { type: string }) => f.type !== "custom:prusa-print";
-    expect(innerTileConfig({ entity: "sensor.a", features }, "collapsed", false, fits).features).toEqual([]);
+    expect(innerTileConfig({ entity: "sensor.a", features, features_options: { title_row: true } }, "collapsed", false, fits).features).toEqual([]);
+  });
+  it("with Features in title row off (the default), every feature goes below the title, and collapsed shows the title row alone", () => {
+    const expanded = innerTileConfig({ entity: "sensor.a", features }, "expanded");
+    expect([expanded.features_position, expanded.features]).toEqual(["bottom", features]);
+    expect(innerTileConfig({ entity: "sensor.a", features }, "collapsed").features).toEqual([]);
   });
   it("expands when a print starts and collapses when it ends unless set, and saves only what differs", () => {
     expect(viewOptions({})).toEqual({ card_load: "collapsed", print_start: "expanded", print_end: "collapsed" });
@@ -78,7 +84,7 @@ describe("gestures (K-11)", () => {
 });
 
 describe("the tile card inside (K-1: features inline)", () => {
-  const config = { entity: "sensor.a", features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] };
+  const config = { entity: "sensor.a", features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }], features_options: { title_row: true } };
   it("collapsed: only the feature beside the title", () => expect(innerTileConfig(config, "collapsed").features).toEqual([config.features[0]]));
   it("expanded: every feature; a tap shows the compact view, a double tap the expanded view, and a hold is the tile card's", () => {
     const tile = innerTileConfig({ ...config, hold_action: { action: "navigate", navigation_path: "/printer" } }, "expanded");

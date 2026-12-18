@@ -106,7 +106,7 @@ export class PrusaHistory extends PrusaElement {
         },
         {
           name: "full_width", label: "Full width",
-          helper: "Features sit beside the title in two columns. On: the graph stretches across both columns. Off: the graph takes one column.",
+          helper: "Features sit below the title in two columns. On: the graph stretches across both columns. Off: the graph takes one column.",
           selector: { boolean: {} },
         },
       ],

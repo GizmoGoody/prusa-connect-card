@@ -33,6 +33,22 @@
       || !!tile?.hass.states["sensor.office_core_one_state"].attributes.icon, `the state's icon (${tile?.hass.states["sensor.office_core_one_state"].attributes.icon})`);
     check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.progress !== undefined,
       "the printer's sensors as the state's attributes, for the state content");
+    check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool === "Tool 1",
+      `the active tool, for the state content (${tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool})`);
+    const xlTool = addCard("XL, active tool", { entity: "sensor.garage_xl_state", state_content: ["state", "active_tool"] });
+    await wait(100);
+    check("tile", tileOf(xlTool).hass.states["sensor.garage_xl_state"].attributes.active_tool === "Tool 2", "the XL's active tool: the second");
+    xlTool.closest("figure").remove();
+    // Features in title row: off by default, the title row shows only the title and every feature sits below it
+    const plain = addDefaultCard("CORE One, title row off", { entity: "sensor.office_core_one_state", views: { card_load: "expanded" },
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] });
+    await wait(100);
+    check("title row", tileOf(plain).config.features_position === "bottom" && tileOf(plain).config.features.length === 2,
+      `off by default: every feature below the title (${tileOf(plain).config.features_position})`);
+    tap(plain, "double_tap");
+    await wait(50);
+    check("title row", tileOf(plain).config.features.length === 0, "collapsed, only the title row");
+    plain.closest("figure").remove();
     const grid = core.getGridOptions();
     check("size", grid.columns === 12 && grid.rows === "auto", `recommended size: the full width, fit to content (${JSON.stringify(grid)})`);
 

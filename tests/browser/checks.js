@@ -39,7 +39,10 @@ window.deep = (el, selector) => {
  * load unless the test sets them (the card's defaults are the printer's style
  * and collapsed: see the "defaults" checks, which use addDefaultCard).
  */
-window.addCard = (title, config, options) => addDefaultCard(title, { style: { family: "none" }, ...config, views: { card_load: "expanded", ...config?.views } }, options);
+// Most checks have the first feature beside the title (features_options.title_row), as before the option was added
+window.addCard = (title, config, options) => addDefaultCard(title, {
+  style: { family: "none" }, ...config, views: { card_load: "expanded", ...config?.views }, features_options: { title_row: true, ...config?.features_options },
+}, options);
 
 /** Add a Prusa Connect card to the page, with the card's own defaults. */
 window.addDefaultCard = (title, config, { height = 120, width = 420, hass } = {}) => {
