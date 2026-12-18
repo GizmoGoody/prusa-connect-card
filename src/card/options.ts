@@ -30,8 +30,32 @@ export const DIRECTIONS: [string, string][] = [["clockwise", "Clockwise"], ["cou
 export const SHOW_WHILE: [string, string][] = [["printing", "Printing"], ["paused", "Paused"], ["attention", "Attention"], ["finished", "Finished"], ["error", "Error"]];
 export const PROGRESS_DEFAULTS: Config = {
   edge: "top", thickness: 4, starts_at: 0, ends_at: 100, direction: "clockwise", color: "state",
+  // With color: thresholds, the color of the range the progress is in: [{below, color}, ..., {color}], lowest first
+  thresholds: [{ below: 20, color: "error" }, { below: 60, color: "warning" }, { color: "success" }],
   show_percentage: false, show_while: ["printing", "paused"],
 };
+
+export interface Threshold {
+  below?: number;
+  color?: string;
+}
+
+/** The progress edge's thresholds, lowest first, with the last one (no below) at the end; the defaults when none are given. */
+export function thresholdsOf(config?: Config): Threshold[] {
+  const given = progressOptions(config).thresholds;
+  const ranges: Threshold[] = Array.isArray(given) ? given.filter((r: unknown) => r && typeof r === "object") : [];
+  const bounded = ranges.filter((r) => typeof r.below === "number").sort((a, b) => a.below! - b.below!);
+  const rest = ranges.find((r) => typeof r.below !== "number");
+  return rest ? [...bounded, rest] : bounded;
+}
+
+/** The color of the range a progress (0 to 100) falls in, or undefined when no range holds it. */
+export function thresholdColor(thresholds: Threshold[], percent: number): string | undefined {
+  for (const range of thresholds) {
+    if (typeof range.below !== "number" || percent < range.below) return range.color;
+  }
+  return undefined;
+}
 export const progressOptions = (config?: Config): Config => ({ ...PROGRESS_DEFAULTS, ...(config?.progress_edge ?? {}) });
 
 // Options this card adds to the tile card's

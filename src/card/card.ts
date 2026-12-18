@@ -23,7 +23,7 @@ import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
-  PROGRESS_DEFAULTS, progressOptions, viewChanges, viewOptions, VIEWS, type View,
+  PROGRESS_DEFAULTS, progressOptions, thresholdColor, thresholdsOf, viewChanges, viewOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
@@ -542,9 +542,8 @@ export class PrusaConnectCard extends LitElement {
 
   private _edgeColor(spec: string, phase: string, value?: number): string {
     if (spec === "thresholds" && value !== undefined) {
-      if (value > 0.6) return "var(--success-color, #43a047)";
-      if (value > 0.2) return "var(--warning-color, #ffa600)";
-      return "var(--error-color, #db4437)";
+      const color = thresholdColor(thresholdsOf(this._config), value * 100);
+      if (color) return cssColor(color);
     }
     if (!spec || spec === "state" || spec === "thresholds") return PRINTER_STATES[phase].color;
     return cssColor(spec);

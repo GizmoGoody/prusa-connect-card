@@ -74,6 +74,23 @@
       `saved in their groups, defaults left out (${JSON.stringify(fired.features_options)}, ${JSON.stringify(fired.badges)})`);
     editor.setConfig(fired);
     await wait(50);
+    // Progress edge: Home Assistant's color picker (State, Thresholds, a theme color or any color typed), and the thresholds' ranges
+    const edgeItems = () => form.schema.find((s) => s.name === "progress_edge").schema;
+    const colorItem = edgeItems().find((s) => s.name === "color");
+    check("progress edge", colorItem.selector.ui_color?.include_state === true && colorItem.selector.ui_color.extra_options?.[0]?.value === "thresholds",
+      "Color is Home Assistant's color picker, with State and Thresholds");
+    check("progress edge", !edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")), "no ranges unless Thresholds is chosen");
+    change(form, { ...form.data, progress_edge: { ...form.data.progress_edge, color: "thresholds" } });
+    editor.setConfig(fired);
+    await wait(50);
+    const ranges = editor.shadowRoot.getElementById("form").data.progress_edge;
+    check("progress edge", edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")) && ranges.split_1 === 20 && ranges.color_3 === "success",
+      `Thresholds shows the three ranges, the defaults filled in (${ranges.split_1}, ${ranges.split_2}, ${ranges.color_3})`);
+    change(form, { ...form.data, progress_edge: { ...ranges, split_2: 75, color_3: "blue" } });
+    check("progress edge", JSON.stringify(fired.progress_edge) === JSON.stringify({ color: "thresholds", thresholds: [{ below: 20, color: "error" }, { below: 75, color: "warning" }, { color: "blue" }] }),
+      `a changed range saves the thresholds (${JSON.stringify(fired.progress_edge)})`);
+    editor.setConfig(fired);
+    await wait(50);
     const loadItem = form.schema.find((s) => s.name === "views").schema[0];
     check("options", /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper), "help for the option chosen only");
 

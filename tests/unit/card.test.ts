@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featurePlaces } from "../../src/card/layout";
-import { innerTileConfig, minimal, viewChanges, viewOptions } from "../../src/card/options";
+import { innerTileConfig, minimal, thresholdColor, thresholdsOf, viewChanges, viewOptions } from "../../src/card/options";
 
 const small = { tall: false, full: false, height: 36 };
 
@@ -33,6 +33,10 @@ describe("options (O-1: saved without defaults)", () => {
   it("leaves out every option at its default", () => {
     expect(minimal({ entity: "sensor.a", features_options: { style: "console", title_row: false }, badges: { connection: true, status: ["active_tool", "server_update"] }, views: { card_load: "collapsed" }, tap_action: { action: "view-compact" } }))
       .toEqual({ entity: "sensor.a" });
+  });
+  it("leaves out the progress edge thresholds when they are the defaults", () => {
+    const defaults = [{ below: 20, color: "error" }, { below: 60, color: "warning" }, { color: "success" }];
+    expect(minimal({ entity: "sensor.a", progress_edge: { color: "thresholds", thresholds: defaults } })).toEqual({ entity: "sensor.a", progress_edge: { color: "thresholds" } });
   });
   it("keeps only the progress edge options that differ", () => {
     expect(minimal({ entity: "sensor.a", progress_edge: { edge: "top", thickness: 6 } })).toEqual({ entity: "sensor.a", progress_edge: { thickness: 6 } });
@@ -97,5 +101,16 @@ describe("the tile card inside (K-1: features inline)", () => {
     expect([icon.icon_tap_action, icon.icon_hold_action]).toEqual([{ action: "fire-dom-event", prusa_connect_card: "cycle" }, { action: "none" }]);
     expect(tile.features_position).toBe("inline");
     expect(tile.state_content).toEqual(["state", "progress", "time_remaining"]);
+  });
+});
+
+describe("progress edge thresholds (K-6)", () => {
+  it("are red below 20%, amber below 60% and green above by default", () => {
+    const ranges = thresholdsOf({});
+    expect([10, 20, 59, 60, 100].map((p) => thresholdColor(ranges, p))).toEqual(["error", "warning", "warning", "success", "success"]);
+  });
+  it("take the configured ranges, lowest first, whatever their order", () => {
+    const ranges = thresholdsOf({ progress_edge: { thresholds: [{ color: "blue" }, { below: 50, color: "purple" }, { below: 10, color: "pink" }] } });
+    expect([5, 30, 90].map((p) => thresholdColor(ranges, p))).toEqual(["pink", "purple", "blue"]);
   });
 });

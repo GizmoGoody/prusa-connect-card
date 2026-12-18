@@ -8,7 +8,7 @@ import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
   badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, DIRECTIONS, EDGES, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
-  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
+  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressOptions, SHOW_WHILE, STATUS_BADGES, thresholdsOf, tileConfig, VIEW_ACTIONS,
   viewOptions, type Moment,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
@@ -202,6 +202,34 @@ function fromMenus(config: Config, values: Config, before: Config): Config {
 type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
+// Which way the progress edge grows, by edge: [clockwise, counterclockwise]
+const GROWS: Record<string, [string, string]> = {
+  top: ["The edge grows from left to right.", "The edge grows from right to left."],
+  bottom: ["The edge grows from right to left.", "The edge grows from left to right."],
+  left: ["The edge grows from bottom to top.", "The edge grows from top to bottom."],
+  right: ["The edge grows from top to bottom.", "The edge grows from bottom to top."],
+  around: ["The edge grows clockwise around the card.", "The edge grows counterclockwise around the card."],
+};
+
+/** The progress edge as its form shows it: the three threshold ranges as a color and an upper limit each. */
+function edgeData(c: Config): Config {
+  const { thresholds: _saved, ...edge } = progressOptions(c);
+  const ranges = thresholdsOf(c);
+  return { ...edge, color_1: ranges[0]?.color, split_1: ranges[0]?.below, color_2: ranges[1]?.color, split_2: ranges[1]?.below, color_3: ranges[2]?.color };
+}
+
+/** The progress edge from its form: the ranges back as thresholds (an emptied field keeps the default's). */
+function edgeConfig(v: Config): Config {
+  const { color_1, split_1, color_2, split_2, color_3, ...edge } = v;
+  const [low, middle, high] = PROGRESS_DEFAULTS.thresholds as Config[];
+  const thresholds = [
+    { below: split_1 ?? low.below, color: color_1 || low.color },
+    { below: split_2 ?? middle.below, color: color_2 || middle.color },
+    { color: color_3 || high.color },
+  ];
+  return { ...PROGRESS_DEFAULTS, ...edge, thresholds };
+}
+
 // The door's RGB status bar, below Randomize reflections (only with a door)
 const STATUS_BAR_SCHEMA = [{
   name: "status_bar", label: "RGB status bar",
@@ -478,26 +506,40 @@ export class PrusaConnectCardEditor extends LitElement {
           },
           {
             type: "grid", name: "", schema: [
-              { name: "thickness", label: "Thickness (px)", selector: { number: { mode: "box", min: 1, max: 24, step: 1 } } },
-              { name: "starts_at", label: "Starts at (%)", selector: { number: { mode: "box", min: 0, max: 100, step: 1 } } },
-              { name: "ends_at", label: "Ends at (%)", selector: { number: { mode: "box", min: 0, max: 100, step: 1 } } },
+              { name: "thickness", label: "Thickness", selector: { number: { mode: "box", min: 1, max: 24, step: 1, unit_of_measurement: "px" } } },
+              { name: "starts_at", label: "Starts at", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
+              { name: "ends_at", label: "Ends at", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
             ],
           },
           {
             name: "direction", label: "Direction", selector: select(DIRECTIONS),
-            helper: choiceHelp("", edge.direction, {
-              clockwise: "The edge grows clockwise around the card.", counterclockwise: "The edge grows counterclockwise around the card.",
-            }),
+            helper: GROWS[edge.edge]?.[edge.direction === "counterclockwise" ? 1 : 0] ?? "",
           },
           {
             name: "color", label: "Color",
-            helper: choiceHelp("Choose an option, or type any CSS color.", ["state", "thresholds"].includes(edge.color) ? edge.color : undefined, {
-              state: "Follows the state: Prusa orange while printing, amber when paused, green when finished.",
-              thresholds: "Thresholds: green above 60%, amber above 20%, red below.",
+            helper: choiceHelp("", ["state", "thresholds"].includes(edge.color) ? edge.color : "color", {
+              state: "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished).",
+              thresholds: "Thresholds: the color of the range the progress is in, set below.",
+              color: "The edge is always this color.",
             }),
-            selector: select([["state", "Follows the state"], ["thresholds", "Thresholds"]], { custom_value: true }),
+            selector: { ui_color: { include_state: true, default_color: "state", extra_options: [{ value: "thresholds", label: "Thresholds", icon: "mdi:gauge" }] } },
           },
-          { name: "show_percentage", label: "Show the percentage", selector: { boolean: {} } },
+          ...(edge.color === "thresholds" ? [
+            {
+              type: "grid", name: "", schema: [
+                { name: "color_1", label: "Low color", selector: { ui_color: {} } },
+                { name: "split_1", label: "Up to", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
+              ],
+            },
+            {
+              type: "grid", name: "", schema: [
+                { name: "color_2", label: "Middle color", selector: { ui_color: {} } },
+                { name: "split_2", label: "Up to", selector: { number: { mode: "box", min: 0, max: 100, step: 1, unit_of_measurement: "%" } } },
+              ],
+            },
+            { name: "color_3", label: "High color", helper: "Above the middle range, up to 100%.", selector: { ui_color: {} } },
+          ] : []),
+          { name: "show_percentage", label: "Show percentage", selector: { boolean: {} } },
           {
             name: "show_while", label: "Show while",
             selector: { select: { multiple: true, mode: "list", options: SHOW_WHILE.map(([value, text]) => ({ value, label: text })) } },
@@ -511,7 +553,7 @@ export class PrusaConnectCardEditor extends LitElement {
     return {
       badges: badgeOptions(c),
       features_options: featuresOptions(c),
-      progress_edge: progressOptions(c),
+      progress_edge: edgeData(c),
       views: { ...viewOptions(c), ...(this._tileEditor?.prusaPatched ? {} : menusData(c)) },
     };
   }
@@ -537,7 +579,7 @@ export class PrusaConnectCardEditor extends LitElement {
     this._update({
       badges: { ...v.badges, status: v.badges?.status ?? [] },
       features_options: v.features_options,
-      progress_edge: { ...PROGRESS_DEFAULTS, ...(v.progress_edge ?? {}) },
+      progress_edge: edgeConfig(v.progress_edge ?? {}),
       views: Object.fromEntries(["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]])),
       ...(this._tileEditor?.prusaPatched ? {} : fromMenus({}, v.views ?? {}, this._config!)),
     });

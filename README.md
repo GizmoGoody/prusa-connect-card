@@ -78,7 +78,7 @@ The card's own options:
 | `features_options.last_full_width` | `true` | With `features_position: inline`: a last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does) |
 | `features_options.style` | `console` | `match`, `flat` or `console` |
 | `features_options.enabled_color` | `info` | The color of buttons that are on, and of sliders |
-| `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `show_percentage`, `show_while` |
+| `progress_edge` | `edge: top` | `edge`, `thickness`, `starts_at`, `ends_at`, `direction`, `color`, `thresholds`, `show_percentage`, `show_while`. `color`: `state` (the state icon's color, the default), `thresholds`, or any color. `thresholds`: the color of the range the progress is in, lowest first, such as `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` (the default) |
 | `views` | `card_load: collapsed`, `print_start: expanded`, `print_end: collapsed` | `card_load`: the view the first time the card loads in a browser (`collapsed`, `compact` or `expanded`); after that it loads in the view it was left in, and follows a print that started or ended since. `print_start`: `none`, `compact` or `expanded`. `print_end` (a print finishes or is stopped): `none`, `compact` or `collapsed`. While the printer is unavailable or unknown, the card is collapsed |
 | `tap_action` | `action: view-compact` | As on the tile card, plus the card's actions: `view-compact` (the compact view; from it, collapsed), `view-expanded` (every feature; from it, collapsed) and `view-cycle` (collapsed, compact, expanded) |
 | `double_tap_action` | `action: view-expanded` | The same |
