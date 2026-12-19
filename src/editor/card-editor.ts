@@ -378,7 +378,7 @@ export class PrusaConnectCardEditor extends LitElement {
                 <div class="heading">Visibility</div>
                 <p class="help">The progress edge shows when all conditions below are met. With no conditions, it always shows. By default, it shows while the printer is printing or paused.</p>
                 ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass}
-                  .conditions=${progressVisibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
+                  .conditions=${this._visibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
               </div>
             </div>
           </ha-expansion-panel>
@@ -539,6 +539,18 @@ export class PrusaConnectCardEditor extends LitElement {
   private _progressChanged(ev: CustomEvent): void {
     ev.stopPropagation();
     this._update({ progress_edge: progressFromForm(ev.detail.value, edgeGiven(this._config!)) });
+  }
+
+  /**
+   * The progress edge's visibility conditions, the same list while they do not change: a new list
+   * makes Home Assistant's conditions editor check every condition again, and its badges flash.
+   */
+  private _shownVisibility?: { key: string; conditions: unknown[] };
+  private _visibility(config: Config, hass: HomeAssistant | undefined): unknown[] {
+    const conditions = progressVisibility(config, hass);
+    const key = JSON.stringify(conditions);
+    if (this._shownVisibility?.key !== key) this._shownVisibility = { key, conditions };
+    return this._shownVisibility.conditions;
   }
 
   private _visibilityChanged(ev: CustomEvent): void {

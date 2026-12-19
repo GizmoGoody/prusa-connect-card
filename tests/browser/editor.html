@@ -106,6 +106,10 @@
     const conditions = editor.shadowRoot.getElementById("visibility");
     check("progress edge", JSON.stringify(conditions?.conditions) === JSON.stringify([{ condition: "state", entity: fired.entity, state: ["printing", "paused"] }]),
       `Visibility is Home Assistant's conditions editor, with the default conditions (${JSON.stringify(conditions?.conditions)})`);
+    const shownList = conditions.conditions;
+    editor.hass = makeHass();
+    await wait(50);
+    check("progress edge", conditions.conditions === shownList, "the same conditions list after a Home Assistant update, so the conditions editor does not check them again");
     conditions.dispatchEvent(new CustomEvent("value-changed", { detail: { value: [] }, bubbles: true, composed: true }));
     check("progress edge", JSON.stringify(fired.progress_edge?.visibility) === "[]", "no conditions saves an empty visibility: the edge always shows");
     editor.setConfig({ ...fired, progress_edge: { ...fired.progress_edge, path: undefined, visibility: undefined } });
