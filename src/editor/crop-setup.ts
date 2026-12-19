@@ -8,7 +8,7 @@
 // here too. Fires crops-changed with the feature's new `crops`, and
 // margin-changed with its `print_margin`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
-import { entityName, fire, select, type Config, type HomeAssistant } from "../ha";
+import { entityName, fire, memo, select, type Config, type HomeAssistant } from "../ha";
 import { boxOf, cameraCrops, cropShape, MAX_POINTS, PRINT_MARGIN, withCameraCrops, type CameraCrops, type Crop, type Level, type Point } from "../features/crops";
 
 type Image = HTMLElement & { hass?: HomeAssistant; entity?: string; cameraImage?: string };
@@ -28,6 +28,8 @@ const MARKS: Record<"bed" | "head", Record<"top" | "bottom", string>> = {
   },
 };
 const PRESET_MARK = "Tap the left, right, top and bottom edges of the crop area, in any order.";
+// The name field of a crop
+const NAME_SCHEMA = [{ name: "name", required: true, selector: { text: {} } }];
 
 export class PrusaCropSetup extends LitElement {
   static override properties = {
@@ -120,7 +122,7 @@ export class PrusaCropSetup extends LitElement {
       </ul>
       <p>Presets are saved with the card.</p>
       ${this.cameras.length > 1 ? html`<ha-form .hass=${this.hass} .data=${{ camera }}
-        .schema=${[{ name: "camera", selector: select(this.cameras.map((id) => [id, entityName(this.hass, id) ?? id])) }]}
+        .schema=${memo([{ name: "camera", selector: select(this.cameras.map((id) => [id, entityName(this.hass, id) ?? id])) }])}
         .computeLabel=${() => "Camera"} @value-changed=${this._pickCamera}></ha-form>` : nothing}
       <div class="picture ${marking ? "tapping" : ""}" @click=${this._tap}>
         ${image ?? nothing}
@@ -139,11 +141,11 @@ export class PrusaCropSetup extends LitElement {
           <ha-icon-button .label=${`Delete ${label}`} @click=${() => this._forget(name)}><ha-icon icon="mdi:delete"></ha-icon></ha-icon-button></div>`;
       })}
       <ha-form class="margin" .hass=${this.hass} .data=${{ print_margin: typeof this.config.print_margin === "number" ? this.config.print_margin : PRINT_MARGIN }}
-        .schema=${[{ name: "print_margin", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } } }]}
+        .schema=${memo([{ name: "print_margin", selector: { number: { min: 0, max: 100, step: 1, mode: "box", unit_of_measurement: "mm" } } }])}
         .computeLabel=${() => "Margin above the print"} .computeHelper=${() => "Print and Nozzle display this amount of space above the top of the print."}
         @value-changed=${this._margin}></ha-form>
       ${presets.map((p, i) => html`<div class="row">
-        <ha-form .hass=${this.hass} .data=${{ name: this._drafts.get(i) ?? p.name }} .schema=${[{ name: "name", required: true, selector: { text: {} } }]}
+        <ha-form .hass=${this.hass} .data=${{ name: this._drafts.get(i) ?? p.name }} .schema=${NAME_SCHEMA}
           .computeLabel=${() => "Name"} .computeError=${() => "Another preset has this name"}
           .error=${this._drafts.has(i) && this._drafts.get(i)!.trim() ? { name: "taken" } : undefined}
           @value-changed=${(ev: CustomEvent) => this._rename(i, ev.detail.value.name ?? "")}></ha-form>
@@ -170,7 +172,7 @@ export class PrusaCropSetup extends LitElement {
       const name = this._name.trim();
       const taken = !this._free(name);
       return html`<div class="actions naming">
-        <ha-form .hass=${this.hass} .data=${{ name: this._name }} .schema=${[{ name: "name", required: true, selector: { text: {} } }]}
+        <ha-form .hass=${this.hass} .data=${{ name: this._name }} .schema=${NAME_SCHEMA}
           .computeLabel=${() => "Preset name"} .computeError=${() => "Another preset has this name"}
           .error=${taken && name ? { name: "taken" } : undefined}
           @value-changed=${(ev: CustomEvent) => (this._name = ev.detail.value.name ?? "")}

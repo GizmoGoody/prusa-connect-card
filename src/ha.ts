@@ -82,6 +82,14 @@ export const select = (options: [string, string][], extra: Record<string, unknow
 /** Whether two option values are the same (lists and sets of options by their contents). */
 export const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
+// A form's schema, the same list while its fields do not change, so ha-form rebuilds its fields only when they change
+const schemas = new Map<string, Config[]>();
+export function memo(schema: Config[]): Config[] {
+  const key = JSON.stringify(schema);
+  if (!schemas.has(key)) schemas.set(key, schema);
+  return schemas.get(key)!;
+}
+
 /** Whether two flat objects hold the same values. */
 export function sameValues(a?: Record<string, unknown>, b?: Record<string, unknown>): boolean {
   if (!a || !b) return a === b;

@@ -4,7 +4,7 @@
 import { loadConditionsEditor, progressFormData, progressFromForm, progressSchema, type EditorCard } from "@gizmogoody/progress-border";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
-import { fire, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
+import { fire, memo, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
@@ -348,7 +348,7 @@ export class PrusaConnectCardEditor extends LitElement {
     const style = c ? styleOptions(c, hass) : undefined;
     const look = c && style && hass ? lookOf(style, hass) : undefined;
     return html`
-      <ha-form id="printer" .hass=${hass} .schema=${c ? this._printerSchema() : []} .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
+      <ha-form id="printer" .hass=${hass} .schema=${c ? memo(this._printerSchema()) : []} .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
         .computeLabel=${label} @value-changed=${this._printerChanged}></ha-form>
       ${this._tileEditor ?? html`<div id="tile"></div>`}
       <ha-expansion-panel outlined expanded>
@@ -358,7 +358,7 @@ export class PrusaConnectCardEditor extends LitElement {
           <ha-expansion-panel id="style-panel" outlined>
             <div slot="header" role="heading" aria-level="3">Style</div>
             <div class="group">
-              <ha-form id="style" .hass=${hass} .schema=${style ? this._styleSchema(style.family) : []}
+              <ha-form id="style" .hass=${hass} .schema=${style ? memo(this._styleSchema(style.family)) : []}
                 .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "" } : {}}
                 .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
               <div class="row" id="row" style=${look?.door ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>
@@ -366,17 +366,17 @@ export class PrusaConnectCardEditor extends LitElement {
                 .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
             </div>
           </ha-expansion-panel>
-          <ha-form id="form" .hass=${hass} .schema=${c ? this._schema(c, !!look) : []} .data=${c ? this._data(c) : {}}
+          <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${c ? this._data(c) : {}}
             .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
           <ha-expansion-panel id="progress-panel" outlined>
             <div slot="header" role="heading" aria-level="3">Progress edge</div>
             <div class="group">
-              <ha-form id="progress" .hass=${hass} .schema=${c ? progressSchema(edgeGiven(c), PROGRESS_EDITOR) : []}
+              <ha-form id="progress" .hass=${hass} .schema=${c ? memo(progressSchema(edgeGiven(c), PROGRESS_EDITOR) as Config[]) : []}
                 .data=${c ? progressFormData(edgeGiven(c), PROGRESS_EDITOR) : {}}
                 .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._progressChanged}></ha-form>
               <div class="visibility">
                 <div class="heading">Visibility</div>
-                <p class="help">The progress edge shows when all conditions below are met. With no conditions, it always shows. By default, it shows while the printer is printing or paused. While the dashboard is edited, and in this preview, the edge always shows, with a sample print at 75% when the printer has no print.</p>
+                <p class="help">The progress edge shows when all conditions below are met. With no conditions, the edge always shows. By default, the edge shows while the printer is printing or paused. While the dashboard is edited, and in this preview, the edge always shows, with a sample print at 75% when the printer has no print.</p>
                 ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass}
                   .conditions=${this._visibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
               </div>

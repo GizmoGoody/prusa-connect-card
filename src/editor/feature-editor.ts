@@ -1,7 +1,7 @@
 // The features' editor: one element; the form is the feature's (its static editor).
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
-import { fire, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
+import { fire, memo, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
 import { inCompact, type Moment } from "../card/options";
 import { FEATURES } from "../features";
 import type { FeatureForm } from "../features/base";
@@ -107,7 +107,7 @@ export class PrusaFeatureEditor extends LitElement {
     return html`${pending.length ? html`<ha-alert alert-type="info" style="display: block; margin-bottom: 16px">
       Not offered by the Prusa Connect integration yet: ${pending.join(", ")}. They show here once it offers them. Add your support to
       <a href=${PENDING_URL} target="_blank" rel="noreferrer">the request for them</a> on the integration's repository.</ha-alert>` : nothing}
-      <ha-form .hass=${this._hass} .schema=${withChoiceHelp(form.schema, form.data(this._config!))} .data=${form.data(this._config!)} .computeLabel=${label} .computeHelper=${helper}
+      <ha-form .hass=${this._hass} .schema=${memo(withChoiceHelp(form.schema, form.data(this._config!)))} .data=${form.data(this._config!)} .computeLabel=${label} .computeHelper=${helper}
         @value-changed=${this._changed}></ha-form>${form.extra?.({ config: this._config!, change: this._patch }) ?? nothing}`;
   }
 
