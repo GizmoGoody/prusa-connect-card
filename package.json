@@ -17,7 +17,7 @@
     "test:browser": "python tests/browser/run.py"
   },
   "dependencies": {
-    "@gizmogoody/card-badge": "github:GizmoGoody/card-badge#v1.0.0",
+    "@gizmogoody/card-badge": "github:GizmoGoody/card-badge#v1.1.0",
     "@gizmogoody/progress-border": "github:GizmoGoody/progress-border#v0.2.0",
     "lit": "3.3.1"
   },
