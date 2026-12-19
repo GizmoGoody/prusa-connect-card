@@ -28,6 +28,8 @@ export const featuresOptions = (config?: Config): Config => ({ ...FEATURES_DEFAU
 
 // The progress edge: the shared progress bar (see @gizmogoody/progress-border), with the card's own defaults
 export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state", text: { enabled: false } } as const;
+// The progress edge's own text items, after Progress: name and label
+export const PROGRESS_ITEMS: [string, string][] = [["remaining", "Time remaining"]];
 // The printer states the progress edge shows in, unless its visibility says otherwise
 export const PROGRESS_STATES = ["printing", "paused"];
 export const progressOf = (config?: Config): ProgressOptions => progressOptions(groupOf(config, "progress_edge"), PROGRESS_DEFAULTS as Config);
@@ -116,7 +118,7 @@ export function checkConfig(config: Config): void {
   }
   const featuresStyle = config.features_options?.style;
   if (featuresStyle !== undefined && !FEATURES_STYLES.some(([id]) => id === featuresStyle)) throw new Error(`Unknown features_options style: ${featuresStyle}`);
-  checkProgress(config.progress_edge, "progress_edge", ["state"]);
+  checkProgress(config.progress_edge, "progress_edge", ["state"], false, PROGRESS_ITEMS.map(([item]) => item));
   if (config.views !== undefined && (typeof config.views !== "object" || Array.isArray(config.views))) {
     throw new Error("views must be a set of options, such as print_start: compact");
   }

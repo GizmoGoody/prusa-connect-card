@@ -11,7 +11,7 @@
 // - views: the card collapsed to its title row, expanded, or compact,
 //   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
-import { barColor, formatText, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/progress-border";
+import { barColor, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/progress-border";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
@@ -495,8 +495,7 @@ export class PrusaConnectCard extends LitElement {
     const percent = phase === "finished" ? 100 : Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : undefined;
     const color = barColor(options, percent, PRINTER_STATES[phase].color);
     const remaining = hass.states[device.roles.time_remaining];
-    const text = formatText(options.text.template, percent, { remaining: remaining && known(remaining) ? shortState(hass, remaining) : "" });
-    return { options, percent, color, text };
+    return { options, percent, color, text: { remaining: remaining && known(remaining) ? shortState(hass, remaining) : "" } };
   }
 
   /** The style's look now (see lookOf), or undefined for none. */

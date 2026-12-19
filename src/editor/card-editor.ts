@@ -9,7 +9,7 @@ import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
   badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
-  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, progressVisibility, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
+  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, PROGRESS_ITEMS, progressVisibility, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
   viewOptions, type Moment,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
@@ -203,14 +203,14 @@ function fromMenus(config: Config, values: Config, before: Config): Config {
 type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
-// The progress edge's fields (the shared progress bar's), with the card's own defaults, State color and placeholders
+// The progress edge's fields (the shared progress bar's), with the card's own defaults, State color and text items
 const PROGRESS_EDITOR: EditorCard = {
   defaults: PROGRESS_DEFAULTS as Config,
   color: {
     include_state: true, default_color: "state",
     help: { state: "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished)." },
   },
-  placeholders: "Use {value} for the progress in %, and {remaining} for the time remaining.",
+  items: PROGRESS_ITEMS,
 };
 const edgeGiven = (c: Config): Config => (c.progress_edge && typeof c.progress_edge === "object" ? c.progress_edge : {});
 

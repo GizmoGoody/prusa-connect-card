@@ -45,11 +45,19 @@
     await wait(200);
     check("progress edge", !!fill(core) && fill(core).getAttribute("d").startsWith("M0 "), "along the top while printing");
     check("progress edge", !text(core), "no text by default");
-    const withText = addCard("CORE One, progress text", { progress_edge: { path: "full", text: { enabled: true, template: "{value}% · {remaining}" } } });
+    const withText = addCard("CORE One, progress text", { progress_edge: { path: "full", text: { enabled: true, content: ["remaining", "value"] } } });
     await wait(300);
-    check("progress edge", /^\d+% · \S/.test(text(withText)?.textContent ?? "") && text(withText).classList.contains("pb-outlined") && text(withText).classList.contains("placed"),
-      `the text, filled in, outlined, placed (${text(withText)?.textContent})`);
+    const items = (card) => [...(text(card)?.querySelectorAll(".pb-item") ?? [])].map((item) => item.textContent);
+    check("progress edge", items(withText).length === 2 && /^\d+%$/.test(items(withText)[1]) && text(withText).classList.contains("pb-outlined") && text(withText).classList.contains("placed"),
+      `the text's items in the order chosen, outlined, placed (${items(withText)})`);
+    check("progress edge", !text(withText).classList.contains("pb-stack") && getComputedStyle(text(withText)).flexDirection === "row", "the items in one row on the top or bottom edge");
     withText.closest("figure").remove();
+    const onRight = addCard("CORE One, progress text on the right", { progress_edge: { path: "right", text: { enabled: true, content: ["value", "remaining"] } } });
+    await wait(300);
+    check("progress edge", text(onRight).classList.contains("pb-stack") && text(onRight).classList.contains("pb-against-right")
+      && getComputedStyle(text(onRight)).flexDirection === "column" && /end$/.test(getComputedStyle(text(onRight)).alignItems),
+      `the items stacked against the right side (${text(onRight)?.className}, ${text(onRight) && getComputedStyle(text(onRight)).flexDirection}, ${text(onRight) && getComputedStyle(text(onRight)).alignItems})`);
+    onRight.closest("figure").remove();
     const idle = addCard("MK4S, idle", { entity: "sensor.workshop_mk4s_state" }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
     await wait(300);
     check("progress edge", !fill(idle), "hidden while the printer is idle (the default visibility)");
