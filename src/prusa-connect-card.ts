@@ -36,19 +36,22 @@ if (!customElements.get(CARD_TYPE)) {
   define(EDITOR_TYPE, PrusaConnectCardEditor);
 
   window.customCardFeatures = window.customCardFeatures || [];
-  window.customCardFeatures.push(...Object.values(FEATURES).map((feature) => ({
-    type: feature.type,
-    name: feature.pickerName,
-    isSupported: (hass: Parameters<typeof deviceOf>[0], context?: { entity_id?: string }) =>
-      isPrusa(hass, context?.entity_id) && feature.supports(deviceOf(hass, context?.entity_id), hass!),
-    configurable: true,
-  })));
+  window.customCardFeatures.push(
+    ...Object.values(FEATURES).map((feature) => ({
+      type: feature.type,
+      name: feature.pickerName,
+      isSupported: (hass: Parameters<typeof deviceOf>[0], context?: { entity_id?: string }) =>
+        isPrusa(hass, context?.entity_id) && feature.supports(deviceOf(hass, context?.entity_id), hass!),
+      configurable: true,
+    })),
+  );
 
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: CARD_TYPE,
     name: "Prusa Connect",
-    description: "A tile card for a printer in Prusa Connect: its state, a progress edge, status and connection badges, and an optional Prusa style.",
+    description:
+      "A tile card for a printer in Prusa Connect: its state, a progress edge, status and connection badges, and an optional Prusa style.",
     preview: true,
     documentationURL: "https://github.com/GizmoGoody/prusa-connect-card#configuration",
   });

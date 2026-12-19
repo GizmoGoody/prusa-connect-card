@@ -28,10 +28,15 @@ export interface Place {
  *   feature full width (the default), one column without it.
  * gap: the grid's row gap (px).
  */
-export function featurePlaces(items: PlaceItem[], gap: number, lastWide: boolean): { places: Place[]; rows: string[] } {
+export function featurePlaces(
+  items: PlaceItem[],
+  gap: number,
+  lastWide: boolean,
+): { places: Place[]; rows: string[] } {
   const places: Place[] = [];
   const gridRows: string[] = [];
-  let row = 1, col = 0;
+  let row = 1,
+    col = 0;
   const alone = (index: number) => {
     places[index] = { column: "1 / -1", row: places[index].row, columns: 1 };
   };

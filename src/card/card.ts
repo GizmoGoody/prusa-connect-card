@@ -16,16 +16,46 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
 import {
-  adopt, findAllDeep, findDeep, formatShortDuration, isOn, known, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant,
+  adopt,
+  findAllDeep,
+  findDeep,
+  formatShortDuration,
+  isOn,
+  known,
+  sameValues,
+  sheetOf,
+  StatesProvider,
+  type Config,
+  type HassEntity,
+  type HomeAssistant,
 } from "../ha";
-import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes, shortState } from "../printer/device";
+import {
+  changedFor,
+  deviceOf,
+  phaseNow,
+  printerStateSensors,
+  sensorAttributes,
+  shortState,
+} from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
 import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
-  badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
-  PROGRESS_STATES, progressOf, progressVisibility, viewChanges, viewOptions, VIEWS, type View,
+  badgeOptions,
+  CHANNEL_PAD,
+  checkConfig,
+  DEFAULT_FEATURES_POSITION,
+  featuresOptions,
+  innerTileConfig,
+  minimal,
+  PROGRESS_STATES,
+  progressOf,
+  progressVisibility,
+  viewChanges,
+  viewOptions,
+  VIEWS,
+  type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
@@ -49,8 +79,13 @@ interface Badge {
 }
 
 type Tile = HTMLElement & {
-  setConfig(config: Config): void; hass?: HomeAssistant; preview?: boolean; layout?: string;
-  config?: Config; updateComplete?: Promise<unknown>; getGridOptions?(): Config;
+  setConfig(config: Config): void;
+  hass?: HomeAssistant;
+  preview?: boolean;
+  layout?: string;
+  config?: Config;
+  updateComplete?: Promise<unknown>;
+  getGridOptions?(): Config;
 };
 
 // A print is under way from its start (printing, or paused) until it ends (see _followJob)
@@ -58,10 +93,15 @@ const JOB_STARTS = ["printing", "paused"];
 const JOB_ENDS = ["finished", "stopped", "idle", "ready"];
 
 /** The tile card's features and their position, to tell when they change. */
-const featuresKey = (config: Config): string => JSON.stringify([config.features_position, config.features ?? []]);
+const featuresKey = (config: Config): string =>
+  JSON.stringify([config.features_position, config.features ?? []]);
 
 /** Home Assistant's states with one state object in place of the entity's, without copying the others. */
-function statesWith(states: Record<string, HassEntity>, entityId: string, stateObj: HassEntity): Record<string, HassEntity> {
+function statesWith(
+  states: Record<string, HassEntity>,
+  entityId: string,
+  stateObj: HassEntity,
+): Record<string, HassEntity> {
   return new Proxy(states, {
     get: (target, key, receiver) => (key === entityId ? stateObj : Reflect.get(target, key, receiver)),
     getOwnPropertyDescriptor: (target, key) => {
@@ -84,7 +124,9 @@ export class PrusaConnectCard extends LitElement {
   private _storedElapsed?: number;
   private _phaseNow?: string;
   // The progress edge, over the card
-  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".clip.over"));
+  private _progress = new ProgressBorder(this, () =>
+    this.renderRoot.querySelector<HTMLElement>(".clip.over"),
+  );
   private _preview?: boolean;
   private _layoutValue?: string;
   private _tapAt?: { x: number; y: number };
@@ -123,7 +165,9 @@ export class PrusaConnectCard extends LitElement {
     const entity = printerStateSensors(hass)[0];
     if (!entity) return { entity: "" };
     const device = deviceOf(hass, entity);
-    const features = [PrusaPrint, PrusaTemperatures].filter((f) => f.supports(device, hass)).map((f) => ({ type: `custom:${f.type}` }));
+    const features = [PrusaPrint, PrusaTemperatures]
+      .filter((f) => f.supports(device, hass))
+      .map((f) => ({ type: `custom:${f.type}` }));
     return minimal({ entity, ...(features.length ? { features } : {}) }, hass);
   }
 
@@ -135,7 +179,7 @@ export class PrusaConnectCard extends LitElement {
   setConfig(config: Config): void {
     checkConfig(config);
     this._config = config;
-    this._view = this._preview ? PREVIEW_OPEN.get(config.entity) ?? "expanded" : this._loadView();
+    this._view = this._preview ? (PREVIEW_OPEN.get(config.entity) ?? "expanded") : this._loadView();
     // Whether a print was under way when the card was left, so a print that started or ended since is followed (see _followJob)
     const stored = this._stored();
     this._job = stored.job;
@@ -168,7 +212,12 @@ export class PrusaConnectCard extends LitElement {
   private _innerConfig(): Config {
     const c = this._config!;
     const device = this._hass ? deviceOf(this._hass, c.entity) : undefined;
-    return innerTileConfig(c, this._shown, this._job === true, (feature) => !device || fitsBesideTitle(feature, device));
+    return innerTileConfig(
+      c,
+      this._shown,
+      this._job === true,
+      (feature) => !device || fitsBesideTitle(feature, device),
+    );
   }
 
   /**
@@ -244,7 +293,7 @@ export class PrusaConnectCard extends LitElement {
     if (this._tile) this._tile.preview = value;
     if (!this._config || !value === !was) return;
     this.requestUpdate();
-    this._setView(value ? PREVIEW_OPEN.get(this._config.entity) ?? "expanded" : this._loadView(), false);
+    this._setView(value ? (PREVIEW_OPEN.get(this._config.entity) ?? "expanded") : this._loadView(), false);
   }
 
   get preview(): boolean {
@@ -261,7 +310,7 @@ export class PrusaConnectCard extends LitElement {
   }
 
   getCardSize(): number {
-    const features: Config[] = this._config ? this._innerConfig().features ?? [] : [];
+    const features: Config[] = this._config ? (this._innerConfig().features ?? []) : [];
     const rows = features.reduce((sum, f) => sum + (TALL_FEATURES[f?.type] !== undefined ? 5 : 1), 0);
     return 1 + rows;
   }
@@ -312,7 +361,10 @@ export class PrusaConnectCard extends LitElement {
     if (!this._config) return;
     try {
       const view = this._preview ? this._stored().view : this._view;
-      window.localStorage.setItem(this._storageKey, JSON.stringify({ view, job: this._job, elapsed: this._elapsed }));
+      window.localStorage.setItem(
+        this._storageKey,
+        JSON.stringify({ view, job: this._job, elapsed: this._elapsed }),
+      );
       this._storedElapsed = this._elapsed;
     } catch {
       // Storage can be unavailable (private windows); the card still works
@@ -352,13 +404,28 @@ export class PrusaConnectCard extends LitElement {
    */
   private _followJob(phase: string, elapsed?: number): void {
     let was = this._job;
-    if (was && phase === "printing" && elapsed !== undefined && this._elapsed !== undefined && elapsed < this._elapsed - 0.5) was = false;
+    if (
+      was &&
+      phase === "printing" &&
+      elapsed !== undefined &&
+      this._elapsed !== undefined &&
+      elapsed < this._elapsed - 0.5
+    )
+      was = false;
     const job = JOB_STARTS.includes(phase) ? true : JOB_ENDS.includes(phase) ? false : was;
-    const nextElapsed = job ? (phase === "printing" && elapsed !== undefined ? Math.max(elapsed, was === job ? this._elapsed ?? 0 : 0) : this._elapsed) : undefined;
+    const nextElapsed = job
+      ? phase === "printing" && elapsed !== undefined
+        ? Math.max(elapsed, was === job ? (this._elapsed ?? 0) : 0)
+        : this._elapsed
+      : undefined;
     if (job === this._job && was === this._job) {
       // The same print: its elapsed time is remembered as it grows (each minute at most)
       this._elapsed = nextElapsed;
-      if (nextElapsed !== undefined && (this._storedElapsed === undefined || nextElapsed >= this._storedElapsed + 1)) this._store();
+      if (
+        nextElapsed !== undefined &&
+        (this._storedElapsed === undefined || nextElapsed >= this._storedElapsed + 1)
+      )
+        this._store();
       return;
     }
     this._job = job;
@@ -408,9 +475,20 @@ export class PrusaConnectCard extends LitElement {
     if (this._shown !== this._view) return;
     if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
     const view = this._view;
-    const to: View = gesture === "compact" ? (view === "compact" ? "collapsed" : "compact")
-      : gesture === "expanded" ? (view === "expanded" ? "collapsed" : "expanded")
-        : view === "collapsed" ? "compact" : view === "compact" ? "expanded" : "collapsed";
+    const to: View =
+      gesture === "compact"
+        ? view === "compact"
+          ? "collapsed"
+          : "compact"
+        : gesture === "expanded"
+          ? view === "expanded"
+            ? "collapsed"
+            : "expanded"
+          : view === "collapsed"
+            ? "compact"
+            : view === "compact"
+              ? "expanded"
+              : "collapsed";
     this._setView(to);
   };
 
@@ -446,20 +524,30 @@ export class PrusaConnectCard extends LitElement {
     tile.toggleAttribute("prusa-state-color", !own);
     tile.style.setProperty("--prusa-state-color", PRINTER_STATES[phase].color);
     const root = tile.shadowRoot;
-    if (root && !adopt(root, (stateSheet ??= sheetOf(STATE_SHEET)))) console.warn("Prusa Connect card: could not color the state's icon");
+    if (root && !adopt(root, (stateSheet ??= sheetOf(STATE_SHEET))))
+      console.warn("Prusa Connect card: could not color the state's icon");
   }
 
   /** What the status badge shows, or undefined: the first of the chosen statuses that applies. */
   private _statusBadge(): Badge | undefined {
-    const hass = this._hass!, c = this._config!;
+    const hass = this._hass!,
+      c = this._config!;
     const chosen: string[] = Array.isArray(badgeOptions(c).status) ? badgeOptions(c).status : [];
     const device = deviceOf(hass, c.entity);
-    const active = device.tools.length > 1 && JOB_PHASES.includes(this._phaseNow ?? "")
-      ? device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]])) : undefined;
+    const active =
+      device.tools.length > 1 && JOB_PHASES.includes(this._phaseNow ?? "")
+        ? device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]]))
+        : undefined;
     const server = hass.states[device.roles.server];
     const options: Record<string, Badge | undefined> = {
-      active_tool: active !== undefined ? { text: String(active), color: ENABLED, label: `Active tool: ${active}` } : undefined,
-      server_update: server?.state === "on" ? { icon: "mdi:arrow-up-bold", color: ENABLED, label: "Prusa Connect update available" } : undefined,
+      active_tool:
+        active !== undefined
+          ? { text: String(active), color: ENABLED, label: `Active tool: ${active}` }
+          : undefined,
+      server_update:
+        server?.state === "on"
+          ? { icon: "mdi:arrow-up-bold", color: ENABLED, label: "Prusa Connect update available" }
+          : undefined,
     };
     return chosen.map((option) => options[option]).find(Boolean);
   }
@@ -470,10 +558,12 @@ export class PrusaConnectCard extends LitElement {
    * connected, in the enabled color.
    */
   private _connectionBadge(): Badge | undefined {
-    const hass = this._hass!, c = this._config!;
+    const hass = this._hass!,
+      c = this._config!;
     const device = deviceOf(hass, c.entity);
     const state = hass.states[device.roles.state];
-    if (!state || state.state === "unavailable") return { icon: "mdi:close-thick", color: "#616161", label: "Unavailable" };
+    if (!state || state.state === "unavailable")
+      return { icon: "mdi:close-thick", color: "#616161", label: "Unavailable" };
     if (badgeOptions(c).connection === false) return undefined;
     const connected = hass.states[device.roles.connected];
     if (!known(connected)) return undefined;
@@ -483,9 +573,20 @@ export class PrusaConnectCard extends LitElement {
   }
 
   private _badge(kind: string, badge?: Badge): TemplateResult {
-    return html`<span class="badge ${kind} ${badge ? "on" : ""}" role="img" title=${badge?.label ?? ""} aria-label=${badge?.label ?? nothing}
-      style=${styleMap({ background: badge?.color })}><ha-state-icon aria-hidden="true" ?hidden=${!badge?.icon} .icon=${badge?.icon}
-      .hass=${this._hass}></ha-state-icon><span class="text">${badge?.text ?? ""}</span></span>`;
+    return html`<span
+      class="badge ${kind} ${badge ? "on" : ""}"
+      role="img"
+      title=${badge?.label ?? ""}
+      aria-label=${badge?.label ?? nothing}
+      style=${styleMap({ background: badge?.color })}
+      ><ha-state-icon
+        aria-hidden="true"
+        ?hidden=${!badge?.icon}
+        .icon=${badge?.icon}
+        .hass=${this._hass}
+      ></ha-state-icon
+      ><span class="text">${badge?.text ?? ""}</span></span
+    >`;
   }
 
   /**
@@ -494,24 +595,39 @@ export class PrusaConnectCard extends LitElement {
    * (PREVIEW_PRINT), so the edge's options can be seen, as Home Assistant shows a hidden card while editing.
    */
   private _edge(): ProgressDraw | undefined {
-    const c = this._config, hass = this._hass, phase = this._phaseNow;
+    const c = this._config,
+      hass = this._hass,
+      phase = this._phaseNow;
     if (!c || !hass || !phase) return undefined;
     const options = progressOf(c);
     if (this._preview && phase !== "finished" && !PROGRESS_STATES.includes(phase)) {
       const color = barColor(options, PREVIEW_PRINT.percent, PRINTER_STATES.printing.color);
-      return { options, percent: PREVIEW_PRINT.percent, color, text: { remaining: formatShortDuration(hass, PREVIEW_PRINT.remaining) ?? "" } };
+      return {
+        options,
+        percent: PREVIEW_PRINT.percent,
+        color,
+        text: { remaining: formatShortDuration(hass, PREVIEW_PRINT.remaining) ?? "" },
+      };
     }
     const device = deviceOf(hass, c.entity);
     const raw = Number(hass.states[device.roles.progress]?.state);
-    const percent = phase === "finished" ? 100 : Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : undefined;
+    const percent =
+      phase === "finished" ? 100 : Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : undefined;
     const color = barColor(options, percent, PRINTER_STATES[phase].color);
     const remaining = hass.states[device.roles.time_remaining];
-    return { options, percent, color, text: { remaining: remaining && known(remaining) ? shortState(hass, remaining) : "" } };
+    return {
+      options,
+      percent,
+      color,
+      text: { remaining: remaining && known(remaining) ? shortState(hass, remaining) : "" },
+    };
   }
 
   /** The style's look now (see lookOf), or undefined for none. */
   private get _look(): Look | undefined {
-    return this._config && this._hass ? lookOf(styleOptions(this._config, this._hass), this._hass) : undefined;
+    return this._config && this._hass
+      ? lookOf(styleOptions(this._config, this._hass), this._hass)
+      : undefined;
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -525,16 +641,30 @@ export class PrusaConnectCard extends LitElement {
     this._progress.watch(progressVisibility(c, this._hass), this._hass, !!this._preview);
     const ready = !!this._hass;
     const frame: Record<string, string | undefined> = {
-      "--prusa-body": look?.body, "--prusa-glass": door?.glass, "--prusa-edge": door?.edge,
+      "--prusa-body": look?.body,
+      "--prusa-glass": door?.glass,
+      "--prusa-edge": door?.edge,
       // A number field is a pane of the door's glass (see the features' styles)
-      "--prusa-field": door && "var(--prusa-glass)", "--prusa-field-opacity": door && "1",
-      "--prusa-field-text": door?.ink, "--prusa-field-edge": door && "var(--prusa-edge)",
+      "--prusa-field": door && "var(--prusa-glass)",
+      "--prusa-field-opacity": door && "1",
+      "--prusa-field-text": door?.ink,
+      "--prusa-field-edge": door && "var(--prusa-edge)",
     };
-    return html`<div class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}" style=${styleMap(frame)}
-      @pointerdown=${this._pointerDown} @ll-custom=${this._gesture}>
-      <div class="clip under"><div id="body"></div><div id="door" data-bar=${bar?.[1] ?? nothing}
-        style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}></div
-      ><div id="areas"></div></div>
+    return html`<div
+      class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
+      style=${styleMap(frame)}
+      @pointerdown=${this._pointerDown}
+      @ll-custom=${this._gesture}
+    >
+      <div class="clip under">
+        <div id="body"></div>
+        <div
+          id="door"
+          data-bar=${bar?.[1] ?? nothing}
+          style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}
+        ></div>
+        <div id="areas"></div>
+      </div>
       ${this._tile ?? nothing}
       <div class="clip over">${this._progress.render(edge)}</div>
       ${this._badge("status", ready ? this._statusBadge() : undefined)}
@@ -584,8 +714,11 @@ export class PrusaConnectCard extends LitElement {
    * (see featurePlaces), only when the card's options call for it.
    */
   private _placeFeatures(): void {
-    const group = findAllDeep(this._tile?.shadowRoot, 'hui-card-features[slot="features"]')[0] as HTMLElement | undefined;
-    const all = [...(group?.shadowRoot?.querySelectorAll<HTMLElement & { feature?: Config }>("hui-card-feature") ?? [])];
+    const group = findAllDeep(this._tile?.shadowRoot, 'hui-card-features[slot="features"]')[0] as
+      HTMLElement | undefined;
+    const all = [
+      ...(group?.shadowRoot?.querySelectorAll<HTMLElement & { feature?: Config }>("hui-card-feature") ?? []),
+    ];
     // A feature that shows nothing (none of its controls are offered) takes no place
     const items = all.filter((item) => item.style.display !== "none");
     const c = this._config!;
@@ -597,20 +730,34 @@ export class PrusaConnectCard extends LitElement {
     const placed = inline && items.length > 0 && (below || !lastWide || items.some(tall));
     const gap = placed && group ? parseFloat(getComputedStyle(group).rowGap) || 0 : 0;
     const { places, rows } = placed
-      ? featurePlaces(items.map((item) => ({
-        tall: tall(item), full: tall(item) && (item.feature!.full_width ?? TALL_FEATURES[item.feature!.type]) !== false, height: item.offsetHeight,
-      })), gap, lastWide)
+      ? featurePlaces(
+          items.map((item) => ({
+            tall: tall(item),
+            full: tall(item) && (item.feature!.full_width ?? TALL_FEATURES[item.feature!.type]) !== false,
+            height: item.offsetHeight,
+          })),
+          gap,
+          lastWide,
+        )
       : { places: [], rows: [] };
     const key = JSON.stringify([places, rows, all.map((item) => items.includes(item))]);
     this._matchLines(items);
     // A feature drawn again by the tile card is placed again, even where the places are the same
-    if (group === this._placedGroup && key === this._placedKey && items.every((item) => item.hasAttribute(PLACED))) return;
+    if (
+      group === this._placedGroup &&
+      key === this._placedKey &&
+      items.every((item) => item.hasAttribute(PLACED))
+    )
+      return;
     clearTimeout(this._placeTimer);
     this._placeTimer = setTimeout(() => {
       this._placedGroup = group;
       this._placedKey = key;
       if (!group) return;
-      group.style.gridTemplateColumns = places.some((p) => p.columns === 2) && group.getAttribute("columns") !== "2" ? "repeat(2, minmax(0, 1fr))" : "";
+      group.style.gridTemplateColumns =
+        places.some((p) => p.columns === 2) && group.getAttribute("columns") !== "2"
+          ? "repeat(2, minmax(0, 1fr))"
+          : "";
       group.style.gridTemplateRows = rows.includes("1fr") ? rows.join(" ") : "";
       all.forEach((item) => {
         const place = places[items.indexOf(item)];
@@ -633,12 +780,17 @@ export class PrusaConnectCard extends LitElement {
    * of keys wraps onto as many, or its rows grow to fill (see fitRow).
    */
   private _matchLines(items: HTMLElement[]): void {
-    const roots = items.map((item) => item.shadowRoot?.querySelector(FEATURE_TAGS.join(","))?.shadowRoot ?? undefined);
+    const roots = items.map(
+      (item) => item.shadowRoot?.querySelector(FEATURE_TAGS.join(","))?.shadowRoot ?? undefined,
+    );
     const own = roots.map((root) => (root ? linesOf(root) : 0));
-    const beside = (a: HTMLElement, b: HTMLElement) => a !== b && a.offsetTop === b.offsetTop && a.offsetLeft !== b.offsetLeft;
+    const beside = (a: HTMLElement, b: HTMLElement) =>
+      a !== b && a.offsetTop === b.offsetTop && a.offsetLeft !== b.offsetLeft;
     items.forEach((item, i) => {
       const rows = [...(roots[i]?.querySelectorAll<HTMLElement>(".row") ?? [])];
-      const most = rows.length ? Math.max(0, ...items.map((other, j) => (beside(item, other) ? own[j] : 0))) : 0;
+      const most = rows.length
+        ? Math.max(0, ...items.map((other, j) => (beside(item, other) ? own[j] : 0)))
+        : 0;
       const value = most > own[i] ? `${most}` : "";
       if (item.style.getPropertyValue("--prusa-lines") === value) return;
       if (value) item.style.setProperty("--prusa-lines", value);
@@ -661,7 +813,8 @@ export class PrusaConnectCard extends LitElement {
         margin-top: calc(var(--ha-card-feature-gap, 12px) - var(--prusa-window-margin, 0px) - var(--prusa-channel-pad, 0px));
       }
       ${door ? `ha-tile-info { ${door.text}; }` : ""}`);
-    if (!adopt(root, this._doorSheet)) console.warn("Prusa Connect card: could not style the title on the door");
+    if (!adopt(root, this._doorSheet))
+      console.warn("Prusa Connect card: could not style the title on the door");
   }
 
   /** A box in the card's own pixels (the card can be scaled in the editor). */
@@ -671,7 +824,12 @@ export class PrusaConnectCard extends LitElement {
     const scale = origin.width / frame.offsetWidth || 1;
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    return { x: (r.left - origin.left) / scale, y: (r.top - origin.top) / scale, w: r.width / scale, h: r.height / scale };
+    return {
+      x: (r.left - origin.left) / scale,
+      y: (r.top - origin.top) / scale,
+      w: r.width / scale,
+      h: r.height / scale,
+    };
   }
 
   /** The tile card's title row: its height (one row) and the middle of its icon, in the card's own pixels. */
@@ -687,17 +845,25 @@ export class PrusaConnectCard extends LitElement {
 
   /** The door covers the title row (and any feature beside it), 4 px inside its edges. */
   private _drawDoor(): void {
-    const frame = this._frame!, door = this.renderRoot.querySelector<HTMLElement>("#door");
+    const frame = this._frame!,
+      door = this.renderRoot.querySelector<HTMLElement>("#door");
     if (!this._look?.door || !door) return;
-    const W = frame.offsetWidth, H = frame.offsetHeight;
+    const W = frame.offsetWidth,
+      H = frame.offsetHeight;
     if (!W || !H) return;
-    let top = WINDOW_MARGIN, bottom = H - WINDOW_MARGIN;
+    let top = WINDOW_MARGIN,
+      bottom = H - WINDOW_MARGIN;
     const row = this._titleRow();
     if (row) {
       top = Math.max(WINDOW_MARGIN, row.middle - row.height / 2 + WINDOW_MARGIN);
       bottom = Math.min(H - WINDOW_MARGIN, row.middle + row.height / 2 - WINDOW_MARGIN);
     }
-    Object.assign(door.style, { left: `${WINDOW_MARGIN}px`, top: `${top}px`, width: `${W - 2 * WINDOW_MARGIN}px`, height: `${Math.max(0, bottom - top)}px` });
+    Object.assign(door.style, {
+      left: `${WINDOW_MARGIN}px`,
+      top: `${top}px`,
+      width: `${W - 2 * WINDOW_MARGIN}px`,
+      height: `${Math.max(0, bottom - top)}px`,
+    });
   }
 
   /** The card's corners: the theme's, but never rounder than half the title row. */
@@ -707,7 +873,8 @@ export class PrusaConnectCard extends LitElement {
     frame.style.removeProperty("--ha-card-border-radius");
     if (!row) return;
     const themed = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
-    if (Number.isFinite(themed) && themed > row.height / 2) frame.style.setProperty("--ha-card-border-radius", `${row.height / 2}px`);
+    if (Number.isFinite(themed) && themed > row.height / 2)
+      frame.style.setProperty("--ha-card-border-radius", `${row.height / 2}px`);
   }
 
   /**
@@ -725,12 +892,18 @@ export class PrusaConnectCard extends LitElement {
       const inner: ParentNode = wrap.shadowRoot ?? wrap;
       const ours = findDeep(inner, FEATURE_TAGS.join(", "));
       this._watchAdded(ours?.shadowRoot);
-      const keys = ours ? [...(ours.shadowRoot?.querySelectorAll(".key, .shot, .slide:not([hidden]), .field, ha-tile-icon, .graph") ?? [])]
-        .filter((el) => !el.closest("[data-dropped]")) : [];
+      const keys = ours
+        ? [
+            ...(ours.shadowRoot?.querySelectorAll(
+              ".key, .shot, .slide:not([hidden]), .field, ha-tile-icon, .graph",
+            ) ?? []),
+          ].filter((el) => !el.closest("[data-dropped]"))
+        : [];
       const element = [...inner.children].find((child) => child.tagName !== "STYLE");
       for (const key of keys.length ? keys : element ? [element] : []) {
         const b = this._box(key);
-        if (b) areas.push({ ...b, radius: key.localName === "ha-tile-icon" ? b.h / 2 : featureRadius(key, b.h) });
+        if (b)
+          areas.push({ ...b, radius: key.localName === "ha-tile-icon" ? b.h / 2 : featureRadius(key, b.h) });
       }
     }
     this._watchAdded(root);
@@ -751,7 +924,8 @@ export class PrusaConnectCard extends LitElement {
 
   // Console: this card's buttons become keys
   private _styleControls(keys: boolean): void {
-    for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", "))) el.toggleAttribute("prusa-console", keys);
+    for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", ")))
+      el.toggleAttribute("prusa-console", keys);
   }
 
   // Draw again when elements are added in the tile card (features render late)
@@ -781,18 +955,30 @@ export class PrusaConnectCard extends LitElement {
     } else {
       const pad = CHANNEL_PAD[style];
       const areas = this._featureAreas().map((b) => ({
-        x: b.x - pad, y: b.y - pad, w: b.w + 2 * pad, h: b.h + 2 * pad, radius: Math.min(b.radius + pad, (b.h + 2 * pad) / 2),
+        x: b.x - pad,
+        y: b.y - pad,
+        w: b.w + 2 * pad,
+        h: b.h + 2 * pad,
+        radius: Math.min(b.radius + pad, (b.h + 2 * pad) / 2),
       }));
       const key = style + JSON.stringify(areas.map((a) => [a.x, a.y, a.w, a.h, a.radius].map(Math.round)));
       if (key !== this._areasKey) {
         this._areasKey = key;
         box.style.setProperty("--flat", this._look?.flat ?? "transparent");
-        box.replaceChildren(...areas.map((a) => {
-          const el = document.createElement("div");
-          el.className = `area ${style}`;
-          Object.assign(el.style, { left: `${a.x}px`, top: `${a.y}px`, width: `${a.w}px`, height: `${a.h}px`, borderRadius: `${a.radius}px` });
-          return el;
-        }));
+        box.replaceChildren(
+          ...areas.map((a) => {
+            const el = document.createElement("div");
+            el.className = `area ${style}`;
+            Object.assign(el.style, {
+              left: `${a.x}px`,
+              top: `${a.y}px`,
+              width: `${a.w}px`,
+              height: `${a.h}px`,
+              borderRadius: `${a.radius}px`,
+            });
+            return el;
+          }),
+        );
       }
     }
     // The tile card can move its features without changing size: check again for about a second
@@ -827,11 +1013,13 @@ export class PrusaConnectCard extends LitElement {
       return;
     }
     const frame = this._frame!;
-    const outer = frame.getBoundingClientRect(), box = icon.getBoundingClientRect();
+    const outer = frame.getBoundingClientRect(),
+      box = icon.getBoundingClientRect();
     if (!box.width) return;
     const scale = outer.width / frame.offsetWidth || 1;
     const r = box.width / 2 / scale;
-    const cx = (box.left - outer.left) / scale + r, cy = (box.top - outer.top) / scale + r;
+    const cx = (box.left - outer.left) / scale + r,
+      cy = (box.top - outer.top) / scale + r;
     const ring = r * BADGE_RING * 0.7071;
     for (const badge of badges) {
       badge.style.left = `${cx + ring}px`;

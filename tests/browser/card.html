@@ -1,9 +1,20 @@
 <!doctype html>
-<meta charset="utf-8">
+<meta charset="utf-8" />
 <title>Prusa Connect card: the card</title>
 <style>
-  body { margin: 0; padding: 16px; background: #111; color: #ddd; font: 13px Roboto, "Segoe UI", sans-serif; }
-  pre { white-space: pre-wrap; }
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #111;
+    color: #ddd;
+    font:
+      13px Roboto,
+      "Segoe UI",
+      sans-serif;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
 </style>
 <script src="stand-ins.js"></script>
 <script src="load.js"></script>
@@ -16,162 +27,360 @@
   const door = (card) => card.shadowRoot.getElementById("door");
   // A tap on the title row, as the tile card sends its fire-dom-event action
   // A tap, double tap or hold on the card: the tile card's action for it, which the card set
-  const tap = (card, gesture = "tap") => tileOf(card).dispatchEvent(new CustomEvent("ll-custom", { bubbles: true, composed: true, detail: tileOf(card).config[`${gesture}_action`] }));
+  const tap = (card, gesture = "tap") =>
+    tileOf(card).dispatchEvent(
+      new CustomEvent("ll-custom", {
+        bubbles: true,
+        composed: true,
+        detail: tileOf(card).config[`${gesture}_action`],
+      }),
+    );
 
   runChecks(async () => {
-    try { localStorage.clear(); } catch (err) { /* no storage */ }
+    try {
+      localStorage.clear();
+    } catch (err) {
+      /* no storage */
+    }
 
     // The tile card inside: the printer's name, its state, progress and time remaining
-    const core = addCard("CORE One, printing", { features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] });
+    const core = addCard("CORE One, printing", {
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }],
+    });
     await wait(100);
     const tile = tileOf(core);
     check("tile", tile?.config.name?.type === "device", "the printer's name (its device's)");
-    check("tile", tile?.config.state_content.join() === "state,progress,time_remaining", `state, progress and time remaining (${tile?.config.state_content})`);
+    check(
+      "tile",
+      tile?.config.state_content.join() === "state,progress,time_remaining",
+      `state, progress and time remaining (${tile?.config.state_content})`,
+    );
     check("tile", tile?.config.features_position === "inline", "features inline by default");
-    check("tile", tile?.getAttribute("prusa-phase") === "printing", "the state's color follows the printer's state");
-    check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.icon === "mdi:printer-3d-nozzle"
-      || !!tile?.hass.states["sensor.office_core_one_state"].attributes.icon, `the state's icon (${tile?.hass.states["sensor.office_core_one_state"].attributes.icon})`);
-    check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.progress !== undefined,
-      "the printer's sensors as the state's attributes, for the state content");
-    check("tile", tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool === "Tool 1",
-      `the active tool, for the state content (${tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool})`);
-    const xlTool = addCard("XL, active tool", { entity: "sensor.garage_xl_state", state_content: ["state", "active_tool"] });
+    check(
+      "tile",
+      tile?.getAttribute("prusa-phase") === "printing",
+      "the state's color follows the printer's state",
+    );
+    check(
+      "tile",
+      tile?.hass.states["sensor.office_core_one_state"].attributes.icon === "mdi:printer-3d-nozzle" ||
+        !!tile?.hass.states["sensor.office_core_one_state"].attributes.icon,
+      `the state's icon (${tile?.hass.states["sensor.office_core_one_state"].attributes.icon})`,
+    );
+    check(
+      "tile",
+      tile?.hass.states["sensor.office_core_one_state"].attributes.progress !== undefined,
+      "the printer's sensors as the state's attributes, for the state content",
+    );
+    check(
+      "tile",
+      tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool === "Tool 1",
+      `the active tool, for the state content (${tile?.hass.states["sensor.office_core_one_state"].attributes.active_tool})`,
+    );
+    const xlTool = addCard("XL, active tool", {
+      entity: "sensor.garage_xl_state",
+      state_content: ["state", "active_tool"],
+    });
     await wait(100);
-    check("tile", tileOf(xlTool).hass.states["sensor.garage_xl_state"].attributes.active_tool === "Tool 2", "the XL's active tool: the second");
+    check(
+      "tile",
+      tileOf(xlTool).hass.states["sensor.garage_xl_state"].attributes.active_tool === "Tool 2",
+      "the XL's active tool: the second",
+    );
     xlTool.closest("figure").remove();
     // The progress edge (the shared progress bar): along the top while printing, no text by default
     const fill = (card) => card.shadowRoot.querySelector(".clip.over .pb-fill path");
     const text = (card) => card.shadowRoot.querySelector(".clip.over .pb-text");
     await wait(200);
-    check("progress edge", !!fill(core) && fill(core).getAttribute("d").startsWith("M0 "), "along the top while printing");
+    check(
+      "progress edge",
+      !!fill(core) && fill(core).getAttribute("d").startsWith("M0 "),
+      "along the top while printing",
+    );
     check("progress edge", !text(core), "no text by default");
-    const withText = addCard("CORE One, progress text", { progress_edge: { path: "full", text: { enabled: true, content: ["remaining", "value"] } } });
+    const withText = addCard("CORE One, progress text", {
+      progress_edge: { path: "full", text: { enabled: true, content: ["remaining", "value"] } },
+    });
     await wait(300);
-    const items = (card) => [...(text(card)?.querySelectorAll(".pb-item") ?? [])].map((item) => item.textContent);
-    check("progress edge", items(withText).length === 2 && /^\d+%$/.test(items(withText)[1]) && text(withText).classList.contains("pb-outlined") && text(withText).classList.contains("placed"),
-      `the text's items in the order chosen, outlined, placed (${items(withText)})`);
-    check("progress edge", !text(withText).classList.contains("pb-stack") && getComputedStyle(text(withText)).flexDirection === "row", "the items in one row on the top or bottom edge");
+    const items = (card) =>
+      [...(text(card)?.querySelectorAll(".pb-item") ?? [])].map((item) => item.textContent);
+    check(
+      "progress edge",
+      items(withText).length === 2 &&
+        /^\d+%$/.test(items(withText)[1]) &&
+        text(withText).classList.contains("pb-outlined") &&
+        text(withText).classList.contains("placed"),
+      `the text's items in the order chosen, outlined, placed (${items(withText)})`,
+    );
+    check(
+      "progress edge",
+      !text(withText).classList.contains("pb-stack") &&
+        getComputedStyle(text(withText)).flexDirection === "row",
+      "the items in one row on the top or bottom edge",
+    );
     withText.closest("figure").remove();
-    const onRight = addCard("CORE One, progress text on the right", { progress_edge: { path: "right", text: { enabled: true, content: ["value", "remaining"] } } });
+    const onRight = addCard("CORE One, progress text on the right", {
+      progress_edge: { path: "right", text: { enabled: true, content: ["value", "remaining"] } },
+    });
     await wait(300);
-    check("progress edge", text(onRight).classList.contains("pb-stack") && text(onRight).classList.contains("pb-against-right")
-      && getComputedStyle(text(onRight)).flexDirection === "column" && /end$/.test(getComputedStyle(text(onRight)).alignItems),
-      `the items stacked against the right side (${text(onRight)?.className}, ${text(onRight) && getComputedStyle(text(onRight)).flexDirection}, ${text(onRight) && getComputedStyle(text(onRight)).alignItems})`);
+    check(
+      "progress edge",
+      text(onRight).classList.contains("pb-stack") &&
+        text(onRight).classList.contains("pb-against-right") &&
+        getComputedStyle(text(onRight)).flexDirection === "column" &&
+        /end$/.test(getComputedStyle(text(onRight)).alignItems),
+      `the items stacked against the right side (${text(onRight)?.className}, ${text(onRight) && getComputedStyle(text(onRight)).flexDirection}, ${text(onRight) && getComputedStyle(text(onRight)).alignItems})`,
+    );
     onRight.closest("figure").remove();
-    const idle = addCard("MK4S, idle", { entity: "sensor.workshop_mk4s_state" }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    const idle = addCard(
+      "MK4S, idle",
+      { entity: "sensor.workshop_mk4s_state" },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) },
+    );
     await wait(300);
     check("progress edge", !fill(idle), "hidden while the printer is idle (the default visibility)");
     idle.closest("figure").remove();
-    const always = addCard("MK4S, idle, always", { entity: "sensor.workshop_mk4s_state", progress_edge: { visibility: [] } }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    const always = addCard(
+      "MK4S, idle, always",
+      { entity: "sensor.workshop_mk4s_state", progress_edge: { visibility: [] } },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) },
+    );
     await wait(300);
-    check("progress edge", !!always.shadowRoot.querySelector(".clip.over .pb"), "shown while idle with no visibility conditions");
+    check(
+      "progress edge",
+      !!always.shadowRoot.querySelector(".clip.over .pb"),
+      "shown while idle with no visibility conditions",
+    );
     always.closest("figure").remove();
-    const editing = addCard("MK4S, idle, editing", { entity: "sensor.workshop_mk4s_state", progress_edge: { text: { enabled: true } } }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    const editing = addCard(
+      "MK4S, idle, editing",
+      { entity: "sensor.workshop_mk4s_state", progress_edge: { text: { enabled: true } } },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) },
+    );
     editing.preview = true;
     await wait(300);
-    check("progress edge", !!fill(editing) && text(editing)?.textContent.trim() === "75%", `shown while editing, with a sample print at 75% (${text(editing)?.textContent})`);
+    check(
+      "progress edge",
+      !!fill(editing) && text(editing)?.textContent.trim() === "75%",
+      `shown while editing, with a sample print at 75% (${text(editing)?.textContent})`,
+    );
     editing.preview = false;
     await wait(300);
     check("progress edge", !fill(editing), "hidden again when editing ends (the default visibility)");
     editing.closest("figure").remove();
     // These cards left the MK4S's view in this browser's storage
-    try { localStorage.removeItem("prusa-connect-card:sensor.workshop_mk4s_state"); } catch (err) { /* no storage */ }
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.workshop_mk4s_state");
+    } catch (err) {
+      /* no storage */
+    }
 
     // Features in title row: off by default, the title row shows only the title and every feature sits below it
-    const plain = addDefaultCard("CORE One, title row off", { entity: "sensor.office_core_one_state", views: { card_load: "expanded" },
-      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] });
+    const plain = addDefaultCard("CORE One, title row off", {
+      entity: "sensor.office_core_one_state",
+      views: { card_load: "expanded" },
+      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }],
+    });
     await wait(100);
-    check("title row", tileOf(plain).config.features_position === "bottom" && tileOf(plain).config.features.length === 2,
-      `off by default: every feature below the title (${tileOf(plain).config.features_position})`);
+    check(
+      "title row",
+      tileOf(plain).config.features_position === "bottom" && tileOf(plain).config.features.length === 2,
+      `off by default: every feature below the title (${tileOf(plain).config.features_position})`,
+    );
     tap(plain, "double_tap");
     await wait(50);
     check("title row", tileOf(plain).config.features.length === 0, "collapsed, only the title row");
     plain.closest("figure").remove();
     const grid = core.getGridOptions();
-    check("size", grid.columns === 12 && grid.rows === "auto", `recommended size: the full width, fit to content (${JSON.stringify(grid)})`);
+    check(
+      "size",
+      grid.columns === 12 && grid.rows === "auto",
+      `recommended size: the full width, fit to content (${JSON.stringify(grid)})`,
+    );
 
     // A double tap shows or hides every feature below the title
-    check("collapse", tile.config.features.length === 2, "expanded when the card loads (as set): both features");
+    check(
+      "collapse",
+      tile.config.features.length === 2,
+      "expanded when the card loads (as set): both features",
+    );
     tap(core, "double_tap");
     await wait(50);
-    check("collapse", tileOf(core).config.features.length === 1, "a double tap collapses to the first feature (inline)");
+    check(
+      "collapse",
+      tileOf(core).config.features.length === 1,
+      "a double tap collapses to the first feature (inline)",
+    );
     tap(core, "double_tap");
     await wait(50);
     check("collapse", tileOf(core).config.features.length === 2, "another double tap expands");
 
     // Tap, double tap and hold: by default a tap shows the compact view, a double tap the expanded view, and a hold
     // is the tile card's own; the compact view follows the printer (a print start's while a print is under way)
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
-    const gestures = addCard("CORE One, tap, double tap and hold", {
-      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures", views: { compact: { print_start: true } } }, { type: "custom:prusa-movement", views: { compact: { print_end: true } } }],
-    }, { hass: makeHass({ "sensor.office_core_one_state": "idle" }) });
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
+    const gestures = addCard(
+      "CORE One, tap, double tap and hold",
+      {
+        features: [
+          { type: "custom:prusa-print" },
+          { type: "custom:prusa-temperatures", views: { compact: { print_start: true } } },
+          { type: "custom:prusa-movement", views: { compact: { print_end: true } } },
+        ],
+      },
+      { hass: makeHass({ "sensor.office_core_one_state": "idle" }) },
+    );
     await wait(50);
     gestures.hass = makeHass({ "sensor.office_core_one_state": "printing" });
     await wait(50);
-    const typesOf = (card) => tileOf(card).config.features.map((f) => f.type.replace("custom:", "")).join();
-    check("gestures", tileOf(gestures).config.hold_action === undefined, "a hold is the tile card's own action");
+    const typesOf = (card) =>
+      tileOf(card)
+        .config.features.map((f) => f.type.replace("custom:", ""))
+        .join();
+    check(
+      "gestures",
+      tileOf(gestures).config.hold_action === undefined,
+      "a hold is the tile card's own action",
+    );
     tap(gestures, "double_tap");
     await wait(50);
     tap(gestures);
     await wait(50);
-    check("gestures", typesOf(gestures) === "prusa-temperatures", `while printing, a tap shows the compact view for a print start (${typesOf(gestures)})`);
+    check(
+      "gestures",
+      typesOf(gestures) === "prusa-temperatures",
+      `while printing, a tap shows the compact view for a print start (${typesOf(gestures)})`,
+    );
     tap(gestures);
     await wait(50);
-    check("gestures", typesOf(gestures) === "prusa-print", `a tap in the compact view collapses the card (${typesOf(gestures)})`);
+    check(
+      "gestures",
+      typesOf(gestures) === "prusa-print",
+      `a tap in the compact view collapses the card (${typesOf(gestures)})`,
+    );
     gestures.hass = makeHass({ "sensor.office_core_one_state": "idle" });
     await wait(50);
     tap(gestures);
     await wait(50);
-    check("gestures", typesOf(gestures) === "prusa-movement", `while idle, a tap shows the compact view for a print end (${typesOf(gestures)})`);
+    check(
+      "gestures",
+      typesOf(gestures) === "prusa-movement",
+      `while idle, a tap shows the compact view for a print end (${typesOf(gestures)})`,
+    );
     tap(gestures, "double_tap");
     await wait(50);
-    check("gestures", tileOf(gestures).config.features.length === 3, "a double tap expands the card from the compact view");
-    gestures.setConfig({ ...gestures.config, tap_action: { action: "view-cycle" }, hold_action: { action: "none" } });
+    check(
+      "gestures",
+      tileOf(gestures).config.features.length === 3,
+      "a double tap expands the card from the compact view",
+    );
+    gestures.setConfig({
+      ...gestures.config,
+      tap_action: { action: "view-cycle" },
+      hold_action: { action: "none" },
+    });
     await wait(50);
-    check("gestures", tileOf(gestures).config.hold_action?.action === "none", "a hold set to Nothing does nothing");
-    check("gestures", tileOf(gestures).config.icon_tap_action === undefined, "the icon's gestures are the tile card's own by default");
+    check(
+      "gestures",
+      tileOf(gestures).config.hold_action?.action === "none",
+      "a hold set to Nothing does nothing",
+    );
+    check(
+      "gestures",
+      tileOf(gestures).config.icon_tap_action === undefined,
+      "the icon's gestures are the tile card's own by default",
+    );
     const cycled = [];
     for (let i = 0; i < 3; i++) {
       tap(gestures);
       await wait(50);
       cycled.push(typesOf(gestures));
     }
-    check("gestures", cycled.join(" / ") === "prusa-print / prusa-movement / prusa-print,prusa-temperatures,prusa-movement",
-      `Cycle: collapsed, compact, expanded (${cycled.join(" / ")})`);
+    check(
+      "gestures",
+      cycled.join(" / ") === "prusa-print / prusa-movement / prusa-print,prusa-temperatures,prusa-movement",
+      `Cycle: collapsed, compact, expanded (${cycled.join(" / ")})`,
+    );
     gestures.setConfig({ ...gestures.config, icon_double_tap_action: { action: "view-compact" } });
     await wait(50);
     tap(gestures, "icon_double_tap");
     await wait(50);
-    check("gestures", typesOf(gestures) === "prusa-movement", `a double tap on the icon, set to Compact view, shows the compact view (${typesOf(gestures)})`);
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    check(
+      "gestures",
+      typesOf(gestures) === "prusa-movement",
+      `a double tap on the icon, set to Compact view, shows the compact view (${typesOf(gestures)})`,
+    );
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
 
     // While the printer is unavailable or unknown, the card is collapsed whatever its view; back, it shows its view again
-    const away = addCard("CORE One, unavailable for a while", { features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] },
-      { hass: makeHass({ "sensor.office_core_one_state": "idle" }) });
+    const away = addCard(
+      "CORE One, unavailable for a while",
+      { features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }] },
+      { hass: makeHass({ "sensor.office_core_one_state": "idle" }) },
+    );
     await wait(50);
     away.hass = makeHass({ "sensor.office_core_one_state": "unavailable" });
     await wait(50);
-    check("unavailable", tileOf(away).config.features.length === 1, `collapsed while unavailable (${typesOf(away)})`);
+    check(
+      "unavailable",
+      tileOf(away).config.features.length === 1,
+      `collapsed while unavailable (${typesOf(away)})`,
+    );
     tap(away, "double_tap");
     await wait(50);
     away.hass = makeHass({ "sensor.office_core_one_state": "idle" });
     await wait(50);
-    check("unavailable", tileOf(away).config.features.length === 2, `back: its view again, which no gesture changed meanwhile (${typesOf(away)})`);
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    check(
+      "unavailable",
+      tileOf(away).config.features.length === 2,
+      `back: its view again, which no gesture changed meanwhile (${typesOf(away)})`,
+    );
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
 
     // Nothing can change the view: the view left in is ignored, the load view is the view
-    localStorage.setItem("prusa-connect-card:sensor.office_core_one_state", JSON.stringify({ view: "collapsed", job: false }));
+    localStorage.setItem(
+      "prusa-connect-card:sensor.office_core_one_state",
+      JSON.stringify({ view: "collapsed", job: false }),
+    );
     const fixed = addCard("CORE One, a view nothing changes", {
-      views: { card_load: "expanded", print_start: "none", print_end: "none" }, tap_action: { action: "more-info" }, double_tap_action: { action: "none" },
+      views: { card_load: "expanded", print_start: "none", print_end: "none" },
+      tap_action: { action: "more-info" },
+      double_tap_action: { action: "none" },
       features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures" }],
     });
     await wait(50);
-    check("views", tileOf(fixed).config.features.length === 2, `the load view, not the view left in (${typesOf(fixed)})`);
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    check(
+      "views",
+      tileOf(fixed).config.features.length === 2,
+      `the load view, not the view left in (${typesOf(fixed)})`,
+    );
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
 
     // Follows the print job
-    const job = addCard("MK4S, idle then printing", { entity: "sensor.workshop_mk4s_state", views: { card_load: "collapsed" }, features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement" }] },
-      { hass: makeHass() });
+    const job = addCard(
+      "MK4S, idle then printing",
+      {
+        entity: "sensor.workshop_mk4s_state",
+        views: { card_load: "collapsed" },
+        features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement" }],
+      },
+      { hass: makeHass() },
+    );
     job.hass = makeHass({ "sensor.workshop_mk4s_state": "idle" });
     await wait(50);
     check("job", tileOf(job).config.features.length === 1, "collapsed while idle");
@@ -183,49 +392,92 @@
     check("job", tileOf(job).config.features.length === 1, "collapses when it finishes");
 
     // Compact for a print's end: the title row and the features turned on for it
-    const compact = addCard("MK4S, compact when a print ends", {
-      entity: "sensor.workshop_mk4s_state", views: { card_load: "collapsed", print_end: "compact" },
-      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement", views: { compact: { print_end: true } } }],
-    }, { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    const compact = addCard(
+      "MK4S, compact when a print ends",
+      {
+        entity: "sensor.workshop_mk4s_state",
+        views: { card_load: "collapsed", print_end: "compact" },
+        features: [
+          { type: "custom:prusa-print" },
+          { type: "custom:prusa-movement", views: { compact: { print_end: true } } },
+        ],
+      },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) },
+    );
     await wait(50);
     compact.hass = makeHass({ "sensor.workshop_mk4s_state": "finished" });
     await wait(50);
     const shown = tileOf(compact).config.features;
-    check("compact", shown.length === 1 && shown[0].type === "custom:prusa-movement", `only the feature turned on for a print end (${shown.map((f) => f.type)})`);
+    check(
+      "compact",
+      shown.length === 1 && shown[0].type === "custom:prusa-movement",
+      `only the feature turned on for a print end (${shown.map((f) => f.type)})`,
+    );
     tap(compact, "double_tap");
     await wait(50);
     check("compact", tileOf(compact).config.features.length === 2, "a double tap expands it");
 
     // A reload: the view as it was left, followed by a print that started meanwhile
     const key = "prusa-connect-card:sensor.workshop_mk4s_state";
-    const mkFeatures = [{ type: "custom:prusa-print" }, { type: "custom:prusa-movement", views: { compact: { print_end: true } } }];
+    const mkFeatures = [
+      { type: "custom:prusa-print" },
+      { type: "custom:prusa-movement", views: { compact: { print_end: true } } },
+    ];
     compact.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
     await wait(50);
     compact.hass = makeHass({ "sensor.workshop_mk4s_state": "finished" });
     await wait(50);
-    const left = addCard("MK4S, reloaded as it was left", { entity: "sensor.workshop_mk4s_state", views: { print_end: "compact" }, features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "finished" }) });
+    const left = addCard(
+      "MK4S, reloaded as it was left",
+      { entity: "sensor.workshop_mk4s_state", views: { print_end: "compact" }, features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "finished" }) },
+    );
     await wait(50);
-    check("reload", tileOf(left).config.features.length === 1 && tileOf(left).config.features[0].type === "custom:prusa-movement",
-      `the compact view a print's end chose is remembered (${localStorage.getItem(key)})`);
+    check(
+      "reload",
+      tileOf(left).config.features.length === 1 &&
+        tileOf(left).config.features[0].type === "custom:prusa-movement",
+      `the compact view a print's end chose is remembered (${localStorage.getItem(key)})`,
+    );
     localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: false }));
-    const reloaded = addCard("MK4S, a print started during the reload", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    const reloaded = addCard(
+      "MK4S, a print started during the reload",
+      { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) },
+    );
     await wait(50);
-    check("reload", tileOf(reloaded).config.features.length === 2, `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
+    check(
+      "reload",
+      tileOf(reloaded).config.features.length === 2,
+      `left collapsed while idle, it expands for a print that started since (${localStorage.getItem(key)})`,
+    );
     // Attention outside a print (a prompt on the printer) is no print: the next printing is a start, seen or not
     localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: false }));
-    const prompted = addCard("MK4S, a prompt while idle, then a print", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    const prompted = addCard(
+      "MK4S, a prompt while idle, then a print",
+      { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) },
+    );
     await wait(50);
     prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "attention" });
     await wait(50);
-    const promptedLater = addCard("MK4S, left during the prompt, loaded while printing", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) });
+    const promptedLater = addCard(
+      "MK4S, left during the prompt, loaded while printing",
+      { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing" }) },
+    );
     prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
     await wait(50);
-    check("reload", tileOf(prompted).config.features.length === 2, "a print after a prompt while idle expands the card");
-    check("reload", tileOf(promptedLater).config.features.length === 2, `left during a prompt while idle, it expands for a print that started since (${localStorage.getItem(key)})`);
+    check(
+      "reload",
+      tileOf(prompted).config.features.length === 2,
+      "a print after a prompt while idle expands the card",
+    );
+    check(
+      "reload",
+      tileOf(promptedLater).config.features.length === 2,
+      `left during a prompt while idle, it expands for a print that started since (${localStorage.getItem(key)})`,
+    );
     // Attention during a print, then printing again, is the same print
     tap(prompted, "double_tap");
     await wait(50);
@@ -233,45 +485,100 @@
     await wait(50);
     prompted.hass = makeHass({ "sensor.workshop_mk4s_state": "printing" });
     await wait(50);
-    check("reload", tileOf(prompted).config.features.length === 1, "attention during a print, then printing again, is no new start");
+    check(
+      "reload",
+      tileOf(prompted).config.features.length === 1,
+      "attention during a print, then printing again, is no new start",
+    );
     // A print that ended and a new one that started while no card saw them: the new print's elapsed print time is lower
     localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: true, elapsed: 85 }));
-    const missed = addCard("MK4S, a print ended and another started while away", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing", "sensor.workshop_mk4s_print_time": "12" }) });
+    const missed = addCard(
+      "MK4S, a print ended and another started while away",
+      { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      {
+        hass: makeHass({ "sensor.workshop_mk4s_state": "printing", "sensor.workshop_mk4s_print_time": "12" }),
+      },
+    );
     await wait(50);
-    check("reload", tileOf(missed).config.features.length === 2, `a new print, told by its lower elapsed print time, expands the card (${localStorage.getItem(key)})`);
+    check(
+      "reload",
+      tileOf(missed).config.features.length === 2,
+      `a new print, told by its lower elapsed print time, expands the card (${localStorage.getItem(key)})`,
+    );
     localStorage.setItem(key, JSON.stringify({ view: "collapsed", job: true, elapsed: 85 }));
-    const same = addCard("MK4S, the same print, further along", { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
-      { hass: makeHass({ "sensor.workshop_mk4s_state": "printing", "sensor.workshop_mk4s_print_time": "95" }) });
+    const same = addCard(
+      "MK4S, the same print, further along",
+      { entity: "sensor.workshop_mk4s_state", features: mkFeatures },
+      {
+        hass: makeHass({ "sensor.workshop_mk4s_state": "printing", "sensor.workshop_mk4s_print_time": "95" }),
+      },
+    );
     await wait(50);
-    check("reload", tileOf(same).config.features.length === 1, `the same print, further along, changes nothing (${localStorage.getItem(key)})`);
+    check(
+      "reload",
+      tileOf(same).config.features.length === 1,
+      `the same print, further along, changes nothing (${localStorage.getItem(key)})`,
+    );
 
     // Each view's features are made anew: Home Assistant keeps a feature's element by its place, whatever feature is
     // given there later, so a view that moves features would show the wrong ones
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
-    const views = addCard("CORE One, compact view when a print starts", {
-      views: { card_load: "collapsed", print_start: "compact" },
-      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-temperatures", views: { compact: { print_start: true } } }, { type: "custom:prusa-cameras", views: { compact: { print_start: true } } }],
-    }, { hass: makeHass({ "sensor.office_core_one_state": "idle" }) });
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
+    const views = addCard(
+      "CORE One, compact view when a print starts",
+      {
+        views: { card_load: "collapsed", print_start: "compact" },
+        features: [
+          { type: "custom:prusa-print" },
+          { type: "custom:prusa-temperatures", views: { compact: { print_start: true } } },
+          { type: "custom:prusa-cameras", views: { compact: { print_start: true } } },
+        ],
+      },
+      { hass: makeHass({ "sensor.office_core_one_state": "idle" }) },
+    );
     await wait(100);
     views.hass = makeHass({ "sensor.office_core_one_state": "printing" });
     await wait(100);
-    const madeOf = (card) => deep(card, "hui-card-feature").map((f) => f.shadowRoot.firstElementChild?.localName).join();
-    check("views", madeOf(views) === "prusa-temperatures,prusa-cameras", `each feature shown once, in its order (${madeOf(views)})`);
+    const madeOf = (card) =>
+      deep(card, "hui-card-feature")
+        .map((f) => f.shadowRoot.firstElementChild?.localName)
+        .join();
+    check(
+      "views",
+      madeOf(views) === "prusa-temperatures,prusa-cameras",
+      `each feature shown once, in its order (${madeOf(views)})`,
+    );
     check("views", tileOf(views).config.features_position === "inline", "the temperatures beside the title");
     tap(views, "double_tap");
     await wait(100);
-    check("views", madeOf(views) === "prusa-print,prusa-temperatures,prusa-cameras", `expanded: every feature, in its order (${madeOf(views)})`);
+    check(
+      "views",
+      madeOf(views) === "prusa-print,prusa-temperatures,prusa-cameras",
+      `expanded: every feature, in its order (${madeOf(views)})`,
+    );
     // A first feature that does not fit beside the title: the place stays empty, every feature below the title
-    const pictureFirst = addCard("CORE One, the camera first", { features: [{ type: "custom:prusa-cameras" }, { type: "custom:prusa-print" }] });
+    const pictureFirst = addCard("CORE One, the camera first", {
+      features: [{ type: "custom:prusa-cameras" }, { type: "custom:prusa-print" }],
+    });
     await wait(100);
-    check("views", tileOf(pictureFirst).config.features_position === "bottom" && madeOf(pictureFirst) === "prusa-cameras,prusa-print",
-      `nothing beside the title (${tileOf(pictureFirst).config.features_position}: ${madeOf(pictureFirst)})`);
+    check(
+      "views",
+      tileOf(pictureFirst).config.features_position === "bottom" &&
+        madeOf(pictureFirst) === "prusa-cameras,prusa-print",
+      `nothing beside the title (${tileOf(pictureFirst).config.features_position}: ${madeOf(pictureFirst)})`,
+    );
     tap(pictureFirst, "double_tap");
     await wait(100);
     check("views", tileOf(pictureFirst).config.features.length === 0, "collapsed: the title row alone");
     // The cards after these start from no remembered view
-    try { localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state"); } catch (err) { /* no storage */ }
+    try {
+      localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
+    } catch (err) {
+      /* no storage */
+    }
 
     // The history's graph is drawn once, at its full width: after the card has placed the feature across both columns
     const graphed = addCard("CORE One, history across both columns", {
@@ -279,65 +586,147 @@
     });
     await wait(300);
     const graph = deep(graphed, "hui-history-graph-card")[0];
-    check("history placed", graph?.drawnColumn === "1 / -1", `first drawn across both columns (${graph?.drawnColumn || "not placed yet"})`);
+    check(
+      "history placed",
+      graph?.drawnColumn === "1 / -1",
+      `first drawn across both columns (${graph?.drawnColumn || "not placed yet"})`,
+    );
     // As on a page load: the history shows nothing until its entity's state arrives, then shows and is placed
     const loading = makeHass();
     delete loading.states["sensor.office_core_one_bed_temperature"];
-    const late = addCard("CORE One, history shown once its entity loads", {
-      features: [{ type: "custom:prusa-print" }, { type: "custom:prusa-history", entities: ["sensor.office_core_one_bed_temperature"], full_width: true }],
-    }, { hass: loading });
+    const late = addCard(
+      "CORE One, history shown once its entity loads",
+      {
+        features: [
+          { type: "custom:prusa-print" },
+          {
+            type: "custom:prusa-history",
+            entities: ["sensor.office_core_one_bed_temperature"],
+            full_width: true,
+          },
+        ],
+      },
+      { hass: loading },
+    );
     await wait(300);
     late.hass = makeHass({ "sensor.office_core_one_bed_temperature": "61" });
     await wait(300);
     const lateGraph = deep(late, "hui-history-graph-card")[0];
-    check("history placed", lateGraph?.drawnColumn === "1 / -1", `once it shows, first drawn across both columns (${lateGraph?.drawnColumn || "not placed yet"})`);
+    check(
+      "history placed",
+      lateGraph?.drawnColumn === "1 / -1",
+      `once it shows, first drawn across both columns (${lateGraph?.drawnColumn || "not placed yet"})`,
+    );
 
     // Badges: the XL's active tool while printing or paused
     const xl = addCard("XL, paused, tool 2", {}, { hass: makeHass() });
-    xl.setConfig({ type: "custom:prusa-connect-card", entity: "sensor.garage_xl_state", style: { family: "none" } });
+    xl.setConfig({
+      type: "custom:prusa-connect-card",
+      entity: "sensor.garage_xl_state",
+      style: { family: "none" },
+    });
     await wait(100);
-    check("status badge", badge(xl, "status").classList.contains("on") && badge(xl, "status").textContent.trim() === "2", `the active tool (${badge(xl, "status").textContent.trim()})`);
-    check("connection badge", badge(xl, "connection").classList.contains("on") && badge(xl, "connection").title === "Connected to Prusa Connect", "connected");
+    check(
+      "status badge",
+      badge(xl, "status").classList.contains("on") && badge(xl, "status").textContent.trim() === "2",
+      `the active tool (${badge(xl, "status").textContent.trim()})`,
+    );
+    check(
+      "connection badge",
+      badge(xl, "connection").classList.contains("on") &&
+        badge(xl, "connection").title === "Connected to Prusa Connect",
+      "connected",
+    );
     xl.hass = makeHass({ "binary_sensor.garage_xl_connectivity": "off" });
     await wait(50);
-    check("connection badge", badge(xl, "connection").title !== "Connected to Prusa Connect", `disconnected (${badge(xl, "connection").title})`);
+    check(
+      "connection badge",
+      badge(xl, "connection").title !== "Connected to Prusa Connect",
+      `disconnected (${badge(xl, "connection").title})`,
+    );
     xl.hass = makeHass({ "sensor.garage_xl_state": "unavailable" });
     await wait(50);
     check("connection badge", badge(xl, "connection").title === "Unavailable", "unavailable");
 
     // A single-tool printer: the server update in the status badge
-    const update = addCard("CORE One, server update", {}, { hass: makeHass({ "update.prusa_connect_server": "on" }) });
+    const update = addCard(
+      "CORE One, server update",
+      {},
+      { hass: makeHass({ "update.prusa_connect_server": "on" }) },
+    );
     await wait(100);
-    check("status badge", badge(update, "status").title === "Prusa Connect update available", `the server update (${badge(update, "status").title})`);
-    check("status badge", badge(core, "status").classList.contains("on") === false, "nothing on a single tool printer without an update");
+    check(
+      "status badge",
+      badge(update, "status").title === "Prusa Connect update available",
+      `the server update (${badge(update, "status").title})`,
+    );
+    check(
+      "status badge",
+      badge(core, "status").classList.contains("on") === false,
+      "nothing on a single tool printer without an update",
+    );
 
     // Styles: the CORE One's door and its status bar
     const styled = addDefaultCard("CORE One, its own style", { features: [{ type: "custom:prusa-print" }] });
     await wait(100);
-    check("style", styled.shadowRoot.querySelector(".frame").classList.contains("glazed"), "the CORE One has a door");
-    check("status bar", door(styled).dataset.bar !== undefined, `the status bar while printing (${door(styled).dataset.bar})`);
+    check(
+      "style",
+      styled.shadowRoot.querySelector(".frame").classList.contains("glazed"),
+      "the CORE One has a door",
+    );
+    check(
+      "status bar",
+      door(styled).dataset.bar !== undefined,
+      `the status bar while printing (${door(styled).dataset.bar})`,
+    );
     styled.hass = makeHass({ "sensor.office_core_one_state": "attention" });
     await wait(50);
-    check("status bar", door(styled).dataset.bar === "warning", `pulses while it needs attention (${door(styled).dataset.bar})`);
+    check(
+      "status bar",
+      door(styled).dataset.bar === "warning",
+      `pulses while it needs attention (${door(styled).dataset.bar})`,
+    );
     const noBar = addDefaultCard("CORE One, no status bar", { style: { status_bar: false } });
     await wait(100);
     check("status bar", door(noBar).dataset.bar === undefined, "off when status_bar is false");
 
     const mk = addDefaultCard("MK4S, its own style", { entity: "sensor.workshop_mk4s_state" });
     await wait(100);
-    check("style", !mk.shadowRoot.querySelector(".frame").classList.contains("glazed"), "the MK4S has no door");
-    const mkDoor = addDefaultCard("MK4S with a door", { entity: "sensor.workshop_mk4s_state", style: { door: "#202020" } });
+    check(
+      "style",
+      !mk.shadowRoot.querySelector(".frame").classList.contains("glazed"),
+      "the MK4S has no door",
+    );
+    const mkDoor = addDefaultCard("MK4S with a door", {
+      entity: "sensor.workshop_mk4s_state",
+      style: { door: "#202020" },
+    });
     await wait(100);
-    check("style", mkDoor.shadowRoot.querySelector(".frame").classList.contains("glazed"), "a door color adds a door");
+    check(
+      "style",
+      mkDoor.shadowRoot.querySelector(".frame").classList.contains("glazed"),
+      "a door color adds a door",
+    );
 
     // Bad options are refused with a message
     let error;
-    try { document.createElement("prusa-connect-card").setConfig({ entity: "sensor.office_core_one_state", style: { family: "mk5" } }); } catch (err) { error = err.message; }
+    try {
+      document
+        .createElement("prusa-connect-card")
+        .setConfig({ entity: "sensor.office_core_one_state", style: { family: "mk5" } });
+    } catch (err) {
+      error = err.message;
+    }
     check("options", error === "Unknown style family: mk5", `an unknown family (${error})`);
 
     // A new card: a printer, with Prusa print and Prusa temperatures
     const stub = customElements.get("prusa-connect-card").getStubConfig(makeHass());
-    check("stub", stub.entity.startsWith("sensor.") && stub.entity.endsWith("_state") && stub.features?.map((f) => f.type).join() === "custom:prusa-print,custom:prusa-temperatures",
-      `a printer (${JSON.stringify(stub)})`);
+    check(
+      "stub",
+      stub.entity.startsWith("sensor.") &&
+        stub.entity.endsWith("_state") &&
+        stub.features?.map((f) => f.type).join() === "custom:prusa-print,custom:prusa-temperatures",
+      `a printer (${JSON.stringify(stub)})`,
+    );
   });
 </script>

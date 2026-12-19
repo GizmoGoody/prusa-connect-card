@@ -38,7 +38,9 @@ export function fitRow(row: HTMLElement): void {
   const count = shown.length;
   container?.toggleAttribute("data-fill", beside > 0);
   // A row of keys or fields alone in its feature wraps to match; a slider stays on its line
-  const wraps = row.classList.contains("wraps") || (beside > 1 && lone && count > 1 && !row.querySelector(":scope > .slide"));
+  const wraps =
+    row.classList.contains("wraps") ||
+    (beside > 1 && lone && count > 1 && !row.querySelector(":scope > .slide"));
   row.toggleAttribute("data-wraps", wraps);
   let natural = 1;
   if (wraps) {
@@ -60,7 +62,9 @@ export function fitRow(row: HTMLElement): void {
     row.style.setProperty("--columns", `${count ? Math.ceil(count / lines) : 1}`);
   } else {
     row.style.removeProperty("--columns");
-    let used = 0, placed = 0, full = false;
+    let used = 0,
+      placed = 0,
+      full = false;
     for (const item of shown) {
       const need = itemMin(item) + (placed ? gap : 0);
       full ||= used + need > width + 0.5;
@@ -84,12 +88,19 @@ export function linesOf(feature: ParentNode): number {
   // Cells side by side are one line
   const sections = rows.filter((row) => row.parentElement?.classList.contains("sections"));
   const lines = new Set(sections.map((row) => row.offsetTop)).size;
-  return lines + rows.filter((row) => !sections.includes(row)).reduce((sum, row) => sum + (Number(row.dataset.lines) || 1), 0);
+  return (
+    lines +
+    rows
+      .filter((row) => !sections.includes(row))
+      .reduce((sum, row) => sum + (Number(row.dataset.lines) || 1), 0)
+  );
 }
 
 /** Fits rows now and whenever their width changes. */
 export class RowFitter {
-  private _observer = new ResizeObserver((entries) => entries.forEach((entry) => fitRow(entry.target as HTMLElement)));
+  private _observer = new ResizeObserver((entries) =>
+    entries.forEach((entry) => fitRow(entry.target as HTMLElement)),
+  );
   private _rows = new WeakSet<Element>();
 
   fit(rows: Iterable<HTMLElement>): void {
@@ -106,36 +117,93 @@ export class RowFitter {
 // One line of items that fills the row (see fitRow), or (wraps) cells as
 // many to a row as fit, spread evenly, the last row's widened to fill it
 export const rowStyles = css`
-  .rows { display: flex; flex-direction: column; gap: var(--ha-card-feature-gap, 12px); }
-  .row { display: flex; flex-wrap: nowrap; align-items: center; column-gap: var(--feature-button-spacing, 12px); height: var(--feature-height, 42px); }
-  .row.wraps, .row[data-wraps] {
-    display: flex; flex-wrap: wrap; height: auto;
+  .rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ha-card-feature-gap, 12px);
+  }
+  .row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    column-gap: var(--feature-button-spacing, 12px);
+    height: var(--feature-height, 42px);
+  }
+  .row.wraps,
+  .row[data-wraps] {
+    display: flex;
+    flex-wrap: wrap;
+    height: auto;
     gap: var(--ha-card-feature-gap, 12px) var(--feature-button-spacing, 12px);
   }
-  .row.wraps > *, .row[data-wraps] > *, .row[data-wraps] > .key, .row[data-wraps] > .field, .row[data-wraps] > .slide,
-  .row.wraps > .key, .row.wraps > .field, .row.wraps > .slide {
-    height: var(--feature-height, 42px); min-width: 0; box-sizing: border-box;
+  .row.wraps > *,
+  .row[data-wraps] > *,
+  .row[data-wraps] > .key,
+  .row[data-wraps] > .field,
+  .row[data-wraps] > .slide,
+  .row.wraps > .key,
+  .row.wraps > .field,
+  .row.wraps > .slide {
+    height: var(--feature-height, 42px);
+    min-width: 0;
+    box-sizing: border-box;
     flex: 1 1 calc((100% - (var(--columns, 2) - 1) * var(--feature-button-spacing, 12px)) / var(--columns, 2));
   }
   /* Beside a feature of more lines: as tall as it, the rows and their items grown to fill */
   .rows[data-fill] {
-    min-height: calc(var(--prusa-lines, 1) * var(--feature-height, 42px) + (var(--prusa-lines, 1) - 1) * var(--ha-card-feature-gap, 12px));
+    min-height: calc(
+      var(--prusa-lines, 1) * var(--feature-height, 42px) + (var(--prusa-lines, 1) - 1) *
+        var(--ha-card-feature-gap, 12px)
+    );
   }
-  .rows[data-fill] > .row { flex: 1 1 auto; height: auto; min-height: var(--feature-height, 42px); align-items: stretch; align-content: stretch; }
-  .rows[data-fill] > .row > * { height: auto; min-height: var(--feature-height, 42px); }
-  .row [data-dropped] { display: none !important; }
-  .row .key { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.key)}px; }
-  .row .slide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.slider)}px; }
-  .row .slide.select { min-width: ${unsafeCSS(ITEM_MIN.select)}px; }
+  .rows[data-fill] > .row {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: var(--feature-height, 42px);
+    align-items: stretch;
+    align-content: stretch;
+  }
+  .rows[data-fill] > .row > * {
+    height: auto;
+    min-height: var(--feature-height, 42px);
+  }
+  .row [data-dropped] {
+    display: none !important;
+  }
+  .row .key {
+    flex: 1 1 0;
+    min-width: ${unsafeCSS(ITEM_MIN.key)}px;
+  }
+  .row .slide {
+    flex: 2 1 0;
+    min-width: ${unsafeCSS(ITEM_MIN.slider)}px;
+  }
+  .row .slide.select {
+    min-width: ${unsafeCSS(ITEM_MIN.select)}px;
+  }
   /* Rows in cells of two columns, as the xTool card's camera controls (see fitRow):
      as far apart as Home Assistant's feature grid sets features, its column gap */
   .rows.sections {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     row-gap: var(--ha-card-feature-gap, 12px);
-    column-gap: var(--feature-column-gap, var(--ha-card-feature-column-gap, var(--ha-card-feature-gap, 12px)));
+    column-gap: var(
+      --feature-column-gap,
+      var(--ha-card-feature-column-gap, var(--ha-card-feature-gap, 12px))
+    );
   }
-  .rows.sections > .row { min-width: 0; }
-  .rows.sections > .row.whole { grid-column: 1 / -1; }
-  .row .field { flex: 1 1 0; min-width: ${unsafeCSS(ITEM_MIN.field)}px; }
-  .row .field.readout.wide { flex: 2 1 0; min-width: ${unsafeCSS(ITEM_MIN.wide)}px; }
+  .rows.sections > .row {
+    min-width: 0;
+  }
+  .rows.sections > .row.whole {
+    grid-column: 1 / -1;
+  }
+  .row .field {
+    flex: 1 1 0;
+    min-width: ${unsafeCSS(ITEM_MIN.field)}px;
+  }
+  .row .field.readout.wide {
+    flex: 2 1 0;
+    min-width: ${unsafeCSS(ITEM_MIN.wide)}px;
+  }
 `;

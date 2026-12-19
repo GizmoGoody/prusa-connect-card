@@ -12,11 +12,22 @@ import { itemsOf, type Item } from "./keys";
 export class PrusaPrint extends PrusaFeature {
   static override label = "Print";
   static override pickerName = "Prusa print";
-  static override controls = ["pause_resume", "pause", "resume", "stop", "progress", "time_remaining", "time_printing", "finish_time", "job_name"];
+  static override controls = [
+    "pause_resume",
+    "pause",
+    "resume",
+    "stop",
+    "progress",
+    "time_remaining",
+    "time_printing",
+    "finish_time",
+    "job_name",
+  ];
   static override defaults = ["pause_resume", "stop", "time_remaining", "progress"];
   static override form = {
     label: "Controls",
-    helper: "Pause print or Resume print is one button: Resume print while the print is paused, Pause print otherwise.",
+    helper:
+      "Pause print or Resume print is one button: Resume print while the print is paused, Pause print otherwise.",
     options: [{ name: "ask_before_stopping", label: "Ask before stopping a print" }],
   };
 }
@@ -30,12 +41,24 @@ export class PrusaTemperatures extends PrusaFeature {
   static override wraps = true;
   static override form = {
     label: "Controls",
-    helper: "A heater and its target shows the heater's temperature over the target temperature. Tap the field to type a target, press and slide on the field to change the target, or hold the field to turn the heater off (hold again to restore the previous target). Presets set every nozzle and the bed; Cool down turns every heater off.",
-    options: [{ name: "animate_fan", label: "Animate fan", helper: "The chamber fan's icon turns while the fan runs, faster at a higher speed." }],
+    helper:
+      "A heater and its target shows the heater's temperature over the target temperature. Tap the field to type a target, press and slide on the field to change the target, or hold the field to turn the heater off (hold again to restore the previous target). Presets set every nozzle and the bed; Cool down turns every heater off.",
+    options: [
+      {
+        name: "animate_fan",
+        label: "Animate fan",
+        helper: "The chamber fan's icon turns while the fan runs, faster at a higher speed.",
+      },
+    ],
   };
 
   static override controlIds(device: Device): string[] {
-    return [...heaterIds(device).flatMap((reading) => [pairOf(reading), reading, targetOf(reading)]), "chamber_fan", "presets", "cool_down"];
+    return [
+      ...heaterIds(device).flatMap((reading) => [pairOf(reading), reading, targetOf(reading)]),
+      "chamber_fan",
+      "presets",
+      "cool_down",
+    ];
   }
 
   static override defaultsFor(device: Device): string[] {
@@ -44,7 +67,15 @@ export class PrusaTemperatures extends PrusaFeature {
 }
 
 // Nozzles: one row for each tool, the controls chosen of each
-const NOZZLE_KEYS = ["material", "nozzle_diameter", "nozzle_high_flow", "nozzle_hardened", "active", "print_fan_speed", "heatbreak_fan_speed"];
+const NOZZLE_KEYS = [
+  "material",
+  "nozzle_diameter",
+  "nozzle_high_flow",
+  "nozzle_hardened",
+  "active",
+  "print_fan_speed",
+  "heatbreak_fan_speed",
+];
 
 export class PrusaNozzles extends PrusaFeature {
   /** A row for each tool: beside the title only with one tool. */
@@ -60,7 +91,9 @@ export class PrusaNozzles extends PrusaFeature {
   static override form = {
     label: "Controls",
     helper: "Each tool gets a separate row.",
-    options: [{ name: "animate_fan", label: "Animate fan", helper: "A fan's icon turns while the fan runs." }],
+    options: [
+      { name: "animate_fan", label: "Animate fan", helper: "A fan's icon turns while the fan runs." },
+    ],
   };
 
   /** A control as the first tool that has it has it. */
@@ -82,13 +115,18 @@ export class PrusaNozzles extends PrusaFeature {
   }
 
   protected override _lines(): Item[][] {
-    const moment = this._moment(), { device } = moment;
-    const chosen = this._chosen().filter((id) => NOZZLE_KEYS.includes(id) && (id !== "active" || device.tools.length > 1));
-    return device.tools.map((n) => chosen.flatMap((id) => {
-      const control = controlOf(`tool_${n}_${id}`);
-      const entityId = control && device.roles[control.role];
-      return control && entityId ? itemsOf(this, control, entityId, moment) : [];
-    }));
+    const moment = this._moment(),
+      { device } = moment;
+    const chosen = this._chosen().filter(
+      (id) => NOZZLE_KEYS.includes(id) && (id !== "active" || device.tools.length > 1),
+    );
+    return device.tools.map((n) =>
+      chosen.flatMap((id) => {
+        const control = controlOf(`tool_${n}_${id}`);
+        const entityId = control && device.roles[control.role];
+        return control && entityId ? itemsOf(this, control, entityId, moment) : [];
+      }),
+    );
   }
 }
 
@@ -103,7 +141,11 @@ export class PrusaMovement extends PrusaFeature {
     label: "Controls",
     helper: "Print speed and flow are fields: tap a field to type a value, or press and slide on the field.",
     options: [
-      { name: "only_z_while_printing", label: "Only Z while printing", helper: "X and Y hide while a print is under way." },
+      {
+        name: "only_z_while_printing",
+        label: "Only Z while printing",
+        helper: "X and Y hide while a print is under way.",
+      },
       { name: "units", label: "Units", default: false, helper: "The positions show their unit (mm)." },
     ],
   };
@@ -111,7 +153,11 @@ export class PrusaMovement extends PrusaFeature {
   protected override _lines(): Item[][] {
     const moment = this._moment();
     const onlyZ = this._config!.only_z_while_printing !== false && JOB_PHASES.includes(moment.phase);
-    return [this._chosen().filter((id) => !(onlyZ && (id === "axis_x" || id === "axis_y"))).flatMap((id) => this._controlKey(id, moment))];
+    return [
+      this._chosen()
+        .filter((id) => !(onlyZ && (id === "axis_x" || id === "axis_y")))
+        .flatMap((id) => this._controlKey(id, moment)),
+    ];
   }
 }
 

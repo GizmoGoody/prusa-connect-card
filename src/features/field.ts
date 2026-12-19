@@ -35,7 +35,8 @@ const SETTLED_OFF = 3;
 const HEATER_TARGETS = new Map<string, number>();
 
 // A field is in the number color, as Home Assistant's number features are
-const NUMBER_ON = "var(--state-number-active-color, var(--state-active-color, var(--primary-color, #03a9f4)))";
+const NUMBER_ON =
+  "var(--state-number-active-color, var(--state-active-color, var(--primary-color, #03a9f4)))";
 
 interface Scrub {
   change: (steps: number) => void;
@@ -50,8 +51,11 @@ interface Scrub {
  * sliding is a hold, and the click after it does not open the field.
  */
 function scrub(el: HTMLElement, handlers: () => Scrub): void {
-  let start: { x: number; y: number } | undefined, at = { x: 0, y: 0 };
-  let timer: ReturnType<typeof setInterval> | undefined, holding: ReturnType<typeof setTimeout> | undefined, held = false;
+  let start: { x: number; y: number } | undefined,
+    at = { x: 0, y: 0 };
+  let timer: ReturnType<typeof setInterval> | undefined,
+    holding: ReturnType<typeof setTimeout> | undefined,
+    held = false;
   const blur = () => el.querySelector("input")?.blur();
   const begin = (ev: PointerEvent) => {
     try {
@@ -62,7 +66,7 @@ function scrub(el: HTMLElement, handlers: () => Scrub): void {
     clearTimeout(holding);
     el.classList.add("sliding");
     timer = setInterval(() => {
-      const distance = (at.x - start!.x) - (at.y - start!.y);
+      const distance = at.x - start!.x - (at.y - start!.y);
       const beyond = Math.max(0, Math.abs(distance) - SCRUB_DEAD_ZONE);
       if (beyond) handlers().change(Math.sign(distance) * (beyond / SCRUB_SCALE) ** SCRUB_POWER);
     }, SCRUB_TICK);
@@ -93,12 +97,16 @@ function scrub(el: HTMLElement, handlers: () => Scrub): void {
       }, HOLD_TIME);
     }
   });
-  el.addEventListener("click", (ev) => {
-    if (!held) return;
-    held = false;
-    ev.preventDefault();
-    ev.stopPropagation();
-  }, true);
+  el.addEventListener(
+    "click",
+    (ev) => {
+      if (!held) return;
+      held = false;
+      ev.preventDefault();
+      ev.stopPropagation();
+    },
+    true,
+  );
   el.addEventListener("pointermove", (ev) => {
     if (!start) return;
     at = { x: ev.clientX, y: ev.clientY };
@@ -139,14 +147,21 @@ export class PrusaField extends LitElement {
   private _typing = false;
 
   static override properties = {
-    control: { attribute: false }, entity: { attribute: false }, reading: { attribute: false },
-    hass: { attribute: false }, active: { attribute: false },
+    control: { attribute: false },
+    entity: { attribute: false },
+    reading: { attribute: false },
+    hass: { attribute: false },
+    active: { attribute: false },
     colors: { attribute: false },
   };
 
   constructor() {
     super();
-    scrub(this, () => ({ change: (steps) => this._slide(steps), done: () => this._release(), hold: this._pair ? () => this._hold() : undefined }));
+    scrub(this, () => ({
+      change: (steps) => this._slide(steps),
+      done: () => this._release(),
+      hold: this._pair ? () => this._hold() : undefined,
+    }));
     // A tap on a heater at its target shows the target, to type in
     this.addEventListener("click", (ev) => {
       if (ev.defaultPrevented || !this._settled || !this._usable) return;
@@ -197,22 +212,38 @@ export class PrusaField extends LitElement {
   }
 
   protected override render() {
-    const hass = this.hass, stateObj = this._state;
+    const hass = this.hass,
+      stateObj = this._state;
     if (!hass || !this.control) return nothing;
     const unit = stateObj?.attributes.unit_of_measurement ?? "";
-    const input = html`<input type="text" inputmode="decimal" enterkeyhint="done" placeholder=${this._pair ? "Off" : ""}
-      aria-label=${entityName(hass, this.entity) ?? this.control.option ?? ""} ?disabled=${!this._usable}
-      @keydown=${this._key} @input=${this._fitInput} @change=${this._typed} @click=${(ev: Event) => ev.stopPropagation()}>`;
+    const input = html`<input
+      type="text"
+      inputmode="decimal"
+      enterkeyhint="done"
+      placeholder=${this._pair ? "Off" : ""}
+      aria-label=${entityName(hass, this.entity) ?? this.control.option ?? ""}
+      ?disabled=${!this._usable}
+      @keydown=${this._key}
+      @input=${this._fitInput}
+      @change=${this._typed}
+      @click=${(ev: Event) => ev.stopPropagation()}
+    />`;
     if (!this._pair) {
-      return html`${this.control.icon === true ? html`<ha-state-icon .hass=${hass} .stateObj=${stateObj}></ha-state-icon>` : nothing}${input}<span class="unit">${unit}</span>`;
+      return html`${this.control.icon === true ? html`<ha-state-icon .hass=${hass} .stateObj=${stateObj}></ha-state-icon>` : nothing}${input}<span
+          class="unit"
+          >${unit}</span
+        >`;
     }
     const reading = hass.states[this.reading ?? ""];
     const state = this._heat();
-    const arrow = state === "heating" ? "mdi:arrow-up-bold" : state === "cooling" ? "mdi:arrow-down-bold" : undefined;
+    const arrow =
+      state === "heating" ? "mdi:arrow-up-bold" : state === "cooling" ? "mdi:arrow-down-bold" : undefined;
     // The numbers alone: the units are implied, and the reading is never cut short
     const shown = known(reading) ? hass.formatEntityState(reading) : "";
     const readingUnit = reading?.attributes.unit_of_measurement ?? "";
-    const number = (readingUnit && shown.endsWith(readingUnit) ? shown.slice(0, -readingUnit.length) : shown).trim();
+    const number = (
+      readingUnit && shown.endsWith(readingUnit) ? shown.slice(0, -readingUnit.length) : shown
+    ).trim();
     // The reading on top, unless the target is well above it (see ABOVE_ON); Off is always under it
     const target = this._pending ?? this._value();
     const lead = known(reading) && target > 0 ? target - Number(reading.state) : -Infinity;
@@ -225,16 +256,21 @@ export class PrusaField extends LitElement {
     // While it slides, the target alone, as large as the reading at its target
     const sliding = this._pending !== undefined;
     // The arrow over the heater's icon, while it heats or cools
-    return html`<span class="icon"><ha-state-icon .hass=${hass} .stateObj=${reading}></ha-state-icon
-      >${arrow ? html`<ha-icon class="arrow" .icon=${arrow}></ha-icon>` : nothing}</span
-      ><span class="two ${above ? "above" : ""} ${alone ? "settled" : ""} ${sliding ? "sliding" : ""}"><span class="heat"><span class="now">${number}</span></span
-      ><span class="target">${input}</span></span>`;
+    return html`<span class="icon"
+        ><ha-state-icon .hass=${hass} .stateObj=${reading}></ha-state-icon
+        >${arrow ? html`<ha-icon class="arrow" .icon=${arrow}></ha-icon>` : nothing}</span
+      ><span class="two ${above ? "above" : ""} ${alone ? "settled" : ""} ${sliding ? "sliding" : ""}"
+        ><span class="heat"><span class="now">${number}</span></span
+        ><span class="target">${input}</span></span
+      >`;
   }
 
   /** A heater's state (see heaterState), or undefined while its reading is not known. */
   private _heat(): string | undefined {
     const reading = this.hass?.states[this.reading ?? ""];
-    return known(reading) ? heaterState(Number(reading.state), this._value(), !!this.control?.chamber) : undefined;
+    return known(reading)
+      ? heaterState(Number(reading.state), this._value(), !!this.control?.chamber)
+      : undefined;
   }
 
   protected override updated(): void {
@@ -252,10 +288,12 @@ export class PrusaField extends LitElement {
       const state = this._heat();
       for (const s of ["heating", "cooling", "at_temperature", "off"]) this.classList.toggle(s, state === s);
       this.classList.toggle("unset", (this._pending ?? this._value()) === 0);
-      const reading = hass.states[this.reading ?? ""], stateObj = this._state;
+      const reading = hass.states[this.reading ?? ""],
+        stateObj = this._state;
       const words = state ? HEAT_WORDS[state] : undefined;
-      name = `${entityName(hass, this.reading) ?? this.control.option ?? ""}: ${reading ? hass.formatEntityState(reading) : ""}${words ? `, ${words}` : ""}. `
-        + `Target: ${stateObj ? hass.formatEntityState(stateObj) : ""}. Tap to type, press and slide, or hold to turn it off or on`;
+      name =
+        `${entityName(hass, this.reading) ?? this.control.option ?? ""}: ${reading ? hass.formatEntityState(reading) : ""}${words ? `, ${words}` : ""}. ` +
+        `Target: ${stateObj ? hass.formatEntityState(stateObj) : ""}. Tap to type, press and slide, or hold to turn it off or on`;
     } else {
       name = `${entityName(hass, this.entity) ?? this.control.option ?? ""}. Tap to type, or press and slide`;
     }
@@ -264,7 +302,8 @@ export class PrusaField extends LitElement {
     // The number shown, unless it is being typed in
     const input = this._input;
     const focused = (this.getRootNode() as ShadowRoot | Document).activeElement === input;
-    if (input && (this._pending !== undefined || !focused)) input.value = this._format(this._pending ?? this._value());
+    if (input && (this._pending !== undefined || !focused))
+      input.value = this._format(this._pending ?? this._value());
     this._fitInput();
   }
 
@@ -302,11 +341,17 @@ export class PrusaField extends LitElement {
     const stateObj = this._state;
     // A heater that is off starts from its reading, not from 0
     const reading = this._pair ? this.hass?.states[this.reading ?? ""] : undefined;
-    const from = this._pair && !(this._value() > 0) && known(reading) ? Math.round(Number(reading.state)) : this._value();
+    const from =
+      this._pair && !(this._value() > 0) && known(reading)
+        ? Math.round(Number(reading.state))
+        : this._value();
     const value = this._pending ?? from;
     if (!stateObj || !Number.isFinite(value)) return;
     const { min = -Infinity, max = Infinity, step = 1 } = stateObj.attributes;
-    this._pending = Math.min(max, Math.max(min, value + steps * Math.max(step, 10 ** -decimalsOf(this.control, stateObj))));
+    this._pending = Math.min(
+      max,
+      Math.max(min, value + steps * Math.max(step, 10 ** -decimalsOf(this.control, stateObj))),
+    );
     this._input!.value = this._format(this._pending);
     this._fitInput();
     this.classList.toggle("unset", this._pair && this._pending === 0);
@@ -342,7 +387,8 @@ export class PrusaField extends LitElement {
     const factor = 10 ** decimalsOf(this.control, stateObj);
     const { min = -Infinity, max = Infinity } = stateObj.attributes;
     const next = Math.min(max, Math.max(min, Math.round(value * factor) / factor));
-    if (next !== this._value()) this.hass.callService("number", "set_value", { entity_id: this.entity, value: next });
+    if (next !== this._value())
+      this.hass.callService("number", "set_value", { entity_id: this.entity, value: next });
     else if (this._input) this._input.value = this._shown;
   }
 }

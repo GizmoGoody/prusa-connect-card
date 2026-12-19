@@ -18,7 +18,11 @@ export interface StyleOptions {
 /** The card's style options with their defaults: the printer's family, its own frame and door. */
 export function styleOptions(config: Config | undefined, hass?: HomeAssistant): StyleOptions {
   const own: Config = config?.style && typeof config.style === "object" ? config.style : {};
-  const family = FAMILY_IDS.includes(own.family) ? own.family : hass ? deviceOf(hass, config?.entity).profile.family : "none";
+  const family = FAMILY_IDS.includes(own.family)
+    ? own.family
+    : hass
+      ? deviceOf(hass, config?.entity).profile.family
+      : "none";
   return {
     family,
     frame: typeof own.frame === "string" && own.frame ? own.frame : undefined,
@@ -36,11 +40,14 @@ export function isLight(hex?: string): boolean {
 }
 
 // A color made lighter (amount above 0) or darker, as the frames' own shades are
-const shade = (color: string, amount: number) => `color-mix(in srgb, ${color} ${100 - Math.abs(amount)}%, ${amount < 0 ? "#000" : "#fff"})`;
+const shade = (color: string, amount: number) =>
+  `color-mix(in srgb, ${color} ${100 - Math.abs(amount)}%, ${amount < 0 ? "#000" : "#fff"})`;
 
-const LIGHT_TEXT = "--primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .76)";
+const LIGHT_TEXT =
+  "--primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .76)";
 const DARK_TEXT = "--primary-text-color: rgba(0, 0, 0, .85); --secondary-text-color: rgba(40, 40, 48, .7)";
-const DARK_EDGE = "inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 3px 8px rgba(0, 0, 0, .6)";
+const DARK_EDGE =
+  "inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 3px 8px rgba(0, 0, 0, .6)";
 
 export interface Door {
   glass: string;
@@ -83,13 +90,17 @@ export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefi
     flat = body;
   }
   const doorColor = style.door ?? family?.door;
-  const door = doorColor ? {
-    glass: `linear-gradient(175deg, ${shade(doorColor, 12)} 0%, ${doorColor} 60%, ${shade(doorColor, -25)} 100%)`,
-    edge: DARK_EDGE,
-    text: isLight(doorColor) ? `${DARK_TEXT}; text-shadow: none` : `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`,
-    ink: isLight(doorColor) ? "rgba(0, 0, 0, .85)" : "rgba(255, 255, 255, .95)",
-    glare: 0.5,
-  } : undefined;
+  const door = doorColor
+    ? {
+        glass: `linear-gradient(175deg, ${shade(doorColor, 12)} 0%, ${doorColor} 60%, ${shade(doorColor, -25)} 100%)`,
+        edge: DARK_EDGE,
+        text: isLight(doorColor)
+          ? `${DARK_TEXT}; text-shadow: none`
+          : `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`,
+        ink: isLight(doorColor) ? "rgba(0, 0, 0, .85)" : "rgba(255, 255, 255, .95)",
+        glare: 0.5,
+      }
+    : undefined;
   return { body, tone, flat, door };
 }
 
@@ -116,11 +127,17 @@ export function glassReflections(glare: number, pattern: number): string {
   const layers = [`linear-gradient(to bottom, ${white(0.3)} 0%, ${white(0.1)} 14%, transparent 42%)`];
   const count = 2 + Math.floor(r() * 3);
   for (let i = 0; i < count; i++) {
-    const at = 4 + r() * 84, width = 3 + r() * 16, peak = 0.14 + r() * 0.26;
-    const mid = (at + width / 2).toFixed(1), end = (at + width).toFixed(1), start = at.toFixed(1);
-    layers.push(i === 0
-      ? `linear-gradient(${angle}deg, transparent ${start}%, ${white(peak)} ${start}%, ${white(peak * 0.25)} ${end}%, transparent ${end}%)`
-      : `linear-gradient(${angle}deg, transparent ${start}%, ${white(peak)} ${mid}%, transparent ${end}%)`);
+    const at = 4 + r() * 84,
+      width = 3 + r() * 16,
+      peak = 0.14 + r() * 0.26;
+    const mid = (at + width / 2).toFixed(1),
+      end = (at + width).toFixed(1),
+      start = at.toFixed(1);
+    layers.push(
+      i === 0
+        ? `linear-gradient(${angle}deg, transparent ${start}%, ${white(peak)} ${start}%, ${white(peak * 0.25)} ${end}%, transparent ${end}%)`
+        : `linear-gradient(${angle}deg, transparent ${start}%, ${white(peak)} ${mid}%, transparent ${end}%)`,
+    );
   }
   return layers.join(", ");
 }

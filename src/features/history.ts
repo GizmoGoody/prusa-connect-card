@@ -20,7 +20,8 @@ type Card = HTMLElement & { setConfig(config: Config): void; hass?: HomeAssistan
 // As Home Assistant's history graph card: an hour unless set
 const DEFAULT_HOURS = 1;
 
-const hoursOf = (c: Config): number => (Number(c.hours_to_show) > 0 ? Number(c.hours_to_show) : DEFAULT_HOURS);
+const hoursOf = (c: Config): number =>
+  Number(c.hours_to_show) > 0 ? Number(c.hours_to_show) : DEFAULT_HOURS;
 
 /**
  * The entities shown, in order: as given (an entity id, an entry with one,
@@ -29,10 +30,14 @@ const hoursOf = (c: Config): number => (Number(c.hours_to_show) > 0 ? Number(c.h
  */
 const entitiesOf = (c: Config, device: Device, entityId?: string): string[] => {
   if (!Array.isArray(c.entities)) {
-    return [entityId, ...PrusaHistory.controlIds(device).map((id) => device.roles[id])].filter((id): id is string => !!id);
+    return [entityId, ...PrusaHistory.controlIds(device).map((id) => device.roles[id])].filter(
+      (id): id is string => !!id,
+    );
   }
   return c.entities
-    .map((e: unknown) => (typeof e === "string" ? device.roles[e] ?? e : (e as { entity?: string })?.entity))
+    .map((e: unknown) =>
+      typeof e === "string" ? (device.roles[e] ?? e) : (e as { entity?: string })?.entity,
+    )
     .filter((id: unknown): id is string => typeof id === "string" && id.includes("."));
 };
 
@@ -40,7 +45,8 @@ const entitiesOf = (c: Config, device: Device, entityId?: string): string[] => {
 // sections view's --row-height and --row-gap), and each timeline bar's
 // height (px) with the gap above the timeline
 const DEFAULT_ROWS = 5;
-const rowsOf = (c: Config): number => (Number.isInteger(Number(c.rows)) && Number(c.rows) >= 2 ? Number(c.rows) : DEFAULT_ROWS);
+const rowsOf = (c: Config): number =>
+  Number.isInteger(Number(c.rows)) && Number(c.rows) >= 2 ? Number(c.rows) : DEFAULT_ROWS;
 const BAR_HEIGHT = 32;
 const TIMELINE_GAP = 16;
 
@@ -63,7 +69,9 @@ export class PrusaHistory extends PrusaElement {
     const device = deviceOf(hass, entityId);
     const heaters = heaterIds(device);
     // Every entity of the printer, then the heaters the integration will offer
-    const own = device.entities.map((e) => e.entity_id).filter((id) => hass.states[id])
+    const own = device.entities
+      .map((e) => e.entity_id)
+      .filter((id) => hass.states[id])
       .map((id) => ({ value: id, label: entityName(hass, id) ?? id }))
       .sort((a, b) => a.label.localeCompare(b.label));
     const pending = this.offered(device, hass).filter((o) => !device.roles[o.value]);
@@ -71,66 +79,125 @@ export class PrusaHistory extends PrusaElement {
       pending: this.pendingOf(device),
       schema: [
         {
-          name: "entities", label: "Entities",
-          helper: "Any of the printer's entities. Entities with a unit are lines in the graph; entities without a unit are bars, which Home Assistant always draws above the graph, over the same hours.",
-          selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: [...own, ...pending] } },
+          name: "entities",
+          label: "Entities",
+          helper:
+            "Any of the printer's entities. Entities with a unit are lines in the graph; entities without a unit are bars, which Home Assistant always draws above the graph, over the same hours.",
+          selector: {
+            select: { multiple: true, reorder: true, mode: "dropdown", options: [...own, ...pending] },
+          },
         },
         {
-          name: "", type: "grid", schema: [
-            { name: "hours_to_show", label: "Hours to show", selector: { number: { min: 0, step: "any", mode: "box" } } },
+          name: "",
+          type: "grid",
+          schema: [
+            {
+              name: "hours_to_show",
+              label: "Hours to show",
+              selector: { number: { min: 0, step: "any", mode: "box" } },
+            },
             { name: "expand_legend", label: "Expand legend", selector: { boolean: {} } },
           ],
         },
         {
-          name: "", type: "grid", schema: [
-            { name: "min_y_axis", label: "Minimum Y axis", selector: { number: { mode: "box", step: "any" } } },
-            { name: "max_y_axis", label: "Maximum Y axis", selector: { number: { mode: "box", step: "any" } } },
+          name: "",
+          type: "grid",
+          schema: [
+            {
+              name: "min_y_axis",
+              label: "Minimum Y axis",
+              selector: { number: { mode: "box", step: "any" } },
+            },
+            {
+              name: "max_y_axis",
+              label: "Maximum Y axis",
+              selector: { number: { mode: "box", step: "any" } },
+            },
           ],
         },
         {
-          name: "fit_y_data", label: "Fit Y axis to the data", selector: { boolean: {} },
-          visible: { condition: "or", conditions: [{ field: "min_y_axis", operator: "exists" }, { field: "max_y_axis", operator: "exists" }] },
+          name: "fit_y_data",
+          label: "Fit Y axis to the data",
+          selector: { boolean: {} },
+          visible: {
+            condition: "or",
+            conditions: [
+              { field: "min_y_axis", operator: "exists" },
+              { field: "max_y_axis", operator: "exists" },
+            ],
+          },
         },
         {
-          name: "colors", type: "expandable", title: "Colors",
+          name: "colors",
+          type: "expandable",
+          title: "Colors",
           schema: heaters.map((id) => ({
-            name: id, label: historyName(id, device),
-            helper: "The heater's target is drawn in the same color, dimmed. The heater's field in Prusa temperatures uses these colors too.",
+            name: id,
+            label: historyName(id, device),
+            helper:
+              "The heater's target is drawn in the same color, dimmed. The heater's field in Prusa temperatures uses these colors too.",
             selector: { ui_color: {} },
           })),
         },
         {
-          name: "rows", label: "Height",
-          helper: "The graph's height in dashboard rows, as a card's Layout tab counts rows. The height includes the legend; each bar above the graph adds a bar's height.",
+          name: "rows",
+          label: "Height",
+          helper:
+            "The graph's height in dashboard rows, as a card's Layout tab counts rows. The height includes the legend; each bar above the graph adds a bar's height.",
           selector: { number: { min: 2, max: 16, step: 1, mode: "slider" } },
         },
         {
-          name: "full_width", label: "Full width",
-          helper: "Features sit below the title in two columns. On: the graph stretches across both columns. Off: the graph takes one column.",
+          name: "full_width",
+          label: "Full width",
+          helper:
+            "Features sit below the title in two columns. On: the graph stretches across both columns. Off: the graph takes one column.",
           selector: { boolean: {} },
         },
       ],
       // Numbers left empty stay empty, as in Home Assistant's own editor (the graph shows an hour)
       data: (c) => ({
         entities: entitiesOf(c, device, entityId),
-        hours_to_show: c.hours_to_show, min_y_axis: c.min_y_axis, max_y_axis: c.max_y_axis,
+        hours_to_show: c.hours_to_show,
+        min_y_axis: c.min_y_axis,
+        max_y_axis: c.max_y_axis,
         expand_legend: c.expand_legend === true,
-        fit_y_data: c.fit_y_data === true, rows: rowsOf(c), colors: c.colors ?? {}, full_width: c.full_width === true,
+        fit_y_data: c.fit_y_data === true,
+        rows: rowsOf(c),
+        colors: c.colors ?? {},
+        full_width: c.full_width === true,
       }),
     };
   }
 
   static override styles = css`
-    :host { display: block; min-width: 0; max-width: 100%; height: 100%; }
+    :host {
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      height: 100%;
+    }
     .graph {
-      display: flex; flex-direction: column; height: var(--prusa-history-height); box-sizing: border-box;
-      --ha-card-background: transparent; --card-background-color: transparent; --ha-card-box-shadow: none;
-      --ha-card-border-width: 0; --ha-card-border-color: transparent; --ha-card-backdrop-filter: none;
-      border-radius: var(--feature-border-radius, 12px); overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: var(--prusa-history-height);
+      box-sizing: border-box;
+      --ha-card-background: transparent;
+      --card-background-color: transparent;
+      --ha-card-box-shadow: none;
+      --ha-card-border-width: 0;
+      --ha-card-border-color: transparent;
+      --ha-card-backdrop-filter: none;
+      border-radius: var(--feature-border-radius, 12px);
+      overflow: hidden;
       background: var(--prusa-feature-backing, var(--prusa-feature-scrim, transparent));
     }
     /* Home Assistant's history graph card sizes its chart from its own height: it needs a box of a set height (not a minimum) to fill, or the chart is drawn 0 px tall */
-    .graph > * { display: block; flex: 1 1 auto; min-height: 0; height: 100%; }
+    .graph > * {
+      display: block;
+      flex: 1 1 auto;
+      min-height: 0;
+      height: 100%;
+    }
   `;
 
   /** The entities shown, which may be outside the printer. */
@@ -204,9 +271,12 @@ export class PrusaHistory extends PrusaElement {
       type: "history-graph",
       entities: shown.map((entity) => {
         const role = roleOf(entity);
-        return role ? { entity, name: historyName(role, device), color: colorOf(role) } : { entity, name: entityName(this._hass, entity) ?? entity };
+        return role
+          ? { entity, name: historyName(role, device), color: colorOf(role) }
+          : { entity, name: entityName(this._hass, entity) ?? entity };
       }),
-      hours_to_show: hoursOf(c), grid_options: { rows: 4 },
+      hours_to_show: hoursOf(c),
+      grid_options: { rows: 4 },
       ...(c.expand_legend === true ? { expand_legend: true } : {}),
       ...(Number.isFinite(c.min_y_axis) ? { min_y_axis: c.min_y_axis } : {}),
       ...(Number.isFinite(c.max_y_axis) ? { max_y_axis: c.max_y_axis } : {}),
@@ -232,9 +302,15 @@ export class PrusaHistory extends PrusaElement {
     }
     if (this._graph) this._graph.hass = this._hass;
     // Taller by each timeline bar, so the graph keeps its height
-    const bars = config ? config.entities.filter((e: { entity: string }) => !this._hass?.states[e.entity]?.attributes.unit_of_measurement).length : 0;
+    const bars = config
+      ? config.entities.filter(
+          (e: { entity: string }) => !this._hass?.states[e.entity]?.attributes.unit_of_measurement,
+        ).length
+      : 0;
     const rows = rowsOf(this._config!);
     const height = `calc(${rows} * var(--row-height, 56px) + ${rows - 1} * var(--row-gap, 8px)${bars ? ` + ${TIMELINE_GAP + bars * BAR_HEIGHT}px` : ""})`;
-    return html`<div class="graph" style="--prusa-history-height: ${height}">${this._placed ? this._graph : nothing}</div>`;
+    return html`<div class="graph" style="--prusa-history-height: ${height}">
+      ${this._placed ? this._graph : nothing}
+    </div>`;
   }
 }

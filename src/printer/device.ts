@@ -2,7 +2,15 @@
 // Assistant's entity and device registries.
 import { DOMAIN, PRINTER_STATES } from "../const";
 import {
-  domainOf, formatShortDuration, formatShortTime, isOn, known, type DeviceEntry, type EntityEntry, type HassEntity, type HomeAssistant,
+  domainOf,
+  formatShortDuration,
+  formatShortTime,
+  isOn,
+  known,
+  type DeviceEntry,
+  type EntityEntry,
+  type HassEntity,
+  type HomeAssistant,
 } from "../ha";
 import { familyOf } from "./families";
 
@@ -106,7 +114,10 @@ function toolNumber(hass: HomeAssistant, e: EntityEntry): number | undefined {
 function cameraId(hass: HomeAssistant, entityId: string): string {
   const name: string = hass.states[entityId]?.attributes.friendly_name ?? entityId.split(".")[1];
   const own = name.match(/\bCamera (.+)$/i)?.[1] ?? name;
-  return own.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  return own
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_|_$/g, "");
 }
 
 function buildDevice(hass: HomeAssistant, id: string): Device {
@@ -120,9 +131,15 @@ function buildDevice(hass: HomeAssistant, id: string): Device {
     if (found) roles[key] = found.entity_id;
   }
   // The connectivity sensor has no translation key: it is the one binary sensor of its class
-  const connected = own.find((e) => domainOf(e.entity_id) === "binary_sensor" && hass.states[e.entity_id]?.attributes.device_class === "connectivity");
+  const connected = own.find(
+    (e) =>
+      domainOf(e.entity_id) === "binary_sensor" &&
+      hass.states[e.entity_id]?.attributes.device_class === "connectivity",
+  );
   if (connected) roles.connected = connected.entity_id;
-  const server = hubEntities.find((e) => e.translation_key === "server" && domainOf(e.entity_id) === "update");
+  const server = hubEntities.find(
+    (e) => e.translation_key === "server" && domainOf(e.entity_id) === "update",
+  );
   if (server) roles.server = server.entity_id;
   // Each tool's entities: by their number, or in the order the integration added them
   const counts: Record<string, number> = {};
@@ -133,19 +150,39 @@ function buildDevice(hass: HomeAssistant, id: string): Device {
     const n = toolNumber(hass, e) ?? counts[key];
     roles[`tool_${n}_${key}`] ??= e.entity_id;
   }
-  const tools = [...new Set(Object.keys(roles).map((role) => role.match(/^tool_(\d+)_/)?.[1]).filter(Boolean).map(Number))].sort((a, b) => a - b);
+  const tools = [
+    ...new Set(
+      Object.keys(roles)
+        .map((role) => role.match(/^tool_(\d+)_/)?.[1])
+        .filter(Boolean)
+        .map(Number),
+    ),
+  ].sort((a, b) => a - b);
   // The cameras on the printer's device, or else the server's
-  const cameraOf = (list: EntityEntry[]) => list.filter((e) => domainOf(e.entity_id) === "camera").map((e) => e.entity_id);
+  const cameraOf = (list: EntityEntry[]) =>
+    list.filter((e) => domainOf(e.entity_id) === "camera").map((e) => e.entity_id);
   const cameraIds = cameraOf(own).length ? cameraOf(own) : cameraOf(hubEntities);
   return {
-    id, device, entities: own, roles, tools,
+    id,
+    device,
+    entities: own,
+    roles,
+    tools,
     cameras: cameraIds.map((entityId) => ({ entityId, id: cameraId(hass, entityId) })),
     profile: { family: familyOf(device?.model), model: device?.model ?? "" },
     ids: [...own.map((e) => e.entity_id), ...(server ? [server.entity_id] : []), ...cameraIds],
   };
 }
 
-const NO_DEVICE: Device = Object.freeze({ id: undefined, entities: [], roles: {}, tools: [], cameras: [], profile: { family: "none", model: "" }, ids: [] });
+const NO_DEVICE: Device = Object.freeze({
+  id: undefined,
+  entities: [],
+  roles: {},
+  tools: [],
+  cameras: [],
+  profile: { family: "none", model: "" },
+  ids: [],
+});
 const NO_DEVICES = {};
 const deviceCache = new WeakMap<object, WeakMap<object, Map<string, Device>>>();
 
@@ -167,10 +204,24 @@ export const isPrusa = (hass: HomeAssistant | undefined, entityId?: string): boo
   !!entityId && hass?.entities?.[entityId]?.platform === DOMAIN;
 
 // What else in hass the card and the features show
-const HASS_PARTS = ["entities", "devices", "themes", "selectedTheme", "locale", "language", "user", "connected", "config"];
+const HASS_PARTS = [
+  "entities",
+  "devices",
+  "themes",
+  "selectedTheme",
+  "locale",
+  "language",
+  "user",
+  "connected",
+  "config",
+];
 
 /** Whether a new hass changes anything shown for this entity and its printer. */
-export function changedFor(before: HomeAssistant | undefined, hass: HomeAssistant | undefined, entityId?: string): boolean {
+export function changedFor(
+  before: HomeAssistant | undefined,
+  hass: HomeAssistant | undefined,
+  entityId?: string,
+): boolean {
   if (!before || !hass) return before !== hass;
   if (before === hass) return false;
   if (HASS_PARTS.some((part) => before[part] !== hass[part])) return true;
@@ -209,10 +260,15 @@ export function heaterState(current: number, target: number, chamber = false): s
 export function shortState(hass: HomeAssistant, stateObj: HassEntity): string {
   const { device_class: deviceClass, unit_of_measurement: unit } = stateObj.attributes;
   const factor: Record<string, number> = { s: 1 / 60, min: 1, h: 60, d: 1440 };
-  const short = !known(stateObj) ? undefined
-    : deviceClass === "timestamp" ? formatShortTime(hass, stateObj.state)
-      : deviceClass === "duration" && factor[unit] ? formatShortDuration(hass, Number(stateObj.state) * factor[unit])
-        : /\.b?gcode$/i.test(stateObj.state) ? stateObj.state.replace(/\.b?gcode$/i, "") : undefined;
+  const short = !known(stateObj)
+    ? undefined
+    : deviceClass === "timestamp"
+      ? formatShortTime(hass, stateObj.state)
+      : deviceClass === "duration" && factor[unit]
+        ? formatShortDuration(hass, Number(stateObj.state) * factor[unit])
+        : /\.b?gcode$/i.test(stateObj.state)
+          ? stateObj.state.replace(/\.b?gcode$/i, "")
+          : undefined;
   return short ?? hass.formatEntityState(stateObj);
 }
 
@@ -227,7 +283,9 @@ export function sensorAttributes(hass: HomeAssistant, entityId: string, all = fa
   const out: Record<string, string> = {};
   const device = deviceOf(hass, entityId);
   // The tool in use, as the printer's screen counts it (the editor offers it for any printer with a tool)
-  const active = device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]])) ?? (all ? device.tools[0] : undefined);
+  const active =
+    device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]])) ??
+    (all ? device.tools[0] : undefined);
   if (active !== undefined) out.active_tool = `Tool ${active}`;
   for (const [role, id] of Object.entries(device.roles)) {
     const domain = domainOf(id);
@@ -240,7 +298,8 @@ export function sensorAttributes(hass: HomeAssistant, entityId: string, all = fa
   return out;
 }
 
-const isStateSensor = (e: EntityEntry) => e.platform === DOMAIN && e.translation_key === "state" && domainOf(e.entity_id) === "sensor";
+const isStateSensor = (e: EntityEntry) =>
+  e.platform === DOMAIN && e.translation_key === "state" && domainOf(e.entity_id) === "sensor";
 
 /** A printer device's State sensor. */
 export const printerState = (hass: HomeAssistant | undefined, device?: string): string | undefined =>
@@ -248,4 +307,7 @@ export const printerState = (hass: HomeAssistant | undefined, device?: string): 
 
 /** Every printer's State sensor. */
 export const printerStateSensors = (hass: HomeAssistant | undefined): string[] =>
-  Object.values(hass?.entities ?? {}).filter(isStateSensor).map((e) => e.entity_id).sort();
+  Object.values(hass?.entities ?? {})
+    .filter(isStateSensor)
+    .map((e) => e.entity_id)
+    .sort();

@@ -1,16 +1,39 @@
 // The card's editor: the printer (a device of the integration), the tile
 // card's own editor without the options the card decides, and the card's
 // own options under Prusa.
-import { loadConditionsEditor, progressFormData, progressFromForm, progressSchema, type EditorCard } from "@gizmogoody/progress-border";
+import {
+  loadConditionsEditor,
+  progressFormData,
+  progressFromForm,
+  progressSchema,
+  type EditorCard,
+} from "@gizmogoody/progress-border";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import { fire, memo, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
-  badgeOptions, CARD_LOADS, DEFAULT_FEATURES_POSITION, FEATURES_STYLES, featuresOptions, gestureAction, GESTURES,
-  inCompact, minimal, OWN_KEYS, PRINT_ENDS, PRINT_STARTS, PROGRESS_DEFAULTS, PROGRESS_ITEMS, progressVisibility, STATUS_BADGES, tileConfig, VIEW_ACTIONS,
-  viewOptions, type Moment,
+  badgeOptions,
+  CARD_LOADS,
+  DEFAULT_FEATURES_POSITION,
+  FEATURES_STYLES,
+  featuresOptions,
+  gestureAction,
+  GESTURES,
+  inCompact,
+  minimal,
+  OWN_KEYS,
+  PRINT_ENDS,
+  PRINT_STARTS,
+  PROGRESS_DEFAULTS,
+  PROGRESS_ITEMS,
+  progressVisibility,
+  STATUS_BADGES,
+  tileConfig,
+  VIEW_ACTIONS,
+  viewOptions,
+  type Moment,
 } from "../card/options";
 import { printerState, sensorAttributes } from "../printer/device";
 import { FAMILY_OPTIONS } from "../printer/families";
@@ -24,13 +47,18 @@ const choiceHelp = (lead: string, chosen: string | undefined, help: Record<strin
 function compactHelp(c: Config, moment: Moment): string {
   const when = moment === "print_start" ? "starts" : "ends";
   const shown = (Array.isArray(c.features) ? c.features : []).some((f: Config) => inCompact(f, moment));
-  return `Compact: shows the title row and the features that have "Show when a print ${when}" turned on (under Compact view, in each feature's editor).`
-    + (shown ? "" : " No feature has this turned on yet, so only the title row shows.");
+  return (
+    `Compact: shows the title row and the features that have "Show when a print ${when}" turned on (under Compact view, in each feature's editor).` +
+    (shown ? "" : " No feature has this turned on yet, so only the title row shows.")
+  );
 }
 
 // The card's choices for each gesture, the menu's name in the tile editor's form (not saved), and Home Assistant's default action
 const GESTURE_CHOICES: [string, string][] = [
-  ["compact", "Compact view"], ["expanded", "Expanded view"], ["cycle", "Cycle through the views"], ["action", "Home Assistant action"],
+  ["compact", "Compact view"],
+  ["expanded", "Expanded view"],
+  ["cycle", "Cycle through the views"],
+  ["action", "Home Assistant action"],
 ];
 const menuName = (action: string) => `prusa_${action}`;
 const HA_DEFAULTS: Record<string, string> = { tap_action: "more-info", double_tap_action: "none" };
@@ -48,23 +76,37 @@ const SHOWN_GESTURES = ["tap_action", "double_tap_action"];
 const OPTIONAL_GESTURES = ["icon_tap_action", "hold_action", "icon_hold_action", "icon_double_tap_action"];
 
 /** The gesture menus' values, by their names in a form. */
-const menusData = (c: Config): Config => Object.fromEntries(Object.entries(gestureMenus(c)).map(([action, menu]) => [menuName(action), menu]));
+const menusData = (c: Config): Config =>
+  Object.fromEntries(Object.entries(gestureMenus(c)).map(([action, menu]) => [menuName(action), menu]));
 
 /** Each gesture's menu choice: one of the card's actions, or Home Assistant action. */
 const gestureMenus = (c: Config): Record<string, string> =>
-  Object.fromEntries(GESTURES.map((g) => [g.action, VIEW_ACTIONS[gestureAction(c, g.action)?.action] ?? "action"]));
+  Object.fromEntries(
+    GESTURES.map((g) => [g.action, VIEW_ACTIONS[gestureAction(c, g.action)?.action] ?? "action"]),
+  );
 
-const gestureHelp = (choice: string): string => ({
-  compact: "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view shows the features turned on for a print start; otherwise, the features turned on for a print end.",
-  expanded: "Shows every feature, or collapses the card from the expanded view.",
-  cycle: "Steps from collapsed to compact to expanded, and back to collapsed.",
-  action: "Runs the Home Assistant action chosen below.",
-} as Record<string, string>)[choice] ?? "";
+const gestureHelp = (choice: string): string =>
+  (
+    ({
+      compact:
+        "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view shows the features turned on for a print start; otherwise, the features turned on for a print end.",
+      expanded: "Shows every feature, or collapses the card from the expanded view.",
+      cycle: "Steps from collapsed to compact to expanded, and back to collapsed.",
+      action: "Runs the Home Assistant action chosen below.",
+    }) as Record<string, string>
+  )[choice] ?? "";
 
 /** A gesture's menu, and Home Assistant's action picker for the gesture when the menu is Home Assistant action. */
-const gestureItems = (action: string, picker: Config | undefined, menus: Record<string, string>): Config[] => [
+const gestureItems = (
+  action: string,
+  picker: Config | undefined,
+  menus: Record<string, string>,
+): Config[] => [
   {
-    name: menuName(action), label: GESTURE_LABELS[action][0], helper: gestureHelp(menus[action]), required: true,
+    name: menuName(action),
+    label: GESTURE_LABELS[action][0],
+    helper: gestureHelp(menus[action]),
+    required: true,
     selector: select(GESTURE_CHOICES),
   },
   ...(picker && menus[action] === "action" ? [{ ...picker, label: GESTURE_LABELS[action][1] }] : []),
@@ -83,16 +125,28 @@ function withGestures(schema: Config[], menus: Record<string, string>): Config[]
     if (item.name !== "interactions") return { ...item, schema: withGestures(item.schema, menus) };
     // Home Assistant's action pickers, wherever Interactions has them (Add interaction's included)
     const pickers = new Map<string, Config>();
-    const collect = (items: Config[]) => items.forEach((s) => (Array.isArray(s.schema) ? collect(s.schema) : s.name && pickers.set(s.name, s)));
+    const collect = (items: Config[]) =>
+      items.forEach((s) => (Array.isArray(s.schema) ? collect(s.schema) : s.name && pickers.set(s.name, s)));
     collect(item.schema);
     const ours = new Set(Object.keys(GESTURE_LABELS));
-    const others = item.schema.filter((s: Config) => s.name && !ours.has(s.name) && s.type !== "optional_actions");
-    const shown = SHOWN_GESTURES.flatMap((action, i) => [...(i ? [{ name: "", type: "divider" }] : []), ...gestureItems(action, pickers.get(action), menus)]);
+    const others = item.schema.filter(
+      (s: Config) => s.name && !ours.has(s.name) && s.type !== "optional_actions",
+    );
+    const shown = SHOWN_GESTURES.flatMap((action, i) => [
+      ...(i ? [{ name: "", type: "divider" }] : []),
+      ...gestureItems(action, pickers.get(action), menus),
+    ]);
     // Each under Add interaction is one item (named as the gesture's action, as Add interaction finds it): its menu and picker
     const optional = {
-      name: "", type: "optional_actions", flatten: true,
+      name: "",
+      type: "optional_actions",
+      flatten: true,
       schema: OPTIONAL_GESTURES.map((action) => ({
-        name: action, label: GESTURE_LABELS[action][0], type: "grid", flatten: true, column_min_width: "100%",
+        name: action,
+        label: GESTURE_LABELS[action][0],
+        type: "grid",
+        flatten: true,
+        column_min_width: "100%",
         schema: gestureItems(action, pickers.get(action), menus),
       })),
     };
@@ -111,8 +165,14 @@ function hideOptions(schema: Config[]): Config[] {
 }
 
 type PatchedEditor = HTMLElement & {
-  _schema?: unknown; _computeLabelCallback?: unknown; _computeHelperCallback?: unknown; _config?: Config;
-  setConfig(config: Config): void; prusaMenus?: Record<string, string>; prusaAdded?: string[]; prusaPatched?: boolean;
+  _schema?: unknown;
+  _computeLabelCallback?: unknown;
+  _computeHelperCallback?: unknown;
+  _config?: Config;
+  setConfig(config: Config): void;
+  prusaMenus?: Record<string, string>;
+  prusaAdded?: string[];
+  prusaPatched?: boolean;
 };
 
 /**
@@ -129,39 +189,52 @@ function tileEditorType(): string | null {
   if (customElements.get(TILE_EDITOR_TYPE)) return TILE_EDITOR_TYPE;
   const Base = customElements.get("hui-tile-card-editor") as (new () => PatchedEditor) | undefined;
   if (!Base) return null;
-  customElements.define(TILE_EDITOR_TYPE, class extends Base {
-    constructor() {
-      super();
-      const original = this._schema;
-      if (typeof original !== "function") return;
-      let lastIn: unknown, lastMenus: string | undefined, lastOut: unknown;
-      this._schema = (...args: unknown[]) => {
-        const schema = original.apply(this, args);
-        const menus = JSON.stringify(this.prusaMenus);
-        if (schema !== lastIn || menus !== lastMenus) {
-          lastIn = schema;
-          lastMenus = menus;
-          const shown = Array.isArray(schema) ? hideOptions(schema) : schema;
-          lastOut = Array.isArray(shown) && this.prusaMenus ? withGestures(shown, this.prusaMenus) : shown;
+  customElements.define(
+    TILE_EDITOR_TYPE,
+    class extends Base {
+      constructor() {
+        super();
+        const original = this._schema;
+        if (typeof original !== "function") return;
+        let lastIn: unknown, lastMenus: string | undefined, lastOut: unknown;
+        this._schema = (...args: unknown[]) => {
+          const schema = original.apply(this, args);
+          const menus = JSON.stringify(this.prusaMenus);
+          if (schema !== lastIn || menus !== lastMenus) {
+            lastIn = schema;
+            lastMenus = menus;
+            const shown = Array.isArray(schema) ? hideOptions(schema) : schema;
+            lastOut = Array.isArray(shown) && this.prusaMenus ? withGestures(shown, this.prusaMenus) : shown;
+          }
+          return lastOut;
+        };
+        // The card's fields carry their own label and help
+        for (const [name, key] of [
+          ["_computeLabelCallback", "label"],
+          ["_computeHelperCallback", "helper"],
+        ] as const) {
+          const callback = this[name];
+          if (typeof callback === "function")
+            this[name] = (item: Config, ...rest: unknown[]) => item?.[key] ?? callback(item, ...rest);
         }
-        return lastOut;
-      };
-      // The card's fields carry their own label and help
-      for (const [name, key] of [["_computeLabelCallback", "label"], ["_computeHelperCallback", "helper"]] as const) {
-        const callback = this[name];
-        if (typeof callback === "function") this[name] = (item: Config, ...rest: unknown[]) => item?.[key] ?? callback(item, ...rest);
+        this.prusaPatched = true;
       }
-      this.prusaPatched = true;
-    }
 
-    override setConfig(config: Config): void {
-      super.setConfig(config);
-      if (!this.prusaMenus) return;
-      const menus = Object.fromEntries(Object.entries(this.prusaMenus).map(([action, menu]) => [menuName(action), menu]));
-      const added = Object.fromEntries((this.prusaAdded ?? []).filter((action) => !(action in config)).map((action) => [action, undefined]));
-      this._config = { ...config, ...added, ...menus };
-    }
-  });
+      override setConfig(config: Config): void {
+        super.setConfig(config);
+        if (!this.prusaMenus) return;
+        const menus = Object.fromEntries(
+          Object.entries(this.prusaMenus).map(([action, menu]) => [menuName(action), menu]),
+        );
+        const added = Object.fromEntries(
+          (this.prusaAdded ?? [])
+            .filter((action) => !(action in config))
+            .map((action) => [action, undefined]),
+        );
+        this._config = { ...config, ...added, ...menus };
+      }
+    },
+  );
   return TILE_EDITOR_TYPE;
 }
 
@@ -174,8 +247,12 @@ function withSensorAttributes(hass: HomeAssistant, entityId?: string): HomeAssis
 }
 
 type TileEditor = HTMLElement & {
-  hass?: HomeAssistant; lovelace?: unknown; setConfig(config: Config): void;
-  prusaMenus?: Record<string, string>; prusaAdded?: string[]; prusaPatched?: boolean;
+  hass?: HomeAssistant;
+  lovelace?: unknown;
+  setConfig(config: Config): void;
+  prusaMenus?: Record<string, string>;
+  prusaAdded?: string[];
+  prusaPatched?: boolean;
 };
 
 /**
@@ -207,37 +284,73 @@ const label = (s: Config) => s.label ?? s.title ?? s.name;
 const PROGRESS_EDITOR: EditorCard = {
   defaults: PROGRESS_DEFAULTS as Config,
   color: {
-    include_state: true, default_color: "state",
-    help: { state: "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished)." },
+    include_state: true,
+    default_color: "state",
+    help: {
+      state:
+        "State: follows the printer's state, as the state's icon does (orange while printing, amber when paused, green when finished).",
+    },
   },
   items: PROGRESS_ITEMS,
 };
-const edgeGiven = (c: Config): Config => (c.progress_edge && typeof c.progress_edge === "object" ? c.progress_edge : {});
+const edgeGiven = (c: Config): Config =>
+  c.progress_edge && typeof c.progress_edge === "object" ? c.progress_edge : {};
 
 // The door's RGB status bar, below Randomize reflections (only with a door)
-const STATUS_BAR_SCHEMA = [{
-  name: "status_bar", label: "RGB status bar",
-  helper: "The door lights up as the printer's RGB status bar does: blue while printing, green when finished, yellow pulsing when paused or needing attention, red pulsing on an error, and dark otherwise.",
-  selector: { boolean: {} },
-}];
+const STATUS_BAR_SCHEMA = [
+  {
+    name: "status_bar",
+    label: "RGB status bar",
+    helper:
+      "The door lights up as the printer's RGB status bar does: blue while printing, green when finished, yellow pulsing when paused or needing attention, red pulsing on an error, and dark otherwise.",
+    selector: { boolean: {} },
+  },
+];
 const helper = (s: Config) => s.helper;
 
 export class PrusaConnectCardEditor extends LitElement {
   static override styles = css`
-    #tile { display: block; }
-    #printer { display: block; margin-bottom: 24px; }
+    #tile {
+      display: block;
+    }
+    #printer {
+      display: block;
+      margin-bottom: 24px;
+    }
     ha-expansion-panel {
-      display: block; margin-top: 24px;
+      display: block;
+      margin-top: 24px;
       --expansion-panel-content-padding: 0;
       border-radius: var(--ha-border-radius-md, 8px);
       --ha-card-border-radius: var(--ha-border-radius-md, 8px);
     }
-    ha-expansion-panel > [slot="header"] { margin: 0; font-size: inherit; font-weight: inherit; }
-    .content { padding: 12px; display: grid; gap: 16px; }
-    .row { display: flex; align-items: center; gap: 12px; }
-    .group { padding: 12px; display: grid; gap: 16px; }
-    .visibility .heading { font-weight: 500; }
-    .visibility .help { margin: 4px 0 12px; color: var(--secondary-text-color); }
+    ha-expansion-panel > [slot="header"] {
+      margin: 0;
+      font-size: inherit;
+      font-weight: inherit;
+    }
+    .content {
+      padding: 12px;
+      display: grid;
+      gap: 16px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .group {
+      padding: 12px;
+      display: grid;
+      gap: 16px;
+    }
+    .visibility .heading {
+      font-weight: 500;
+    }
+    .visibility .help {
+      margin: 4px 0 12px;
+      color: var(--secondary-text-color);
+    }
   `;
 
   private _hass?: HomeAssistant;
@@ -321,7 +434,7 @@ export class PrusaConnectCardEditor extends LitElement {
     await customElements.whenDefined("hui-tile-card");
     const original = await (customElements.get("hui-tile-card") as unknown as TileCard).getConfigElement();
     const type = tileEditorType();
-    const editor = type ? document.createElement(type) as TileEditor : original;
+    const editor = type ? (document.createElement(type) as TileEditor) : original;
     editor.id = "tile";
     editor.addEventListener("config-changed", (ev) => {
       // The tile card's options changed: keep ours and pass the whole card on
@@ -347,9 +460,14 @@ export class PrusaConnectCardEditor extends LitElement {
     const hass = this._hass;
     const style = c ? styleOptions(c, hass) : undefined;
     const look = c && style && hass ? lookOf(style, hass) : undefined;
-    return html`
-      <ha-form id="printer" .hass=${hass} .schema=${c ? memo(this._printerSchema()) : []} .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
-        .computeLabel=${label} @value-changed=${this._printerChanged}></ha-form>
+    return html` <ha-form
+        id="printer"
+        .hass=${hass}
+        .schema=${c ? memo(this._printerSchema()) : []}
+        .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
+        .computeLabel=${label}
+        @value-changed=${this._printerChanged}
+      ></ha-form>
       ${this._tileEditor ?? html`<div id="tile"></div>`}
       <ha-expansion-panel outlined expanded>
         <ha-domain-icon slot="leading-icon" .hass=${hass} domain=${DOMAIN} brand-fallback></ha-domain-icon>
@@ -358,27 +476,68 @@ export class PrusaConnectCardEditor extends LitElement {
           <ha-expansion-panel id="style-panel" outlined>
             <div slot="header" role="heading" aria-level="3">Style</div>
             <div class="group">
-              <ha-form id="style" .hass=${hass} .schema=${style ? memo(this._styleSchema(style.family)) : []}
+              <ha-form
+                id="style"
+                .hass=${hass}
+                .schema=${style ? memo(this._styleSchema(style.family)) : []}
                 .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "" } : {}}
-                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
-              <div class="row" id="row" style=${look?.door ? "" : "display: none"}><ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button></div>
-              <ha-form id="status-bar" .hass=${hass} .schema=${look?.door ? STATUS_BAR_SCHEMA : []} .data=${{ status_bar: style?.status_bar }}
-                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._styleChanged}></ha-form>
+                .computeLabel=${label}
+                .computeHelper=${helper}
+                @value-changed=${this._styleChanged}
+              ></ha-form>
+              <div class="row" id="row" style=${look?.door ? "" : "display: none"}>
+                <ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button>
+              </div>
+              <ha-form
+                id="status-bar"
+                .hass=${hass}
+                .schema=${look?.door ? STATUS_BAR_SCHEMA : []}
+                .data=${{ status_bar: style?.status_bar }}
+                .computeLabel=${label}
+                .computeHelper=${helper}
+                @value-changed=${this._styleChanged}
+              ></ha-form>
             </div>
           </ha-expansion-panel>
-          <ha-form id="form" .hass=${hass} .schema=${c ? memo(this._schema(c, !!look)) : []} .data=${c ? this._data(c) : {}}
-            .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._changed}></ha-form>
+          <ha-form
+            id="form"
+            .hass=${hass}
+            .schema=${c ? memo(this._schema(c, !!look)) : []}
+            .data=${c ? this._data(c) : {}}
+            .computeLabel=${label}
+            .computeHelper=${helper}
+            @value-changed=${this._changed}
+          ></ha-form>
           <ha-expansion-panel id="progress-panel" outlined>
             <div slot="header" role="heading" aria-level="3">Progress edge</div>
             <div class="group">
-              <ha-form id="progress" .hass=${hass} .schema=${c ? memo(progressSchema(edgeGiven(c), PROGRESS_EDITOR) as Config[]) : []}
+              <ha-form
+                id="progress"
+                .hass=${hass}
+                .schema=${c ? memo(progressSchema(edgeGiven(c), PROGRESS_EDITOR) as Config[]) : []}
                 .data=${c ? progressFormData(edgeGiven(c), PROGRESS_EDITOR) : {}}
-                .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._progressChanged}></ha-form>
+                .computeLabel=${label}
+                .computeHelper=${helper}
+                @value-changed=${this._progressChanged}
+              ></ha-form>
               <div class="visibility">
                 <div class="heading">Visibility</div>
-                <p class="help">The progress edge shows when all conditions below are met. With no conditions, the edge always shows. By default, the edge shows while the printer is printing or paused. While the dashboard is edited, and in this preview, the edge always shows, with a sample print at 75% when the printer has no print.</p>
-                ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass}
-                  .conditions=${this._visibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
+                <p class="help">
+                  The progress edge shows when all conditions below are met. With no conditions, the edge
+                  always shows. By default, the edge shows while the printer is printing or paused. While the
+                  dashboard is edited, and in this preview, the edge always shows, with a sample print at 75%
+                  when the printer has no print.
+                </p>
+                ${
+                  this._conditionsReady && c
+                    ? html`<ha-card-conditions-editor
+                        id="visibility"
+                        .hass=${hass}
+                        .conditions=${this._visibility(c, hass)}
+                        @value-changed=${this._visibilityChanged}
+                      ></ha-card-conditions-editor>`
+                    : ""
+                }
               </div>
             </div>
           </ha-expansion-panel>
@@ -387,100 +546,172 @@ export class PrusaConnectCardEditor extends LitElement {
   }
 
   private _printerSchema(): Config[] {
-    return [{
-      name: "device", label: "Printer", required: true,
-      selector: { device: { integration: DOMAIN, entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }] } },
-    }];
+    return [
+      {
+        name: "device",
+        label: "Printer",
+        required: true,
+        selector: {
+          device: {
+            integration: DOMAIN,
+            entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }],
+          },
+        },
+      },
+    ];
   }
 
   private _styleSchema(family: string): Config[] {
     return [
       {
-        name: "family", label: "Style",
-        helper: choiceHelp("The frame and door drawn behind the card. Defaults to the printer's family.",
-          family === "none" || family === "custom" ? family : "family", {
+        name: "family",
+        label: "Style",
+        helper: choiceHelp(
+          "The frame and door drawn behind the card. Defaults to the printer's family.",
+          family === "none" || family === "custom" ? family : "family",
+          {
             none: "None: the card follows the theme.",
             custom: "Custom: the card uses the Frame color and Door color below.",
             family: "The family's frame and door colors, unless the colors below are set.",
-          }),
+          },
+        ),
         selector: select(FAMILY_OPTIONS),
       },
-      ...(family !== "none" ? [{
-        type: "grid", name: "", schema: [
-          { name: "frame", label: "Frame color", helper: "A color such as #434242. Empty: the frame color of the printer's family.", selector: { text: {} } },
-          { name: "door", label: "Door color", helper: "A color such as #141619. Adds a door to the card for any family. Empty: the door color of the printer's family (only the CORE family has a door).", selector: { text: {} } },
-        ],
-      }] : []),
+      ...(family !== "none"
+        ? [
+            {
+              type: "grid",
+              name: "",
+              schema: [
+                {
+                  name: "frame",
+                  label: "Frame color",
+                  helper: "A color such as #434242. Empty: the frame color of the printer's family.",
+                  selector: { text: {} },
+                },
+                {
+                  name: "door",
+                  label: "Door color",
+                  helper:
+                    "A color such as #141619. Adds a door to the card for any family. Empty: the door color of the printer's family (only the CORE family has a door).",
+                  selector: { text: {} },
+                },
+              ],
+            },
+          ]
+        : []),
     ];
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
     const views = viewOptions(c);
     const features = featuresOptions(c);
-    const collapsedHelp = features.title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
-      ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
-      : "Collapsed: shows the title row only.";
+    const collapsedHelp =
+      features.title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
+        ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
+        : "Collapsed: shows the title row only.";
     const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
     return [
       {
-        type: "expandable", name: "badges", title: "Badges",
+        type: "expandable",
+        name: "badges",
+        title: "Badges",
         schema: [
           {
-            name: "status", label: "Status badge",
-            helper: "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
-            selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: STATUS_BADGES.map(([value, text]) => ({ value, label: text })) } },
+            name: "status",
+            label: "Status badge",
+            helper:
+              "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
+            selector: {
+              select: {
+                multiple: true,
+                reorder: true,
+                mode: "dropdown",
+                options: STATUS_BADGES.map(([value, text]) => ({ value, label: text })),
+              },
+            },
           },
           {
-            name: "connection", label: "Connection badge",
-            helper: "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
+            name: "connection",
+            label: "Connection badge",
+            helper:
+              "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
             selector: { boolean: {} },
           },
         ],
       },
       {
-        type: "expandable", name: "features_options", title: "Features",
+        type: "expandable",
+        name: "features_options",
+        title: "Features",
         schema: [
-          ...(inline ? [
-            {
-              name: "title_row", label: "Features in title row",
-              helper: "On: the first feature sits beside the title when that feature fits there, also in the collapsed view. Off: the title row shows only the title, and every feature sits below it in two columns.",
-              selector: { boolean: {} },
-            },
-            {
-              name: "last_full_width", label: "Last feature full width",
-              helper: "Features sit below the title in two columns. When the last feature ends up alone in a row, the last feature stretches across both columns instead of leaving the second column empty.",
-              selector: { boolean: {} },
-            },
-          ] : []),
-          ...(styled ? [{
-            name: "style", label: "Features style",
-            helper: choiceHelp("", features.style, {
-              match: "Match style: the controls sit directly on the frame.",
-              flat: "Flat: each control sits on a plain patch in the frame's color.",
-              console: "Console: each control sits in a channel pressed into the frame.",
-            }),
-            selector: select(FEATURES_STYLES),
-          }] : []),
+          ...(inline
+            ? [
+                {
+                  name: "title_row",
+                  label: "Features in title row",
+                  helper:
+                    "On: the first feature sits beside the title when that feature fits there, also in the collapsed view. Off: the title row shows only the title, and every feature sits below it in two columns.",
+                  selector: { boolean: {} },
+                },
+                {
+                  name: "last_full_width",
+                  label: "Last feature full width",
+                  helper:
+                    "Features sit below the title in two columns. When the last feature ends up alone in a row, the last feature stretches across both columns instead of leaving the second column empty.",
+                  selector: { boolean: {} },
+                },
+              ]
+            : []),
+          ...(styled
+            ? [
+                {
+                  name: "style",
+                  label: "Features style",
+                  helper: choiceHelp("", features.style, {
+                    match: "Match style: the controls sit directly on the frame.",
+                    flat: "Flat: each control sits on a plain patch in the frame's color.",
+                    console: "Console: each control sits in a channel pressed into the frame.",
+                  }),
+                  selector: select(FEATURES_STYLES),
+                },
+              ]
+            : []),
           {
-            name: "enabled_color", label: "Enabled color",
-            helper: "The color of buttons that are on, and of sliders. The Pause and Stop buttons keep their own colors.",
+            name: "enabled_color",
+            label: "Enabled color",
+            helper:
+              "The color of buttons that are on, and of sliders. The Pause and Stop buttons keep their own colors.",
             selector: { ui_color: { default_color: ENABLED_COLOR, extra_options: STATE_COLORS } },
           },
         ],
       },
       {
-        type: "expandable", name: "views", title: "Views",
+        type: "expandable",
+        name: "views",
+        title: "Views",
         schema: [
           {
-            name: "card_load", label: "When the card loads", required: true, selector: select(CARD_LOADS),
-            helper: choiceHelp("The view the first time the card loads in this browser; after that, the card loads in the view it was left in.", views.card_load, {
-              collapsed: collapsedHelp,
-              compact: "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
-              expanded: "Expanded: shows every feature.",
-            }),
+            name: "card_load",
+            label: "When the card loads",
+            required: true,
+            selector: select(CARD_LOADS),
+            helper: choiceHelp(
+              "The view the first time the card loads in this browser; after that, the card loads in the view it was left in.",
+              views.card_load,
+              {
+                collapsed: collapsedHelp,
+                compact:
+                  "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
+                expanded: "Expanded: shows every feature.",
+              },
+            ),
           },
           {
-            name: "print_start", label: "When a print starts", required: true, selector: select(PRINT_STARTS),
+            name: "print_start",
+            label: "When a print starts",
+            required: true,
+            selector: select(PRINT_STARTS),
             helper: choiceHelp("", views.print_start, {
               none: "The view stays as it is.",
               compact: compactHelp(c, "print_start"),
@@ -488,7 +719,10 @@ export class PrusaConnectCardEditor extends LitElement {
             }),
           },
           {
-            name: "print_end", label: "When a print ends", required: true, selector: select(PRINT_ENDS),
+            name: "print_end",
+            label: "When a print ends",
+            required: true,
+            selector: select(PRINT_ENDS),
             helper: choiceHelp("A print ends when it finishes or is stopped.", views.print_end, {
               none: "The view stays as it is.",
               compact: compactHelp(c, "print_end"),
@@ -496,7 +730,9 @@ export class PrusaConnectCardEditor extends LitElement {
             }),
           },
           // Without the tile editor's Interactions to hold them, the gesture menus are here
-          ...(this._tileEditor?.prusaPatched ? [] : GESTURES.flatMap((g) => gestureItems(g.action, undefined, gestureMenus(c)))),
+          ...(this._tileEditor?.prusaPatched
+            ? []
+            : GESTURES.flatMap((g) => gestureItems(g.action, undefined, gestureMenus(c)))),
         ],
       },
     ];
@@ -522,7 +758,9 @@ export class PrusaConnectCardEditor extends LitElement {
   }
 
   private _randomize(): void {
-    this._update({ style: { ...(this._config?.style ?? {}), reflections: 1 + Math.floor(Math.random() * 99999) } });
+    this._update({
+      style: { ...(this._config?.style ?? {}), reflections: 1 + Math.floor(Math.random() * 99999) },
+    });
   }
 
   private _changed(ev: CustomEvent): void {
@@ -531,7 +769,9 @@ export class PrusaConnectCardEditor extends LitElement {
     this._update({
       badges: { ...v.badges, status: v.badges?.status ?? [] },
       features_options: v.features_options,
-      views: Object.fromEntries(["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]])),
+      views: Object.fromEntries(
+        ["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]]),
+      ),
       ...(this._tileEditor?.prusaPatched ? {} : fromMenus({}, v.views ?? {}, this._config!)),
     });
   }
@@ -572,4 +812,3 @@ export class PrusaConnectCardEditor extends LitElement {
     fire(this, "config-changed", { config: this._config });
   }
 }
-

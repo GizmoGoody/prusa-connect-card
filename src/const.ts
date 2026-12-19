@@ -13,19 +13,58 @@ export const PENDING_URL = "https://github.com/prusa3d/prusa-connect-homeassista
 
 // Home Assistant's named colors (the tile card's color picker)
 const HA_COLORS = [
-  "primary", "accent", "red", "pink", "purple", "deep-purple", "indigo", "blue", "light-blue", "cyan",
-  "teal", "green", "light-green", "lime", "yellow", "amber", "orange", "deep-orange", "brown",
-  "light-grey", "grey", "dark-grey", "blue-grey", "black", "white", "disabled",
-  "error", "warning", "success", "info",
+  "primary",
+  "accent",
+  "red",
+  "pink",
+  "purple",
+  "deep-purple",
+  "indigo",
+  "blue",
+  "light-blue",
+  "cyan",
+  "teal",
+  "green",
+  "light-green",
+  "lime",
+  "yellow",
+  "amber",
+  "orange",
+  "deep-orange",
+  "brown",
+  "light-grey",
+  "grey",
+  "dark-grey",
+  "blue-grey",
+  "black",
+  "white",
+  "disabled",
+  "error",
+  "warning",
+  "success",
+  "info",
 ];
-const STATE_FALLBACKS: Record<string, string> = { error: "red", warning: "amber", success: "green", info: "blue" };
+const STATE_FALLBACKS: Record<string, string> = {
+  error: "red",
+  warning: "amber",
+  success: "green",
+  info: "blue",
+};
 
 /** A color as CSS: one of Home Assistant's named colors, or the color as given. */
-export const cssColor = (color: string): string => (STATE_FALLBACKS[color] ? `var(--${color}-color, var(--${STATE_FALLBACKS[color]}-color))`
-  : HA_COLORS.includes(color) ? `var(--${color}-color)` : color);
+export const cssColor = (color: string): string =>
+  STATE_FALLBACKS[color]
+    ? `var(--${color}-color, var(--${STATE_FALLBACKS[color]}-color))`
+    : HA_COLORS.includes(color)
+      ? `var(--${color}-color)`
+      : color;
 
-export const STATE_COLORS = [["error", "Error"], ["warning", "Warning"], ["success", "Success"], ["info", "Info"]]
-  .map(([value, label]) => ({ value, label, display_color: cssColor(value) }));
+export const STATE_COLORS = [
+  ["error", "Error"],
+  ["warning", "Warning"],
+  ["success", "Success"],
+  ["info", "Info"],
+].map(([value, label]) => ({ value, label, display_color: cssColor(value) }));
 
 // One color for every key that is on and every slider, across the card
 export const ENABLED_COLOR = "info";
@@ -71,8 +110,11 @@ export const HEAT_TINTS = {
  * every 1 s for an error, and off otherwise.
  */
 export const STATUS_BAR: Record<string, [string, string]> = {
-  printing: ["0 150 255", "solid"], finished: ["0 255 0", "solid"],
-  paused: ["255 255 0", "warning"], attention: ["255 255 0", "warning"], error: ["255 0 0", "error"],
+  printing: ["0 150 255", "solid"],
+  finished: ["0 255 0", "solid"],
+  paused: ["255 255 0", "warning"],
+  attention: ["255 255 0", "warning"],
+  error: ["255 0 0", "error"],
 };
 
 // The tile card's Time format choices (its time_format option)

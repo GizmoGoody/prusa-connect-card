@@ -1,80 +1,198 @@
 import { css } from "lit";
 
 export const cardStyles = css`
-  :host { display: block; height: 100%; }
+  :host {
+    display: block;
+    height: 100%;
+  }
   .frame {
-    position: relative; height: 100%; box-sizing: border-box; isolation: isolate;
+    position: relative;
+    height: 100%;
+    box-sizing: border-box;
+    isolation: isolate;
     border-radius: var(--ha-card-border-radius, var(--ha-border-radius-lg, 12px));
   }
-  .clip { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-  .clip.over { z-index: 2; }
-  .tile { position: relative; display: block; height: 100%; --ha-card-feature-divider: none; }
+  .clip {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .clip.over {
+    z-index: 2;
+  }
+  .tile {
+    position: relative;
+    display: block;
+    height: 100%;
+    --ha-card-feature-divider: none;
+  }
 
   /* The style: the frame behind everything, the door behind the title */
-  #body, #door { position: absolute; display: none; }
-  .styled #body { display: block; inset: 0; background: var(--prusa-body); }
-  .styled.glazed #door {
-    display: block; overflow: hidden; border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - 5px));
-    background: var(--prusa-glass); box-shadow: var(--prusa-edge);
+  #body,
+  #door {
+    position: absolute;
+    display: none;
   }
-  #door::after { content: ""; position: absolute; inset: 0; background: var(--prusa-gloss); }
+  .styled #body {
+    display: block;
+    inset: 0;
+    background: var(--prusa-body);
+  }
+  .styled.glazed #door {
+    display: block;
+    overflow: hidden;
+    border-radius: max(4px, calc(var(--ha-card-border-radius, 12px) - 5px));
+    background: var(--prusa-glass);
+    box-shadow: var(--prusa-edge);
+  }
+  #door::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--prusa-gloss);
+  }
   /* The RGB status bar's light, rising from the bottom of the door */
   #door::before {
-    content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none;
-    background: radial-gradient(120% 90% at 50% 125%, rgb(var(--prusa-bar, 0 0 0) / .65) 0%, rgb(var(--prusa-bar, 0 0 0) / 0) 65%);
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      120% 90% at 50% 125%,
+      rgb(var(--prusa-bar, 0 0 0) / 0.65) 0%,
+      rgb(var(--prusa-bar, 0 0 0) / 0) 65%
+    );
   }
-  #door[data-bar]::before { opacity: 1; }
-  #door[data-bar="warning"]::before { animation: prusa-bar 2s ease-in-out infinite; }
-  #door[data-bar="error"]::before { animation: prusa-bar 1s ease-in-out infinite; }
-  @keyframes prusa-bar { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { #door[data-bar]::before { animation: none; } }
+  #door[data-bar]::before {
+    opacity: 1;
+  }
+  #door[data-bar="warning"]::before {
+    animation: prusa-bar 2s ease-in-out infinite;
+  }
+  #door[data-bar="error"]::before {
+    animation: prusa-bar 1s ease-in-out infinite;
+  }
+  @keyframes prusa-bar {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #door[data-bar]::before {
+      animation: none;
+    }
+  }
   .styled::after {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 3;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .4);
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 3;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.4);
   }
   .styled .tile {
-    --ha-card-background: transparent; --card-background-color: transparent;
-    --ha-card-box-shadow: none; --ha-card-border-color: transparent; --ha-card-backdrop-filter: none;
+    --ha-card-background: transparent;
+    --card-background-color: transparent;
+    --ha-card-box-shadow: none;
+    --ha-card-border-color: transparent;
+    --ha-card-backdrop-filter: none;
   }
   .tile.dark {
-    --primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .7);
-    --disabled-text-color: rgba(255, 255, 255, .38);
-    --prusa-text: rgba(255, 255, 255, .95); text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
-    --prusa-feature-scrim: rgba(0, 0, 0, .45);
+    --primary-text-color: rgba(255, 255, 255, 0.95);
+    --secondary-text-color: rgba(235, 235, 240, 0.7);
+    --disabled-text-color: rgba(255, 255, 255, 0.38);
+    --prusa-text: rgba(255, 255, 255, 0.95);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+    --prusa-feature-scrim: rgba(0, 0, 0, 0.45);
   }
   .tile.light {
-    --primary-text-color: rgba(0, 0, 0, .85); --secondary-text-color: rgba(40, 40, 48, .62);
-    --disabled-text-color: rgba(0, 0, 0, .38);
-    --prusa-text: rgba(0, 0, 0, .85); --prusa-feature-scrim: rgba(255, 255, 255, .45);
+    --primary-text-color: rgba(0, 0, 0, 0.85);
+    --secondary-text-color: rgba(40, 40, 48, 0.62);
+    --disabled-text-color: rgba(0, 0, 0, 0.38);
+    --prusa-text: rgba(0, 0, 0, 0.85);
+    --prusa-feature-scrim: rgba(255, 255, 255, 0.45);
   }
-  .tile.dark.solid { --prusa-feature-backing: #1e1f22; }
-  .tile.light.solid { --prusa-feature-backing: #eceef1; }
-  #areas { position: absolute; inset: 0; }
-  .area { position: absolute; box-sizing: border-box; }
-  .area.flat { background: var(--flat); box-shadow: 0 0 3px 1px var(--flat); }
+  .tile.dark.solid {
+    --prusa-feature-backing: #1e1f22;
+  }
+  .tile.light.solid {
+    --prusa-feature-backing: #eceef1;
+  }
+  #areas {
+    position: absolute;
+    inset: 0;
+  }
+  .area {
+    position: absolute;
+    box-sizing: border-box;
+  }
+  .area.flat {
+    background: var(--flat);
+    box-shadow: 0 0 3px 1px var(--flat);
+  }
   .area.console {
-    background: linear-gradient(180deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, .08));
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.08));
     box-shadow:
-      inset 0 2px 3px rgba(0, 0, 0, .55), inset 0 1px 1px rgba(0, 0, 0, .4),
-      inset 0 -1px 0 rgba(255, 255, 255, .14), 0 1px 0 rgba(255, 255, 255, .18);
+      inset 0 2px 3px rgba(0, 0, 0, 0.55),
+      inset 0 1px 1px rgba(0, 0, 0, 0.4),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+      0 1px 0 rgba(255, 255, 255, 0.18);
   }
 
   /* The badges on the icon: the status badge at the top right, the connection badge at the bottom right */
   .badge {
-    position: absolute; z-index: 3; width: 18px; height: 18px; margin: -9px 0 0 -9px; box-sizing: border-box;
-    display: none; place-items: center; border-radius: 50%; pointer-events: none; overflow: hidden; line-height: 0;
+    position: absolute;
+    z-index: 3;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    box-sizing: border-box;
+    display: none;
+    place-items: center;
+    border-radius: 50%;
+    pointer-events: none;
+    overflow: hidden;
+    line-height: 0;
     border: 2px solid var(--prusa-badge-ring, var(--ha-card-background, var(--card-background-color, #fff)));
-    color: #fff; font: 700 10px/1 var(--ha-font-family-body, inherit); text-shadow: none;
+    color: #fff;
+    font: 700 10px/1 var(--ha-font-family-body, inherit);
+    text-shadow: none;
   }
-  .badge.on { display: grid; }
+  .badge.on {
+    display: grid;
+  }
   .badge ha-state-icon {
-    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-    --mdc-icon-size: 12px; --ha-icon-display: flex;
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    --mdc-icon-size: 12px;
+    --ha-icon-display: flex;
   }
-  .badge ha-state-icon[hidden] { display: none; }
-  .badge .text { position: relative; line-height: 1; }
-  .badge .text:empty { display: none; }
-  .styled .badge { --prusa-badge-ring: rgba(0, 0, 0, .55); }
+  .badge ha-state-icon[hidden] {
+    display: none;
+  }
+  .badge .text {
+    position: relative;
+    line-height: 1;
+  }
+  .badge .text:empty {
+    display: none;
+  }
+  .styled .badge {
+    --prusa-badge-ring: rgba(0, 0, 0, 0.55);
+  }
 `;
 
 // The state's icon in its color, from inside the tile card: its icon moves

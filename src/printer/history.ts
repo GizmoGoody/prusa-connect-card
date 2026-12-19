@@ -7,7 +7,13 @@ import type { Device } from "./device";
 export function dim(hex: string, dark: boolean): string {
   const background = dark ? [17, 17, 17] : [255, 255, 255];
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-  return `#${rgb.map((c, i) => Math.round((c + background[i]) / 2).toString(16).padStart(2, "0")).join("")}`;
+  return `#${rgb
+    .map((c, i) =>
+      Math.round((c + background[i]) / 2)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 /**
@@ -20,10 +26,14 @@ export function historyColors(ids: string[], dark: boolean): string[] {
   const palette = PALETTE[dark ? "dark" : "light"];
   const heaterOf = (id: string) => id.replace("_target_temperature", "_temperature");
   const heaters = [...new Set(ids.map(heaterOf))];
-  const toneOf = (heater: string) => (heater === "bed_temperature" ? (dark ? "#e1e1e3" : "#1c1c1e") : dark ? "#9b9ea4" : "#5d6168");
+  const toneOf = (heater: string) =>
+    heater === "bed_temperature" ? (dark ? "#e1e1e3" : "#1c1c1e") : dark ? "#9b9ea4" : "#5d6168";
   return ids.map((id) => {
     const heater = heaterOf(id);
-    const at = heaters.length <= 5 ? heaters.indexOf(heater) : heaters.filter((h) => h.startsWith("tool_")).indexOf(heater);
+    const at =
+      heaters.length <= 5
+        ? heaters.indexOf(heater)
+        : heaters.filter((h) => h.startsWith("tool_")).indexOf(heater);
     const color = at >= 0 ? palette[at % palette.length] : toneOf(heater);
     return id === heater ? color : dim(color, dark);
   });
@@ -34,7 +44,11 @@ export function historyColors(ids: string[], dark: boolean): string[] {
  * Colors), or else Prusa Connect's palette, in the order of all the
  * printer's heaters, so a heater keeps its color whichever lines are shown.
  */
-export function heaterColors(heaters: string[], dark: boolean, given: Record<string, string | undefined> = {}): Record<string, string> {
+export function heaterColors(
+  heaters: string[],
+  dark: boolean,
+  given: Record<string, string | undefined> = {},
+): Record<string, string> {
   const defaults = historyColors(heaters, dark);
   return Object.fromEntries(heaters.map((heater, i) => [heater, given[heater] ?? defaults[i]]));
 }
@@ -42,6 +56,11 @@ export function heaterColors(heaters: string[], dark: boolean, given: Record<str
 /** A heater's short name in the legend: Nozzle (Nozzle 2 with several tools), Bed, Chamber, and "target" after a target. */
 export function historyName(id: string, device: Device): string {
   const tool = controlOf(id)?.tool;
-  const heater = tool !== undefined ? `Nozzle${device.tools.length > 1 ? ` ${tool}` : ""}` : id.startsWith("bed") ? "Bed" : "Chamber";
+  const heater =
+    tool !== undefined
+      ? `Nozzle${device.tools.length > 1 ? ` ${tool}` : ""}`
+      : id.startsWith("bed")
+        ? "Bed"
+        : "Chamber";
   return /_target_temperature$/.test(id) ? `${heater} target` : heater;
 }

@@ -17,17 +17,46 @@ export interface Family {
 }
 
 export const FAMILIES: Family[] = [
-  { id: "core", label: "CORE Family", frame: ["#5b5b5b", "#434242", "#2b2a29"], door: "#141619", models: /core/i, zMoves: "bed" },
-  { id: "mini", label: "MINI Family", frame: ["#e2e3e3", "#c5c6c6", "#b2b3b3"], models: /mini/i, zMoves: "head" },
-  { id: "mk", label: "MK Family", frame: ["#4a4a49", "#2b2a29", "#1f1e1d"], models: /^\s*(original\s+prusa\s+)?(i3\s+)?mk/i, zMoves: "head" },
+  {
+    id: "core",
+    label: "CORE Family",
+    frame: ["#5b5b5b", "#434242", "#2b2a29"],
+    door: "#141619",
+    models: /core/i,
+    zMoves: "bed",
+  },
+  {
+    id: "mini",
+    label: "MINI Family",
+    frame: ["#e2e3e3", "#c5c6c6", "#b2b3b3"],
+    models: /mini/i,
+    zMoves: "head",
+  },
+  {
+    id: "mk",
+    label: "MK Family",
+    frame: ["#4a4a49", "#2b2a29", "#1f1e1d"],
+    models: /^\s*(original\s+prusa\s+)?(i3\s+)?mk/i,
+    zMoves: "head",
+  },
   // The Pro HT90's body in Prusa Connect's drawing of it (frontend/public/img/printers/ht90.svg): the same grays as the CORE One's
-  { id: "ht90", label: "Pro HT90", frame: ["#5b5b5b", "#434242", "#2b2a29"], models: /ht\s*90/i, zMoves: "head" },
+  {
+    id: "ht90",
+    label: "Pro HT90",
+    frame: ["#5b5b5b", "#434242", "#2b2a29"],
+    models: /ht\s*90/i,
+    zMoves: "head",
+  },
   { id: "xl", label: "XL Family", frame: ["#4a4a4a", "#303030", "#232323"], models: /\bxl/i, zMoves: "bed" },
 ];
 
 // The family ids in the style's options: the families, Custom (the frame and door given) and None (the theme's)
 export const FAMILY_IDS = ["none", ...FAMILIES.map((f) => f.id), "custom"];
-export const FAMILY_OPTIONS: [string, string][] = [["none", "None (theme)"], ...FAMILIES.map((f): [string, string] => [f.id, f.label]), ["custom", "Custom"]];
+export const FAMILY_OPTIONS: [string, string][] = [
+  ["none", "None (theme)"],
+  ...FAMILIES.map((f): [string, string] => [f.id, f.label]),
+  ["custom", "Custom"],
+];
 
 /** What moves up and down on a printer model as a print grows (the bed, for a model of no family known). */
 export function zMovesOf(model?: string | null): "bed" | "head" {

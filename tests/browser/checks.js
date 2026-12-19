@@ -6,8 +6,12 @@
 
 const problems = [];
 const passed = [];
-window.addEventListener("error", (ev) => problems.push(`Page error: ${ev.message} (${ev.filename}:${ev.lineno})`));
-window.addEventListener("unhandledrejection", (ev) => problems.push(`Unhandled promise rejection: ${ev.reason}`));
+window.addEventListener("error", (ev) =>
+  problems.push(`Page error: ${ev.message} (${ev.filename}:${ev.lineno})`),
+);
+window.addEventListener("unhandledrejection", (ev) =>
+  problems.push(`Unhandled promise rejection: ${ev.reason}`),
+);
 const consoleError = console.error;
 console.error = (...args) => {
   problems.push(`console.error: ${args.join(" ")}`);
@@ -16,11 +20,14 @@ console.error = (...args) => {
 // The card warns instead of failing when it cannot style a part; a test fails on it
 const consoleWarn = console.warn;
 console.warn = (...args) => {
-  problems.push(`console.warn: ${args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : a)).join(" ")}`);
+  problems.push(
+    `console.warn: ${args.map((a) => (a instanceof Error ? `${a.message} ${a.stack}` : a)).join(" ")}`,
+  );
   consoleWarn(...args);
 };
 
-window.check = (title, ok, message) => (ok ? passed.push(`${title}: ${message}`) : problems.push(`${title}: ${message}`));
+window.check = (title, ok, message) =>
+  ok ? passed.push(`${title}: ${message}`) : problems.push(`${title}: ${message}`);
 window.wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Elements matching a selector anywhere inside an element and its shadow roots. */
@@ -40,9 +47,17 @@ window.deep = (el, selector) => {
  * and collapsed: see the "defaults" checks, which use addDefaultCard).
  */
 // Most checks have the first feature beside the title (features_options.title_row), as before the option was added
-window.addCard = (title, config, options) => addDefaultCard(title, {
-  style: { family: "none" }, ...config, views: { card_load: "expanded", ...config?.views }, features_options: { title_row: true, ...config?.features_options },
-}, options);
+window.addCard = (title, config, options) =>
+  addDefaultCard(
+    title,
+    {
+      style: { family: "none" },
+      ...config,
+      views: { card_load: "expanded", ...config?.views },
+      features_options: { title_row: true, ...config?.features_options },
+    },
+    options,
+  );
 
 /** Add a Prusa Connect card to the page, with the card's own defaults. */
 window.addDefaultCard = (title, config, { height = 120, width = 420, hass } = {}) => {

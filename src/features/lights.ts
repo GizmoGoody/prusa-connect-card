@@ -14,7 +14,8 @@ const LIGHTS = ["chamber_light"];
 const BRIGHTNESS = "_brightness";
 // A light's color: its own when it has one, daylight otherwise; Home Assistant's color for a light that is off
 const DAYLIGHT = "rgb(214, 228, 255)";
-const LIGHT_OFF = "var(--state-light-inactive-color, var(--state-inactive-color, var(--disabled-color, #bdbdbd)))";
+const LIGHT_OFF =
+  "var(--state-light-inactive-color, var(--state-inactive-color, var(--disabled-color, #bdbdbd)))";
 
 /** Whether a light has a brightness. */
 const dimmable = (hass: HomeAssistant, light: string) =>
@@ -32,7 +33,10 @@ class LightRow {
   private _slideIcon: El;
   private _control: El;
 
-  constructor(private _feature: PrusaLights, private _entityId: string) {
+  constructor(
+    private _feature: PrusaLights,
+    private _entityId: string,
+  ) {
     this.icon = document.createElement("ha-tile-icon") as El;
     this.icon.dataset.min = `${ITEM_MIN.key}`;
     this.icon.interactive = true;
@@ -52,20 +56,25 @@ class LightRow {
     this._control.context = { entity_id: _entityId };
     this._slideIcon = document.createElement("ha-state-icon") as El;
     this.slide.append(this._control, this._slideIcon);
-    this.slide.addEventListener("value-changed", (ev) => {
-      const slider = ev.composedPath()[0] as El;
-      if (_feature.offAtMinimum && (ev as CustomEvent).detail?.value <= Number(slider?.min ?? 1)) {
-        ev.stopPropagation();
-        _feature.hass?.callService("light", "turn_off", { entity_id: _entityId });
-      }
-    }, true);
+    this.slide.addEventListener(
+      "value-changed",
+      (ev) => {
+        const slider = ev.composedPath()[0] as El;
+        if (_feature.offAtMinimum && (ev as CustomEvent).detail?.value <= Number(slider?.min ?? 1)) {
+          ev.stopPropagation();
+          _feature.hass?.callService("light", "turn_off", { entity_id: _entityId });
+        }
+      },
+      true,
+    );
   }
 
   /** The light as it is now. */
   update(hass: HomeAssistant): void {
     const stateObj = hass.states[this._entityId];
     const rgb = stateObj?.attributes.rgb_color;
-    const color = stateObj?.state === "on" ? (Array.isArray(rgb) ? `rgb(${rgb.join(", ")})` : DAYLIGHT) : LIGHT_OFF;
+    const color =
+      stateObj?.state === "on" ? (Array.isArray(rgb) ? `rgb(${rgb.join(", ")})` : DAYLIGHT) : LIGHT_OFF;
     const name = entityName(hass, this._entityId);
     this.icon.style.setProperty("--tile-icon-color", color);
     this.icon.accessibleLabel = name;
@@ -88,10 +97,14 @@ export class PrusaLights extends PrusaElement {
   static override pickerName = "Prusa lights";
   static override form = {
     label: "Controls",
-    options: [{
-      name: "off_at_minimum", label: "Off at minimum", default: false,
-      helper: "Moving a light's slider to its minimum (1%) turns the light off.",
-    }],
+    options: [
+      {
+        name: "off_at_minimum",
+        label: "Off at minimum",
+        default: false,
+        helper: "Moving a light's slider to its minimum (1%) turns the light off.",
+      },
+    ],
   };
 
   /** Each light's icon and slider: "<light>" and "<light>_brightness". */
@@ -104,7 +117,15 @@ export class PrusaLights extends PrusaElement {
     const base = LIGHTS.includes(light) ? controlOf(light) : undefined;
     if (!base) return { control: undefined };
     const part = light === id ? "icon" : "brightness";
-    return { control: { ...base, id, part, option: part === "brightness" ? `${base.option} brightness` : base.option }, entityId: device.roles[light] };
+    return {
+      control: {
+        ...base,
+        id,
+        part,
+        option: part === "brightness" ? `${base.option} brightness` : base.option,
+      },
+      entityId: device.roles[light],
+    };
   }
 
   static override nameOf(id: string, device: Device, hass: HomeAssistant): string {
@@ -114,23 +135,56 @@ export class PrusaLights extends PrusaElement {
     return control.part === "brightness" ? `${name} brightness` : name;
   }
 
-  static override styles = [rowStyles, css`
-    :host { display: block; min-width: 0; max-width: 100%; }
-    ha-tile-icon { flex: none; }
-    .row > ha-tile-icon {
-      flex: 1 1 0; min-width: ${ITEM_MIN.key}px; display: block; height: 100%;
-      --tile-icon-size: 100%; --ha-tile-icon-border-radius: var(--feature-border-radius, 12px);
-    }
-    .row > ha-tile-icon:active { transform: none; }
-    .slide { display: block; min-width: 0; border-radius: var(--feature-border-radius, 12px); }
-    .slide[hidden] { display: none; }
-    .slide.slider { position: relative; isolation: isolate; }
-    .slide.slider > ha-state-icon {
-      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
-      --mdc-icon-size: 22px; color: var(--primary-text-color); mix-blend-mode: overlay; display: flex;
-    }
-    .slide.slider > ha-state-icon.off { opacity: .45; }
-  `];
+  static override styles = [
+    rowStyles,
+    css`
+      :host {
+        display: block;
+        min-width: 0;
+        max-width: 100%;
+      }
+      ha-tile-icon {
+        flex: none;
+      }
+      .row > ha-tile-icon {
+        flex: 1 1 0;
+        min-width: ${ITEM_MIN.key}px;
+        display: block;
+        height: 100%;
+        --tile-icon-size: 100%;
+        --ha-tile-icon-border-radius: var(--feature-border-radius, 12px);
+      }
+      .row > ha-tile-icon:active {
+        transform: none;
+      }
+      .slide {
+        display: block;
+        min-width: 0;
+        border-radius: var(--feature-border-radius, 12px);
+      }
+      .slide[hidden] {
+        display: none;
+      }
+      .slide.slider {
+        position: relative;
+        isolation: isolate;
+      }
+      .slide.slider > ha-state-icon {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        --mdc-icon-size: 22px;
+        color: var(--primary-text-color);
+        mix-blend-mode: overlay;
+        display: flex;
+      }
+      .slide.slider > ha-state-icon.off {
+        opacity: 0.45;
+      }
+    `,
+  ];
 
   private _lights = new Map<string, LightRow>();
   private _fitter = new RowFitter();
@@ -141,7 +195,8 @@ export class PrusaLights extends PrusaElement {
 
   protected override render(): TemplateResult {
     const device = this._device;
-    const items = this._chosen().map((id) => this._type.controlFor(id, device))
+    const items = this._chosen()
+      .map((id) => this._type.controlFor(id, device))
       .filter(({ control, entityId }) => control && entityId)
       .map(({ control, entityId }) => {
         if (!this._lights.has(entityId!)) this._lights.set(entityId!, new LightRow(this, entityId!));
@@ -152,7 +207,9 @@ export class PrusaLights extends PrusaElement {
       // A light without a brightness has no slider
       .filter((el) => !el.hidden);
     this._showNothing(items.length === 0);
-    return html`<div class="rows"><div class="row" role="group" aria-label=${this._type.label}>${items}</div></div>`;
+    return html`<div class="rows">
+      <div class="row" role="group" aria-label=${this._type.label}>${items}</div>
+    </div>`;
   }
 
   protected override updated(): void {

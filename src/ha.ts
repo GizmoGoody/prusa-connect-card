@@ -105,11 +105,20 @@ export function sameValues(a?: Record<string, unknown>, b?: Record<string, unkno
  * card's tap action does. With a confirmation, Home Assistant first asks in
  * its own confirmation dialog.
  */
-export function performAction(host: EventTarget, service: string, entityId: string, confirmation?: Config, data?: Config): void {
+export function performAction(
+  host: EventTarget,
+  service: string,
+  entityId: string,
+  confirmation?: Config,
+  data?: Config,
+): void {
   fire(host, "hass-action", {
     config: {
       tap_action: {
-        action: "perform-action", perform_action: service, target: { entity_id: entityId }, ...(data ? { data } : {}),
+        action: "perform-action",
+        perform_action: service,
+        target: { entity_id: entityId },
+        ...(data ? { data } : {}),
         ...(confirmation ? { confirmation: { dismiss_text: "Keep it", ...confirmation } } : {}),
       },
     },
@@ -117,13 +126,16 @@ export function performAction(host: EventTarget, service: string, entityId: stri
   });
 }
 
-export const moreInfo = (host: EventTarget, entityId: string): void => fire(host, "hass-more-info", { entityId });
+export const moreInfo = (host: EventTarget, entityId: string): void =>
+  fire(host, "hass-more-info", { entityId });
 
 /** An entity's own name, without its device's, as Home Assistant shows it; undefined without one. */
 export function entityName(hass: HomeAssistant | undefined, entityId?: string): string | undefined {
   const stateObj = entityId ? hass?.states[entityId] : undefined;
   if (!stateObj || !hass) return undefined;
-  return hass.formatEntityName?.(stateObj, { type: "entity" }) || stateObj.attributes.friendly_name || undefined;
+  return (
+    hass.formatEntityName?.(stateObj, { type: "entity" }) || stateObj.attributes.friendly_name || undefined
+  );
 }
 
 /** A state as Home Assistant shows it, without its unit when asked. */
@@ -137,10 +149,16 @@ export function formatValue(hass: HomeAssistant, stateObj: HassEntity, noUnit = 
 export const darkMode = (hass?: HomeAssistant): boolean => !!hass?.themes?.darkMode;
 
 /** All elements matching selector inside root and its shadow roots, a few deep. */
-export function findAllDeep(root: ParentNode | null | undefined, selector: string, depth = 5, out: Element[] = []): Element[] {
+export function findAllDeep(
+  root: ParentNode | null | undefined,
+  selector: string,
+  depth = 5,
+  out: Element[] = [],
+): Element[] {
   if (!root || depth < 0) return out;
   out.push(...root.querySelectorAll(selector));
-  for (const el of root.querySelectorAll("*")) if (el.shadowRoot) findAllDeep(el.shadowRoot, selector, depth - 1, out);
+  for (const el of root.querySelectorAll("*"))
+    if (el.shadowRoot) findAllDeep(el.shadowRoot, selector, depth - 1, out);
   return out;
 }
 
@@ -159,7 +177,8 @@ export function findDeep(root: ParentNode | null | undefined, selector: string, 
 /** Add a style sheet to a shadow root once; false when the root does not take it. */
 export function adopt(root: ShadowRoot, sheet: CSSStyleSheet): boolean {
   try {
-    if (!root.adoptedStyleSheets.includes(sheet)) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+    if (!root.adoptedStyleSheets.includes(sheet))
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
     return true;
   } catch {
     return false;
@@ -178,7 +197,11 @@ export function sheetOf(css: string): CSSStyleSheet {
  * the card changed, so the tile card editor's State content picker sees the
  * card's attributes.
  */
-type ContextRequest = Event & { context?: unknown; subscribe?: boolean; callback: (value: unknown, unsubscribe?: () => void) => void };
+type ContextRequest = Event & {
+  context?: unknown;
+  subscribe?: boolean;
+  callback: (value: unknown, unsubscribe?: () => void) => void;
+};
 export class StatesProvider {
   private _states?: Record<string, HassEntity>;
   private _waiting: ContextRequest[] = [];
@@ -228,7 +251,9 @@ const localeOf = (hass: HomeAssistant): Locale => (hass.locale as Locale | undef
 
 /** The time zone Home Assistant shows times in: the server's, or the browser's (undefined), as the profile sets. */
 const timeZoneOf = (hass: HomeAssistant): string | undefined =>
-  localeOf(hass).time_zone === "server" ? (hass.config as { time_zone?: string } | undefined)?.time_zone : undefined;
+  localeOf(hass).time_zone === "server"
+    ? (hass.config as { time_zone?: string } | undefined)?.time_zone
+    : undefined;
 
 /** 12 or 24 hours as the profile's Time format sets, or the language's (undefined). */
 const hour12Of = (hass: HomeAssistant): boolean | undefined => {
@@ -246,9 +271,15 @@ export function formatShortTime(hass: HomeAssistant, value: string): string | un
   if (Number.isNaN(date.getTime())) return undefined;
   const language = localeOf(hass).language;
   const timeZone = timeZoneOf(hass);
-  const time = new Intl.DateTimeFormat(language, { hour: "numeric", minute: "2-digit", hour12: hour12Of(hass), timeZone }).format(date);
+  const time = new Intl.DateTimeFormat(language, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: hour12Of(hass),
+    timeZone,
+  }).format(date);
   const day = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
-  return day(date) === day(new Date()) ? time
+  return day(date) === day(new Date())
+    ? time
     : `${new Intl.DateTimeFormat(language, { weekday: "short", timeZone }).format(date)} ${time}`;
 }
 
@@ -257,7 +288,12 @@ export function formatShortDuration(hass: HomeAssistant, minutes: number): strin
   if (!Number.isFinite(minutes) || minutes < 0) return undefined;
   const total = Math.round(minutes);
   const parts = { hours: Math.floor(total / 60), minutes: total % 60 };
-  const DurationFormat = (Intl as unknown as { DurationFormat?: new (l?: string, o?: object) => { format(d: object): string } }).DurationFormat;
-  if (DurationFormat) return new DurationFormat(localeOf(hass).language, { style: "narrow" }).format(parts.hours ? parts : { minutes: parts.minutes });
+  const DurationFormat = (
+    Intl as unknown as { DurationFormat?: new (l?: string, o?: object) => { format(d: object): string } }
+  ).DurationFormat;
+  if (DurationFormat)
+    return new DurationFormat(localeOf(hass).language, { style: "narrow" }).format(
+      parts.hours ? parts : { minutes: parts.minutes },
+    );
   return parts.hours ? `${parts.hours}h ${parts.minutes}m` : `${parts.minutes}m`;
 }

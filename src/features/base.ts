@@ -1,10 +1,33 @@
 // What every feature has, and the features made of rows of keys.
-import { html, LitElement, nothing, type CSSResultGroup, type PropertyValues, type TemplateResult } from "lit";
+import {
+  html,
+  LitElement,
+  nothing,
+  type CSSResultGroup,
+  type PropertyValues,
+  type TemplateResult,
+} from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, ENABLED, HEAT_TINTS } from "../const";
-import { darkMode, entityName, select, usable, type Config, type FeatureContext, type HomeAssistant } from "../ha";
-import { controlOf, heaterIds, PENDING, present, valueOf, type Control, type Moment } from "../printer/controls";
+import {
+  darkMode,
+  entityName,
+  select,
+  usable,
+  type Config,
+  type FeatureContext,
+  type HomeAssistant,
+} from "../ha";
+import {
+  controlOf,
+  heaterIds,
+  PENDING,
+  present,
+  valueOf,
+  type Control,
+  type Moment,
+} from "../printer/controls";
 import { dim, heaterColors } from "../printer/history";
 import { changedFor, deviceOf, phaseNow, type Device } from "../printer/device";
 import { itemsOf, type Item } from "./keys";
@@ -12,18 +35,29 @@ import { ITEM_MIN, RowFitter } from "./rows";
 import { featureStyles } from "./styles";
 
 // What a feature's keys show: their icons, their names, or both
-const DISPLAYS: [string, string][] = [["icons", "Icons"], ["names", "Names"], ["both", "Icons and names"]];
+const DISPLAYS: [string, string][] = [
+  ["icons", "Icons"],
+  ["names", "Names"],
+  ["both", "Icons and names"],
+];
 export const displayOf = (config?: Config, fallback = "icons"): string =>
-  (DISPLAYS.some(([value]) => value === config?.show) ? config!.show : fallback);
+  DISPLAYS.some(([value]) => value === config?.show) ? config!.show : fallback;
 // choices: the help for each option, which the feature editor shows for the option chosen
 export const displayField = () => ({
-  name: "show", label: "Show", selector: select(DISPLAYS),
-  choices: { icons: "Each control shows its icon.", names: "Each control shows its name.", both: "Each control shows its icon and its name." },
+  name: "show",
+  label: "Show",
+  selector: select(DISPLAYS),
+  choices: {
+    icons: "Each control shows its icon.",
+    names: "Each control shows its name.",
+    both: "Each control shows its icon and its name.",
+  },
 });
 
 /** What a key shows with Show: its icon, its text, or both. */
 function faceOf(b: Item, display: string) {
-  const icon = !!(b.entity || b.icon), text = !!b.text;
+  const icon = !!(b.entity || b.icon),
+    text = !!b.text;
   const showIcon = icon && (display !== "names" || !text);
   const showText = text && (display !== "icons" || !showIcon || !!b.alwaysText);
   return { showIcon, showText };
@@ -31,7 +65,11 @@ function faceOf(b: Item, display: string) {
 
 /** The Prusa Connect card a feature is in, if any. */
 export function cardOf(el: Element): (HTMLElement & { config?: Config }) | undefined {
-  for (let node = (el.getRootNode() as ShadowRoot).host; node; node = (node.getRootNode() as ShadowRoot).host) {
+  for (
+    let node = (el.getRootNode() as ShadowRoot).host;
+    node;
+    node = (node.getRootNode() as ShadowRoot).host
+  ) {
     if (node.localName === CARD_TYPE) return node as HTMLElement & { config?: Config };
   }
   return undefined;
@@ -87,7 +125,10 @@ function textOn(probe: HTMLElement, cssValue: string): string | null {
   colorCanvas.fillStyle = resolved;
   const value = String(colorCanvas.fillStyle);
   const rgb = value.startsWith("#")
-    ? value.slice(1).match(/../g)!.map((h) => parseInt(h, 16))
+    ? value
+        .slice(1)
+        .match(/../g)!
+        .map((h) => parseInt(h, 16))
     : (value.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
   const luma = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
   return luma > 0.6 ? "rgba(0, 0, 0, .85)" : "#fff";
@@ -153,9 +194,14 @@ export class PrusaElement extends LitElement {
     if (!control) return id;
     if (control.kind === "pair") {
       const reading = entityName(hass, device.roles[control.parts![0]]);
-      return reading ? `${reading} and target` : control.option ?? id;
+      return reading ? `${reading} and target` : (control.option ?? id);
     }
-    return (control.picks ? control.option : entityName(hass, entityId)) ?? control.option ?? valueOf(control.name, {}) ?? id;
+    return (
+      (control.picks ? control.option : entityName(hass, entityId)) ??
+      control.option ??
+      valueOf(control.name, {}) ??
+      id
+    );
   }
 
   /**
@@ -174,7 +220,8 @@ export class PrusaElement extends LitElement {
 
   /** The controls of this feature that the integration does not offer yet, by name. */
   static pendingOf(device: Device): string[] {
-    return this.controlIds(device).filter((id) => PENDING.includes(id) && !present(this.controlFor(id, device).control, device))
+    return this.controlIds(device)
+      .filter((id) => PENDING.includes(id) && !present(this.controlFor(id, device).control, device))
       .map((id) => controlOf(id)?.option ?? id);
   }
 
@@ -192,23 +239,39 @@ export class PrusaElement extends LitElement {
     return {
       pending: this.pendingOf(device),
       schema: [
-        ...(label ? [{
-          name: this.controlsKey, label, ...(helper ? { helper } : {}),
-          selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
-        }] : []),
+        ...(label
+          ? [
+              {
+                name: this.controlsKey,
+                label,
+                ...(helper ? { helper } : {}),
+                selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
+              },
+            ]
+          : []),
         ...(this.display ? [displayField()] : []),
         ...options.map((option) => ({
-          name: option.name, label: option.label, ...(option.helper ? { helper: option.helper } : {}), selector: option.selector ?? { boolean: {} },
+          name: option.name,
+          label: option.label,
+          ...(option.helper ? { helper: option.helper } : {}),
+          selector: option.selector ?? { boolean: {} },
         })),
       ],
       data: (c) => ({
-        ...(label ? {
-          [this.controlsKey]: Array.isArray(c[this.controlsKey]) ? c[this.controlsKey] : this.defaultsFor(device).filter((value) => values.includes(value)),
-        } : {}),
+        ...(label
+          ? {
+              [this.controlsKey]: Array.isArray(c[this.controlsKey])
+                ? c[this.controlsKey]
+                : this.defaultsFor(device).filter((value) => values.includes(value)),
+            }
+          : {}),
         ...(this.display ? { show: displayOf(c) } : {}),
-        ...Object.fromEntries(options.map(({ name, selector, default: value = true }) => [
-          name, selector ? c[name] ?? value : typeof c[name] === "boolean" ? c[name] : value,
-        ])),
+        ...Object.fromEntries(
+          options.map(({ name, selector, default: value = true }) => [
+            name,
+            selector ? (c[name] ?? value) : typeof c[name] === "boolean" ? c[name] : value,
+          ]),
+        ),
       }),
     };
   }
@@ -240,8 +303,13 @@ export class PrusaElement extends LitElement {
   set hass(hass: HomeAssistant) {
     const before = this._hass;
     this._hass = hass;
-    if (this._config && this._context && !changedFor(before, hass, this._entityId)
-      && !this._watched().some((id) => before?.states[id] !== hass.states[id])) return;
+    if (
+      this._config &&
+      this._context &&
+      !changedFor(before, hass, this._entityId) &&
+      !this._watched().some((id) => before?.states[id] !== hass.states[id])
+    )
+      return;
     this.requestUpdate();
   }
 
@@ -276,7 +344,8 @@ export class PrusaElement extends LitElement {
   }
 
   protected _moment(): Moment {
-    const hass = this._hass!, id = this._entityId;
+    const hass = this._hass!,
+      id = this._entityId;
     return { hass, device: deviceOf(hass, id), phase: phaseNow(hass, id), config: this._config! };
   }
 
@@ -294,13 +363,17 @@ export class PrusaElement extends LitElement {
    */
   protected _heaterColors(): Record<string, { reading: string; target: string }> {
     const dark = darkMode(this._hass);
-    const history = (cardOf(this)?.config?.features as Config[] | undefined)?.find((f) => f?.type === "custom:prusa-history");
+    const history = (cardOf(this)?.config?.features as Config[] | undefined)?.find(
+      (f) => f?.type === "custom:prusa-history",
+    );
     const given: Record<string, string | undefined> = {};
     for (const [id, color] of Object.entries((history?.colors ?? {}) as Record<string, unknown>)) {
       if (typeof color === "string" && color) given[id] = toHex(this, color);
     }
     const colors = heaterColors(heaterIds(this._device), dark, given);
-    return Object.fromEntries(Object.entries(colors).map(([id, color]) => [id, { reading: color, target: dim(color, dark) }]));
+    return Object.fromEntries(
+      Object.entries(colors).map(([id, color]) => [id, { reading: color, target: dim(color, dark) }]),
+    );
   }
 
   /**
@@ -311,7 +384,8 @@ export class PrusaElement extends LitElement {
     const display = empty ? "none" : "";
     if (this.style.display !== display) this.style.display = display;
     const host = (this.getRootNode() as ShadowRoot)?.host as HTMLElement | undefined;
-    if (host?.localName === "hui-card-feature" && host.style.display !== display) host.style.display = display;
+    if (host?.localName === "hui-card-feature" && host.style.display !== display)
+      host.style.display = display;
   }
 }
 
@@ -355,8 +429,19 @@ export class PrusaFeature extends PrusaElement {
     const lines = this._lines().filter((line) => line.length);
     this._showNothing(lines.length === 0);
     const { wraps, sections } = this.constructor as typeof PrusaFeature;
-    return html`<span class="color-probe" hidden></span><div class="rows ${sections ? "sections" : ""}" role="group" aria-label=${this._type.label}>${lines.map((line) => html`
-      <div class="row ${wraps ? "wraps" : ""}">${repeat(line, (b) => b.key, (b) => this._item(b))}</div>`)}</div>`;
+    return html`<span class="color-probe" hidden></span>
+      <div class="rows ${sections ? "sections" : ""}" role="group" aria-label=${this._type.label}>
+        ${lines.map(
+          (line) =>
+            html` <div class="row ${wraps ? "wraps" : ""}">
+              ${repeat(
+                line,
+                (b) => b.key,
+                (b) => this._item(b),
+              )}
+            </div>`,
+        )}
+      </div>`;
   }
 
   protected override updated(): void {
@@ -382,18 +467,33 @@ export class PrusaFeature extends PrusaElement {
   /** An item of a row: a field, a read-out or a key. */
   protected _item(b: Item): TemplateResult {
     if (b.field) {
-      return html`<prusa-field data-key=${b.key} data-min=${ITEM_MIN.field} .control=${controlOf(b.field)} .entity=${b.entity_set}
-        .reading=${b.reading} .hass=${this._hass} .active=${phaseNow(this._hass, this._entityId) !== "off"}
-        .colors=${b.reading ? (this._colors ??= this._heaterColors())[b.field.replace(/_and_target$/, "")] : undefined}></prusa-field>`;
+      return html`<prusa-field
+        data-key=${b.key}
+        data-min=${ITEM_MIN.field}
+        .control=${controlOf(b.field)}
+        .entity=${b.entity_set}
+        .reading=${b.reading}
+        .hass=${this._hass}
+        .active=${phaseNow(this._hass, this._entityId) !== "off"}
+        .colors=${b.reading ? (this._colors ??= this._heaterColors())[b.field.replace(/_and_target$/, "")] : undefined}
+      ></prusa-field>`;
     }
     if (b.select) return this._select(b);
     const display = this._type.display ? displayOf(this._config) : "icons";
     const color = b.color ? cssColor(b.color) : ENABLED;
     const { showIcon, showText } = faceOf(b, b.readout ? "both" : display);
     const icon = b.entity
-      ? html`<ha-state-icon class=${b.spin ? "spin" : ""} style=${styleMap(b.spin ? { "--spin": `${b.spin}s` } : {})}
-          .hass=${this._hass} .stateObj=${this._hass!.states[b.entity]}></ha-state-icon>`
-      : html`<ha-icon class=${b.spin ? "spin" : ""} style=${styleMap(b.spin ? { "--spin": `${b.spin}s` } : {})} .icon=${b.icon}></ha-icon>`;
+      ? html`<ha-state-icon
+          class=${b.spin ? "spin" : ""}
+          style=${styleMap(b.spin ? { "--spin": `${b.spin}s` } : {})}
+          .hass=${this._hass}
+          .stateObj=${this._hass!.states[b.entity]}
+        ></ha-state-icon>`
+      : html`<ha-icon
+          class=${b.spin ? "spin" : ""}
+          style=${styleMap(b.spin ? { "--spin": `${b.spin}s` } : {})}
+          .icon=${b.icon}
+        ></ha-icon>`;
     const text = showText ? this._text(b, showIcon) : nothing;
     const press = (ev: Event) => {
       ev.stopPropagation();
@@ -401,28 +501,70 @@ export class PrusaFeature extends PrusaElement {
     };
     if (b.readout) {
       const classes = `field readout${b.wide ? " wide" : ""}${b.dim ? " dim" : ""}${b.heat ? ` heater ${b.heat}` : ""}${b.disabled ? " disabled" : ""}`;
-      return html`<div class=${classes} tabindex="0" role="button" data-key=${b.key} data-min=${b.wide ? ITEM_MIN.wide : ITEM_MIN.readout}
-        title=${b.label ?? ""} aria-label=${b.label ?? ""} style=${styleMap(b.color ? { "--c": color } : {})} .disabled=${!!b.disabled}
-        @click=${press} @keydown=${(ev: KeyboardEvent) => {
+      return html`<div
+        class=${classes}
+        tabindex="0"
+        role="button"
+        data-key=${b.key}
+        data-min=${b.wide ? ITEM_MIN.wide : ITEM_MIN.readout}
+        title=${b.label ?? ""}
+        aria-label=${b.label ?? ""}
+        style=${styleMap(b.color ? { "--c": color } : {})}
+        .disabled=${!!b.disabled}
+        @click=${press}
+        @keydown=${(ev: KeyboardEvent) => {
           if (ev.key !== "Enter" && ev.key !== " ") return;
           ev.preventDefault();
           b.action?.();
-        }}>${showIcon ? icon : nothing}${text}</div>`;
+        }}
+      >
+        ${showIcon ? icon : nothing}${text}
+      </div>`;
     }
-    const style = styleMap({ ...(b.color ? { "--c": color } : {}), ...(this._onColors.has(color) ? { "--prusa-on-color": this._onColors.get(color)! } : {}) });
+    const style = styleMap({
+      ...(b.color ? { "--c": color } : {}),
+      ...(this._onColors.has(color) ? { "--prusa-on-color": this._onColors.get(color)! } : {}),
+    });
     if (b.menu) {
       // A key with a list is a label around the browser's own select (a button cannot hold one)
-      return html`<label class="key${b.disabled ? " disabled" : ""}" data-key=${b.key} data-min=${ITEM_MIN.key} data-color=${color}
-        title=${b.label ?? ""} aria-label=${b.label ?? ""} style=${style}>${showIcon ? icon : nothing}${text}<select ?disabled=${!!b.disabled}
-        aria-label=${b.label ?? ""} @click=${(ev: Event) => ev.stopPropagation()} @change=${(ev: Event) => {
-          const menu = ev.target as HTMLSelectElement;
-          b.choose?.(menu.value);
-          menu.value = "";
-        }}><option value="">${b.text}</option>${b.menu.map((o) => html`<option value=${o.value}>${o.label}</option>`)}</select></label>`;
+      return html`<label
+        class="key${b.disabled ? " disabled" : ""}"
+        data-key=${b.key}
+        data-min=${ITEM_MIN.key}
+        data-color=${color}
+        title=${b.label ?? ""}
+        aria-label=${b.label ?? ""}
+        style=${style}
+        >${showIcon ? icon : nothing}${text}<select
+          ?disabled=${!!b.disabled}
+          aria-label=${b.label ?? ""}
+          @click=${(ev: Event) => ev.stopPropagation()}
+          @change=${(ev: Event) => {
+            const menu = ev.target as HTMLSelectElement;
+            b.choose?.(menu.value);
+            menu.value = "";
+          }}
+        >
+          <option value="">${b.text}</option>
+          ${b.menu.map((o) => html`<option value=${o.value}>${o.label}</option>`)}
+        </select></label
+      >`;
     }
-    return html`<button type="button" class="key" data-key=${b.key} data-min=${ITEM_MIN.key} data-color=${color} title=${b.label ?? ""}
-      aria-label=${b.label ?? ""} aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)} ?disabled=${!!b.disabled}
-      style=${style} @click=${press}>${showIcon ? icon : nothing}${text}</button>`;
+    return html`<button
+      type="button"
+      class="key"
+      data-key=${b.key}
+      data-min=${ITEM_MIN.key}
+      data-color=${color}
+      title=${b.label ?? ""}
+      aria-label=${b.label ?? ""}
+      aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)}
+      ?disabled=${!!b.disabled}
+      style=${style}
+      @click=${press}
+    >
+      ${showIcon ? icon : nothing}${text}
+    </button>`;
   }
 
   /**
@@ -438,17 +580,32 @@ export class PrusaFeature extends PrusaElement {
         this._awaitingMenu = true;
         customElements.whenDefined("ha-control-select-menu").then(() => this.requestUpdate());
       }
-      return html`<hui-card-feature hidden style="display: none" .hass=${this._hass} .context=${{ entity_id: this._entityId }}
-        .feature=${{ type: "select-options" }}></hui-card-feature>`;
+      return html`<hui-card-feature
+        hidden
+        style="display: none"
+        .hass=${this._hass}
+        .context=${{ entity_id: this._entityId }}
+        .feature=${{ type: "select-options" }}
+      ></hui-card-feature>`;
     }
-    return html`<div class="slide select" data-key=${b.key} data-min=${ITEM_MIN.select}><ha-control-select-menu show-arrow hide-label
-      title=${b.label ?? ""} .label=${b.label ?? ""} .value=${select.value} .options=${select.options} .disabled=${!!b.disabled}
-      @click=${(ev: Event) => ev.stopPropagation()} @wa-select=${(ev: CustomEvent) => {
-        ev.stopPropagation();
-        const value = ev.detail?.item?.value ?? ev.detail?.value;
-        // Every choice is passed on, the one in use too (Custom chosen again marks a new crop)
-        if (value) select.choose(value);
-      }}></ha-control-select-menu></div>`;
+    return html`<div class="slide select" data-key=${b.key} data-min=${ITEM_MIN.select}>
+      <ha-control-select-menu
+        show-arrow
+        hide-label
+        title=${b.label ?? ""}
+        .label=${b.label ?? ""}
+        .value=${select.value}
+        .options=${select.options}
+        .disabled=${!!b.disabled}
+        @click=${(ev: Event) => ev.stopPropagation()}
+        @wa-select=${(ev: CustomEvent) => {
+          ev.stopPropagation();
+          const value = ev.detail?.item?.value ?? ev.detail?.value;
+          // Every choice is passed on, the one in use too (Custom chosen again marks a new crop)
+          if (value) select.choose(value);
+        }}
+      ></ha-control-select-menu>
+    </div>`;
   }
 
   /** A key's text: a fan's mode beside its icon, or a heater's reading (with Off under it, and its arrow). */
@@ -456,7 +613,10 @@ export class PrusaFeature extends PrusaElement {
     const text = html`<span class=${showIcon && !b.readout && b.alwaysText ? "mod" : ""}>${b.text}</span>`;
     if (!b.heat) return text;
     const arrow = b.heat === "heating" ? "mdi:arrow-up" : b.heat === "cooling" ? "mdi:arrow-down" : undefined;
-    return html`<span class="heat">${b.heat === "off" ? html`<span class="two">${text}<span class="note">Off</span></span>` : text}${arrow
-      ? html`<ha-icon class="arrow" .icon=${arrow}></ha-icon>` : nothing}</span>`;
+    return html`<span class="heat"
+      >${b.heat === "off" ? html`<span class="two">${text}<span class="note">Off</span></span>` : text}${
+        arrow ? html`<ha-icon class="arrow" .icon=${arrow}></ha-icon>` : nothing
+      }</span
+    >`;
   }
 }

@@ -9,8 +9,12 @@ import type { Config } from "../ha";
 const changed = new Map<string, Config>();
 
 /** A key that ignores the order of the keys. */
-const keyOf = (value: unknown): string => JSON.stringify(value, (_key, v) =>
-  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+const keyOf = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
 
 /** Note each feature changed in place (the same type at the same position). */
 export function noteFeatures(before: unknown, after: unknown): void {

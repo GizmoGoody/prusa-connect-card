@@ -66,14 +66,22 @@ const notPrinting = ({ phase }: Moment) => !JOB_PHASES.includes(phase) && phase 
 export const CONTROLS: Record<string, ControlSpec> = {
   // The print
   pause_resume: {
-    option: "Pause print or Resume print", picks: ["pause", "resume"],
+    option: "Pause print or Resume print",
+    picks: ["pause", "resume"],
     pick: ({ phase }) => (phase === "paused" ? "resume" : "pause"),
   },
   pause: { kind: "press", name: "Pause", color: "warning", allowed: ({ phase }) => phase === "printing" },
   resume: { kind: "press", name: "Resume", color: "success", allowed: ({ phase }) => phase === "paused" },
   stop: {
-    kind: "press", name: "Stop", color: "error", allowed: ({ phase }) => JOB_PHASES.includes(phase),
-    confirm: { title: "Stop the print?", text: "The print stops and cannot be resumed.", confirm_text: "Stop print" },
+    kind: "press",
+    name: "Stop",
+    color: "error",
+    allowed: ({ phase }) => JOB_PHASES.includes(phase),
+    confirm: {
+      title: "Stop the print?",
+      text: "The print stops and cannot be resumed.",
+      confirm_text: "Stop print",
+    },
     confirmOption: "ask_before_stopping",
   },
   progress: { kind: "value", name: "Progress" },
@@ -86,16 +94,31 @@ export const CONTROLS: Record<string, ControlSpec> = {
   bed_temperature: { kind: "heater", name: "Bed", target: "bed_target_temperature" },
   bed_target_temperature: { kind: "field", name: "Bed target" },
   bed_temperature_and_target: { kind: "pair", parts: ["bed_temperature", "bed_target_temperature"] },
-  chamber_temperature: { kind: "heater", name: "Chamber", target: "chamber_target_temperature", chamber: true, option: "Chamber temperature" },
+  chamber_temperature: {
+    kind: "heater",
+    name: "Chamber",
+    target: "chamber_target_temperature",
+    chamber: true,
+    option: "Chamber temperature",
+  },
   chamber_target_temperature: { kind: "field", name: "Chamber target", option: "Chamber target temperature" },
   chamber_temperature_and_target: {
-    kind: "pair", parts: ["chamber_temperature", "chamber_target_temperature"], chamber: true, option: "Chamber temperature and target",
+    kind: "pair",
+    parts: ["chamber_temperature", "chamber_target_temperature"],
+    chamber: true,
+    option: "Chamber temperature and target",
   },
   // Off, A (Auto) and Manual, as Prusa Connect sets the chamber fan
   chamber_fan: { kind: "chamber_fan", name: "Chamber fan", option: "Chamber fan", fan: true },
   // Prusa Connect's preheat presets, and cooling every heater down
   presets: { kind: "presets", option: "Presets", name: "Presets", icon: "mdi:fire" },
-  cool_down: { kind: "cool_down", option: "Cool down", name: "Cool down", icon: "mdi:snowflake", color: "#4fc3f7" },
+  cool_down: {
+    kind: "cool_down",
+    option: "Cool down",
+    name: "Cool down",
+    icon: "mdi:snowflake",
+    color: "#4fc3f7",
+  },
 
   // Movement
   speed: { kind: "field", name: "Speed", icon: true },
@@ -104,7 +127,13 @@ export const CONTROLS: Record<string, ControlSpec> = {
   axis_y: { kind: "value", name: "Y", axis: true },
   axis_z: { kind: "value", name: "Z", axis: true },
   home: { kind: "press", name: "Home", icon: "mdi:home", option: "Home", allowed: notPrinting },
-  disable_steppers: { kind: "press", name: "Steppers off", icon: "mdi:engine-off-outline", option: "Disable steppers", allowed: notPrinting },
+  disable_steppers: {
+    kind: "press",
+    name: "Steppers off",
+    icon: "mdi:engine-off-outline",
+    option: "Disable steppers",
+    allowed: notPrinting,
+  },
 
   // Lights
   chamber_light: { kind: "light", name: "Light", option: "Chamber light" },
@@ -112,8 +141,16 @@ export const CONTROLS: Record<string, ControlSpec> = {
   // Utilities
   beep: { kind: "press", name: "Beep", icon: "mdi:volume-high", option: "Beep" },
   reset_printer: {
-    kind: "press", name: "Reset", icon: "mdi:restart", color: "error", option: "Reset printer",
-    confirm: { title: "Reset the printer?", text: "The printer restarts. A print under way stops.", confirm_text: "Reset printer" },
+    kind: "press",
+    name: "Reset",
+    icon: "mdi:restart",
+    color: "error",
+    option: "Reset printer",
+    confirm: {
+      title: "Reset the printer?",
+      text: "The printer restarts. A print under way stops.",
+      confirm_text: "Reset printer",
+    },
     confirmOption: "ask_before_resetting",
   },
 };
@@ -134,8 +171,17 @@ export const TOOL_CONTROLS: Record<string, ControlSpec> = {
 
 // The controls the integration does not offer yet (see PENDING_URL)
 export const PENDING = [
-  "chamber_temperature", "chamber_target_temperature", "chamber_temperature_and_target", "chamber_fan",
-  "chamber_light", "chamber_light_brightness", "flow", "home", "disable_steppers", "beep", "reset_printer",
+  "chamber_temperature",
+  "chamber_target_temperature",
+  "chamber_temperature_and_target",
+  "chamber_fan",
+  "chamber_light",
+  "chamber_light_brightness",
+  "flow",
+  "home",
+  "disable_steppers",
+  "beep",
+  "reset_printer",
 ];
 
 /** A control from the registry, with its id and role; a tool's control with its tool's roles. */
@@ -150,20 +196,27 @@ export function controlOf(id: string): Control | undefined {
   const at = (key: string) => `tool_${match[1]}_${key}`;
   const parts = base.parts?.map(at);
   return {
-    ...base, id, role: parts?.[0] ?? id, tool: Number(match[1]), key: match[2],
-    ...(base.target ? { target: at(base.target) } : {}), ...(parts ? { parts } : {}),
+    ...base,
+    id,
+    role: parts?.[0] ?? id,
+    tool: Number(match[1]),
+    key: match[2],
+    ...(base.target ? { target: at(base.target) } : {}),
+    ...(parts ? { parts } : {}),
   };
 }
 
 /** A control's value: as given, or worked out for the moment. */
 export const valueOf = <T>(value: T | ((moment: Partial<Moment>) => T), moment: Partial<Moment>): T =>
-  (typeof value === "function" ? (value as (m: Partial<Moment>) => T)(moment) : value);
+  typeof value === "function" ? (value as (m: Partial<Moment>) => T)(moment) : value;
 
 /** Every heater target of the printer: each tool's nozzle, the bed and the chamber. */
-export const heaterTargets = (device: Device): string[] => [
-  ...device.tools.map((n) => device.roles[`tool_${n}_nozzle_target_temperature`]),
-  device.roles.bed_target_temperature, device.roles.chamber_target_temperature,
-].filter(Boolean);
+export const heaterTargets = (device: Device): string[] =>
+  [
+    ...device.tools.map((n) => device.roles[`tool_${n}_nozzle_target_temperature`]),
+    device.roles.bed_target_temperature,
+    device.roles.chamber_target_temperature,
+  ].filter(Boolean);
 
 /** Whether the device has what a control acts on (a key that stands for others: any of them; a pair: both). */
 export function present(control: Control | undefined, device: Device): boolean {
@@ -182,11 +235,19 @@ export const blocked = (control: Control, moment: Moment): boolean =>
  * Prusa Connect's preheat presets: [material, nozzle, bed] (°C). A preset
  * sets every nozzle and the bed; the chamber keeps its target.
  */
-export const PRESETS: [string, number, number][] = [["PLA", 215, 60], ["PETG", 230, 85], ["ASA", 260, 105], ["PC", 275, 110], ["FLEX", 240, 50]];
+export const PRESETS: [string, number, number][] = [
+  ["PLA", 215, 60],
+  ["PETG", 230, 85],
+  ["ASA", 260, 105],
+  ["PC", 275, 110],
+  ["FLEX", 240, 50],
+];
 
 /** Each heater's reading: each tool's nozzle, the bed and the chamber. */
 export const heaterIds = (device: Device): string[] => [
-  ...device.tools.map((n) => `tool_${n}_nozzle_temperature`), "bed_temperature", "chamber_temperature",
+  ...device.tools.map((n) => `tool_${n}_nozzle_temperature`),
+  "bed_temperature",
+  "chamber_temperature",
 ];
 export const pairOf = (reading: string): string => `${reading}_and_target`;
 export const targetOf = (reading: string): string => reading.replace(/_temperature$/, "_target_temperature");

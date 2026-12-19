@@ -16,10 +16,23 @@ import { entityName, findDeep, fire, moreInfo, select, type Config, type HomeAss
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
-import { boxOf, cropShape, presetsOf, PRINT_MARGIN, UNCROPPED, type Crop, type Motion, type Point, type Preset } from "./crops";
+import {
+  boxOf,
+  cropShape,
+  presetsOf,
+  PRINT_MARGIN,
+  UNCROPPED,
+  type Crop,
+  type Motion,
+  type Point,
+  type Preset,
+} from "./crops";
 import type { Item } from "./keys";
 
-const CAMERA_VIEWS: [string, string][] = [["auto", "Auto"], ["live", "Live"]];
+const CAMERA_VIEWS: [string, string][] = [
+  ["auto", "Auto"],
+  ["live", "Live"],
+];
 // Each camera's custom crop (shares of the whole picture), the cameras with
 // Custom chosen, and each camera's crop preset chosen
 const CROPS = new Map<string, Crop>();
@@ -31,7 +44,9 @@ const CHOSEN = new Map<string, string>();
 const STORAGE = "prusa-connect-card:crop:";
 const LOADED = new Set<string>();
 const isCrop = (c: unknown): c is Crop =>
-  !!c && typeof c === "object" && ["x", "y", "w", "h"].every((k) => typeof (c as Record<string, unknown>)[k] === "number");
+  !!c &&
+  typeof c === "object" &&
+  ["x", "y", "w", "h"].every((k) => typeof (c as Record<string, unknown>)[k] === "number");
 
 /** A camera's crop as this browser last kept it (once a page): the custom crop, whether Custom is chosen, and the preset chosen. */
 function loadCrop(camera: string): void {
@@ -50,9 +65,14 @@ function loadCrop(camera: string): void {
 /** Keep a camera's crop in this browser (Custom counts only once a custom crop is marked). */
 function storeCrop(camera: string): void {
   try {
-    window.localStorage.setItem(STORAGE + camera, JSON.stringify({
-      crop: CROPS.get(camera), custom: CROPPING.has(camera) && CROPS.has(camera), chosen: CHOSEN.get(camera),
-    }));
+    window.localStorage.setItem(
+      STORAGE + camera,
+      JSON.stringify({
+        crop: CROPS.get(camera),
+        custom: CROPPING.has(camera) && CROPS.has(camera),
+        chosen: CHOSEN.get(camera),
+      }),
+    );
   } catch {
     // Storage that cannot be written: the crop lasts until the page is reloaded
   }
@@ -62,11 +82,18 @@ const CUSTOM = "custom";
 // A tap moves the pointer less than this between press and release (px)
 const TAP_SLOP = 10;
 type Image = HTMLElement & {
-  hass?: HomeAssistant; entity?: string; cameraImage?: string; cameraView?: string; fitMode?: string;
+  hass?: HomeAssistant;
+  entity?: string;
+  cameraImage?: string;
+  cameraView?: string;
+  fitMode?: string;
   updateComplete?: Promise<unknown>;
 };
 type Stamp = HTMLElement & { hass?: HomeAssistant; ts?: Date; format?: string };
-interface Place { left: number; top: number }
+interface Place {
+  left: number;
+  top: number;
+}
 
 export class PrusaCameras extends PrusaFeature {
   /** A picture is several rows tall: never beside the title. */
@@ -88,7 +115,8 @@ export class PrusaCameras extends PrusaFeature {
 
   static override offered() {
     return [
-      { value: "camera_buttons", label: "Camera buttons" }, { value: "camera_toggle", label: "Camera toggle" },
+      { value: "camera_buttons", label: "Camera buttons" },
+      { value: "camera_toggle", label: "Camera toggle" },
       { value: "crop", label: "Crop" },
     ];
   }
@@ -101,12 +129,15 @@ export class PrusaCameras extends PrusaFeature {
       pending: [],
       schema: [
         {
-          name: "cameras", label: "Cameras",
-          helper: "The printer's cameras from Prusa Connect, or any other camera entities, such as a camera with a better view of the printer. The first camera in the list shows when the card loads; the camera buttons switch between the cameras.",
+          name: "cameras",
+          label: "Cameras",
+          helper:
+            "The printer's cameras from Prusa Connect, or any other camera entities, such as a camera with a better view of the printer. The first camera in the list shows when the card loads; the camera buttons switch between the cameras.",
           selector: { entity: { domain: "camera", multiple: true, reorder: true } },
         },
         {
-          name: "camera_view", label: "Camera view",
+          name: "camera_view",
+          label: "Camera view",
           selector: select(CAMERA_VIEWS),
           choices: {
             auto: "Auto: a still picture that Home Assistant refreshes about every 10 seconds.",
@@ -114,73 +145,151 @@ export class PrusaCameras extends PrusaFeature {
           },
         },
         {
-          name: "tap_action", label: "Tap behavior",
-          helper: "What a tap on the picture does: by default, open the camera's more info dialog. To watch a camera that Home Assistant only has still pictures of, such as a Prusa Connect camera, choose Open URL with the Cameras page of the printer in Prusa Connect.",
+          name: "tap_action",
+          label: "Tap behavior",
+          helper:
+            "What a tap on the picture does: by default, open the camera's more info dialog. To watch a camera that Home Assistant only has still pictures of, such as a Prusa Connect camera, choose Open URL with the Cameras page of the printer in Prusa Connect.",
           selector: { ui_action: { default_action: "more-info" } },
         },
         {
-          name: "controls", label: "Controls",
-          helper: "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop, and the custom crop, are kept in this browser, also through page reloads.",
+          name: "controls",
+          label: "Controls",
+          helper:
+            "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop, and the custom crop, are kept in this browser, also through page reloads.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
         displayField(),
         {
-          name: "keep_aspect_ratio", label: "Keep camera aspect ratio",
-          helper: "On: the picture keeps the camera's shape whatever the crop, showing a little more around the crop area. Off: the picture takes the crop's shape (from square to 21:9), so the card's height changes with the crop, and with Bed, Print and Nozzle as the print grows.",
+          name: "keep_aspect_ratio",
+          label: "Keep camera aspect ratio",
+          helper:
+            "On: the picture keeps the camera's shape whatever the crop, showing a little more around the crop area. Off: the picture takes the crop's shape (from square to 21:9), so the card's height changes with the crop, and with Bed, Print and Nozzle as the print grows.",
           selector: { boolean: {} },
         },
         {
-          name: "show_last_updated", label: "Show the last updated time",
-          helper: "Shown in the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
+          name: "show_last_updated",
+          label: "Show the last updated time",
+          helper:
+            "Shown in the Auto view, along the bottom of the picture, in the card's Time format (under Content).",
           selector: { boolean: {} },
         },
         {
-          name: "full_width", label: "Full width",
-          helper: "Features sit below the title in two columns. On: the picture stretches across both columns. Off: the picture takes one column, and the next features sit beside the picture.",
+          name: "full_width",
+          label: "Full width",
+          helper:
+            "Features sit below the title in two columns. On: the picture stretches across both columns. Off: the picture takes one column, and the next features sit beside the picture.",
           selector: { boolean: {} },
         },
       ],
       data: (c: Config) => ({
-        cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own, camera_view: c.camera_view === "live" ? "live" : "auto", tap_action: c.tap_action,
+        cameras: Array.isArray(c.cameras) && c.cameras.length ? c.cameras : own,
+        camera_view: c.camera_view === "live" ? "live" : "auto",
+        tap_action: c.tap_action,
         // Only the controls offered now (custom_crop is part of Crop now)
-        controls: (Array.isArray(c.controls) ? c.controls : this.defaults).filter((id: string) => offered.some((o) => o.value === id)),
-        show: displayOf(c), keep_aspect_ratio: c.keep_aspect_ratio !== false, show_last_updated: c.show_last_updated !== false, full_width: c.full_width !== false,
+        controls: (Array.isArray(c.controls) ? c.controls : this.defaults).filter((id: string) =>
+          offered.some((o) => o.value === id),
+        ),
+        show: displayOf(c),
+        keep_aspect_ratio: c.keep_aspect_ratio !== false,
+        show_last_updated: c.show_last_updated !== false,
+        full_width: c.full_width !== false,
       }),
       // Crop presets: each camera's Top and Bottom, the margin above the print, and its presets, on its picture
-      extra: ({ config, change }) => html`<prusa-crop-setup .hass=${hass} .zMoves=${zMovesOf(device.profile.model)} .zEntity=${device.roles.axis_z}
-        .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own} .config=${config}
-        @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}
-        @margin-changed=${(ev: CustomEvent) => change({ print_margin: ev.detail.margin })}></prusa-crop-setup>`,
+      extra: ({ config, change }) =>
+        html`<prusa-crop-setup
+          .hass=${hass}
+          .zMoves=${zMovesOf(device.profile.model)}
+          .zEntity=${device.roles.axis_z}
+          .cameras=${Array.isArray(config.cameras) && config.cameras.length ? config.cameras : own}
+          .config=${config}
+          @crops-changed=${(ev: CustomEvent) => change({ crops: ev.detail.crops })}
+          @margin-changed=${(ev: CustomEvent) => change({ print_margin: ev.detail.margin })}
+        ></prusa-crop-setup>`,
     };
   }
 
-  static override styles = [PrusaFeature.styles, css`
-    .shot {
-      position: relative; display: block; width: 100%; padding: 0; border: 0; cursor: pointer;
-      border-radius: var(--feature-border-radius, 12px); overflow: hidden; background: #111;
-      touch-action: manipulation; user-select: none; -webkit-user-select: none;
-    }
-    .shot:has(~ .rows .row) { margin-bottom: var(--ha-card-feature-gap, 12px); }
-    .shot.cropping { cursor: crosshair; }
-    .view { position: relative; overflow: hidden; }
-    .view hui-image { display: block; transform-origin: 0 0; }
-    .area {
-      position: absolute; pointer-events: none; box-sizing: border-box;
-      border: 2px solid ${unsafeCSS(ENABLED)}; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6), 0 0 0 100vmax rgba(0, 0, 0, .35);
-    }
-    .area[hidden] { display: none; }
-    .mark {
-      position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; pointer-events: none;
-      background: ${unsafeCSS(ENABLED)}; box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(0, 0, 0, .6);
-    }
-    .hint, .time {
-      position: absolute; left: 0; right: 0; text-align: start; pointer-events: none;
-      font-size: var(--ha-font-size-s, 12px); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
-    }
-    .hint { top: 0; padding: 6px 12px 16px; background: linear-gradient(to bottom, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
-    .time { bottom: 0; padding: 16px 12px 6px; background: linear-gradient(to top, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
-    .hint:empty, .time:empty { display: none; }
-  `];
+  static override styles = [
+    PrusaFeature.styles,
+    css`
+      .shot {
+        position: relative;
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        cursor: pointer;
+        border-radius: var(--feature-border-radius, 12px);
+        overflow: hidden;
+        background: #111;
+        touch-action: manipulation;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .shot:has(~ .rows .row) {
+        margin-bottom: var(--ha-card-feature-gap, 12px);
+      }
+      .shot.cropping {
+        cursor: crosshair;
+      }
+      .view {
+        position: relative;
+        overflow: hidden;
+      }
+      .view hui-image {
+        display: block;
+        transform-origin: 0 0;
+      }
+      .area {
+        position: absolute;
+        pointer-events: none;
+        box-sizing: border-box;
+        border: 2px solid ${unsafeCSS(ENABLED)};
+        box-shadow:
+          0 0 0 1px rgba(0, 0, 0, 0.6),
+          0 0 0 100vmax rgba(0, 0, 0, 0.35);
+      }
+      .area[hidden] {
+        display: none;
+      }
+      .mark {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        margin: -5px 0 0 -5px;
+        border-radius: 50%;
+        pointer-events: none;
+        background: ${unsafeCSS(ENABLED)};
+        box-shadow:
+          0 0 0 2px #fff,
+          0 0 0 3px rgba(0, 0, 0, 0.6);
+      }
+      .hint,
+      .time {
+        position: absolute;
+        left: 0;
+        right: 0;
+        text-align: start;
+        pointer-events: none;
+        font-size: var(--ha-font-size-s, 12px);
+        color: #fff;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+      }
+      .hint {
+        top: 0;
+        padding: 6px 12px 16px;
+        background: linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+      }
+      .time {
+        bottom: 0;
+        padding: 16px 12px 6px;
+        background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+      }
+      .hint:empty,
+      .time:empty {
+        display: none;
+      }
+    `,
+  ];
 
   private _camera?: string;
   private _picked?: string;
@@ -219,7 +328,8 @@ export class PrusaCameras extends PrusaFeature {
     const z = Number.parseFloat(this._hass?.states[this._device.roles.axis_z ?? ""]?.state ?? "");
     const margin = this._config?.print_margin;
     return {
-      zMoves: zMovesOf(this._device.profile.model), z: Number.isFinite(z) ? z : undefined,
+      zMoves: zMovesOf(this._device.profile.model),
+      z: Number.isFinite(z) ? z : undefined,
       margin: typeof margin === "number" && margin >= 0 ? margin : PRINT_MARGIN,
     };
   }
@@ -235,7 +345,10 @@ export class PrusaCameras extends PrusaFeature {
     if (before && this._image) {
       const camera = this._image.cameraImage ?? "";
       const back = before.connected === false && hass.connected !== false;
-      const returned = before.states[camera]?.state === "unavailable" && hass.states[camera] && hass.states[camera].state !== "unavailable";
+      const returned =
+        before.states[camera]?.state === "unavailable" &&
+        hass.states[camera] &&
+        hass.states[camera].state !== "unavailable";
       if (back || returned) this._image = undefined;
     }
     super.hass = hass;
@@ -264,7 +377,11 @@ export class PrusaCameras extends PrusaFeature {
   /** The crop shown now: the custom crop while it is on and chosen, else the preset's. */
   private _shownCrop(): Crop {
     if (this._choosing) return UNCROPPED;
-    return (this._camera && CROPPING.has(this._camera) && CROPS.get(this._camera)) || this._preset()?.crop || UNCROPPED;
+    return (
+      (this._camera && CROPPING.has(this._camera) && CROPS.get(this._camera)) ||
+      this._preset()?.crop ||
+      UNCROPPED
+    );
   }
 
   protected override _lines(): Item[][] {
@@ -274,20 +391,36 @@ export class PrusaCameras extends PrusaFeature {
     const nameOf = (c: Camera) => entityName(moment.hass, c.entityId) ?? c.id;
     const shortOf = (c: Camera) => nameOf(c).replace(/^Camera\s+/i, "");
     const keys: Record<string, () => Item[]> = {
-      camera_buttons: () => (cameras.length < 2 ? [] : cameras.map((c) => ({
-        key: c.entityId, entity: c.entityId, label: nameOf(c), text: shortOf(c),
-        pressed: c.entityId === current, disabled: !this._usable(c.entityId), action: () => this._pick(c.entityId),
-      }))),
+      camera_buttons: () =>
+        cameras.length < 2
+          ? []
+          : cameras.map((c) => ({
+              key: c.entityId,
+              entity: c.entityId,
+              label: nameOf(c),
+              text: shortOf(c),
+              pressed: c.entityId === current,
+              disabled: !this._usable(c.entityId),
+              action: () => this._pick(c.entityId),
+            })),
       camera_toggle: () => {
         if (cameras.length < 2) return [];
         const at = cameras.findIndex((c) => c.entityId === current);
-        const next = [...cameras.slice(at + 1), ...cameras.slice(0, at)].find((c) => this._usable(c.entityId));
+        const next = [...cameras.slice(at + 1), ...cameras.slice(0, at)].find((c) =>
+          this._usable(c.entityId),
+        );
         const shown = cameras[Math.max(0, at)];
-        return [{
-          key: "camera_toggle", entity: shown.entityId, text: shortOf(shown),
-          label: next ? `${nameOf(shown)}. Tap for ${nameOf(next)}` : nameOf(shown), pressed: false, disabled: !next,
-          action: () => next && this._pick(next.entityId),
-        }];
+        return [
+          {
+            key: "camera_toggle",
+            entity: shown.entityId,
+            text: shortOf(shown),
+            label: next ? `${nameOf(shown)}. Tap for ${nameOf(next)}` : nameOf(shown),
+            pressed: false,
+            disabled: !next,
+            action: () => next && this._pick(next.entityId),
+          },
+        ];
       },
       // A selector of the crop presets and Custom, showing the one in use; Custom (chosen again for a new
       // one) marks a crop area of its own on the picture
@@ -295,14 +428,24 @@ export class PrusaCameras extends PrusaFeature {
         if (!current) return [];
         const presets = this._presets();
         const custom = CROPPING.has(current);
-        const shown = custom ? { id: CUSTOM, name: "Custom" } : this._preset() ?? presets[0];
-        return [{
-          key: "crop", icon: "mdi:crop", text: shown.name, disabled: !this._usable(current), label: "Crop",
-          select: {
-            value: shown.id, choose: (id: string) => (id === CUSTOM ? this._markCustom() : this._choosePreset(id)),
-            options: [...presets.map((p) => ({ value: p.id, label: p.name })), { value: CUSTOM, label: "Custom" }],
+        const shown = custom ? { id: CUSTOM, name: "Custom" } : (this._preset() ?? presets[0]);
+        return [
+          {
+            key: "crop",
+            icon: "mdi:crop",
+            text: shown.name,
+            disabled: !this._usable(current),
+            label: "Crop",
+            select: {
+              value: shown.id,
+              choose: (id: string) => (id === CUSTOM ? this._markCustom() : this._choosePreset(id)),
+              options: [
+                ...presets.map((p) => ({ value: p.id, label: p.name })),
+                { value: CUSTOM, label: "Custom" },
+              ],
+            },
           },
-        }];
+        ];
       },
     };
     const cells: Item[][] = [];
@@ -330,14 +473,35 @@ export class PrusaCameras extends PrusaFeature {
     const image = this._showCamera();
     const choosing = this._choosing;
     const marks = this._marks;
-    const hint = !choosing ? "" : marks.length ? "Tap the opposite corner" : "Tap two opposite corners of the crop area";
+    const hint = !choosing
+      ? ""
+      : marks.length
+        ? "Tap the opposite corner"
+        : "Tap two opposite corners of the crop area";
     const area = this._area;
-    const label = this._camera ? `${entityName(this._hass, this._camera) ?? "Camera"}: ${CROPPING.has(this._camera) ? "crop" : "open"}` : "";
-    return html`<button type="button" class="shot ${choosing ? "cropping" : ""}" aria-label=${label}
-      @pointerdown=${this._pointerDown} @pointerup=${this._pointerUp} @click=${this._click} @pointermove=${this._pointerMove}
-      ><div class="view">${image ?? nothing}</div><span class="area" ?hidden=${!area}
-        style=${area ? `left:${area.left}px;top:${area.top}px;width:${area.width}px;height:${area.height}px` : ""}></span
-      >${choosing ? marks.map((m) => html`<span class="mark" style="left:${m.at.left}px;top:${m.at.top}px"></span>`) : nothing}<span class="hint">${hint}</span><span class="time">${this._time()}</span></button>${rows}`;
+    const label = this._camera
+      ? `${entityName(this._hass, this._camera) ?? "Camera"}: ${CROPPING.has(this._camera) ? "crop" : "open"}`
+      : "";
+    return html`<button
+        type="button"
+        class="shot ${choosing ? "cropping" : ""}"
+        aria-label=${label}
+        @pointerdown=${this._pointerDown}
+        @pointerup=${this._pointerUp}
+        @click=${this._click}
+        @pointermove=${this._pointerMove}
+      >
+        <div class="view">${image ?? nothing}</div>
+        <span
+          class="area"
+          ?hidden=${!area}
+          style=${area ? `left:${area.left}px;top:${area.top}px;width:${area.width}px;height:${area.height}px` : ""}
+        ></span
+        >${choosing ? marks.map((m) => html`<span class="mark" style="left:${m.at.left}px;top:${m.at.top}px"></span>`) : nothing}<span
+          class="hint"
+          >${hint}</span
+        ><span class="time">${this._time()}</span></button
+      >${rows}`;
   }
 
   protected override updated(): void {
@@ -374,7 +538,8 @@ export class PrusaCameras extends PrusaFeature {
 
   // Once a point is tapped, the box around the points reaches to the pointer
   private _pointerMove = (ev: PointerEvent) => {
-    if (this._choosing && this._marks.length) this._showArea([...this._marks.map((m) => m.at), this._placeOf(ev)]);
+    if (this._choosing && this._marks.length)
+      this._showArea([...this._marks.map((m) => m.at), this._placeOf(ev)]);
   };
 
   /**
@@ -385,7 +550,11 @@ export class PrusaCameras extends PrusaFeature {
   private _tap(ev: MouseEvent): void {
     if (!this._camera) return;
     if (this._choosing) this._cropTap(ev);
-    else if (this._config?.tap_action) fire(this, "hass-action", { config: { entity: this._camera, tap_action: this._config.tap_action }, action: "tap" });
+    else if (this._config?.tap_action)
+      fire(this, "hass-action", {
+        config: { entity: this._camera, tap_action: this._config.tap_action },
+        action: "tap",
+      });
     else moreInfo(this, this._camera);
   }
 
@@ -433,8 +602,10 @@ export class PrusaCameras extends PrusaFeature {
 
   /** The box around places in the picture box. */
   private _showArea(places: Place[]): void {
-    const lefts = places.map((p) => p.left), tops = places.map((p) => p.top);
-    const left = Math.min(...lefts), top = Math.min(...tops);
+    const lefts = places.map((p) => p.left),
+      tops = places.map((p) => p.top);
+    const left = Math.min(...lefts),
+      top = Math.min(...tops);
     this._area = { left, top, width: Math.max(...lefts) - left, height: Math.max(...tops) - top };
     this.requestUpdate();
   }
@@ -449,14 +620,18 @@ export class PrusaCameras extends PrusaFeature {
   private _pointOf(ev: MouseEvent): { x: number; y: number } | undefined {
     const image = this._image;
     if (!image) return undefined;
-    const img = image.shadowRoot && findDeep(image.shadowRoot, "img, video", 3) as (HTMLImageElement & HTMLVideoElement) | null;
-    const width = img ? img.naturalWidth || img.videoWidth : 0, height = img ? img.naturalHeight || img.videoHeight : 0;
+    const img =
+      image.shadowRoot &&
+      (findDeep(image.shadowRoot, "img, video", 3) as (HTMLImageElement & HTMLVideoElement) | null);
+    const width = img ? img.naturalWidth || img.videoWidth : 0,
+      height = img ? img.naturalHeight || img.videoHeight : 0;
     if (width && height) this._natural = { width, height };
     const box = image.getBoundingClientRect();
     if (!box.width || !box.height) return undefined;
     const natural = this._natural ?? { width: box.width, height: box.height };
     const scale = Math.max(box.width / natural.width, box.height / natural.height);
-    const shownW = natural.width * scale, shownH = natural.height * scale;
+    const shownW = natural.width * scale,
+      shownH = natural.height * scale;
     const x = (ev.clientX - box.left - (box.width - shownW) / 2) / shownW;
     const y = (ev.clientY - box.top - (box.height - shownH) / 2) / shownH;
     return x < 0 || x > 1 || y < 0 || y > 1 ? undefined : { x, y };
@@ -495,7 +670,11 @@ export class PrusaCameras extends PrusaFeature {
     const image = this._image;
     if (!image) return;
     const view = image.parentElement as HTMLElement | null;
-    const { shown, aspect } = cropShape(this._shownCrop(), this._naturalSize(), this._config?.keep_aspect_ratio !== false);
+    const { shown, aspect } = cropShape(
+      this._shownCrop(),
+      this._naturalSize(),
+      this._config?.keep_aspect_ratio !== false,
+    );
     // Not keeping the camera's aspect ratio, the box takes the crop's
     if (view) view.style.aspectRatio = aspect ? String(aspect) : "";
     if (shown.w >= 1 && shown.h >= 1) {
@@ -509,11 +688,16 @@ export class PrusaCameras extends PrusaFeature {
   /** The picture's own size: as it arrived, or else as Home Assistant's image lays it out (at its own aspect ratio). */
   private _naturalSize(): { width: number; height: number } | undefined {
     const image = this._image;
-    const media = image?.shadowRoot && findDeep(image.shadowRoot, "img, video", 3) as (HTMLImageElement & HTMLVideoElement) | null;
-    const width = media ? media.naturalWidth || media.videoWidth : 0, height = media ? media.naturalHeight || media.videoHeight : 0;
+    const media =
+      image?.shadowRoot &&
+      (findDeep(image.shadowRoot, "img, video", 3) as (HTMLImageElement & HTMLVideoElement) | null);
+    const width = media ? media.naturalWidth || media.videoWidth : 0,
+      height = media ? media.naturalHeight || media.videoHeight : 0;
     if (width && height) this._natural = { width, height };
     if (this._natural) return this._natural;
-    return image?.offsetWidth && image.offsetHeight ? { width: image.offsetWidth, height: image.offsetHeight } : undefined;
+    return image?.offsetWidth && image.offsetHeight
+      ? { width: image.offsetWidth, height: image.offsetHeight }
+      : undefined;
   }
 
   /** Home Assistant's image of the camera shown, made once for each camera, as its picture cards have it. */
@@ -524,8 +708,11 @@ export class PrusaCameras extends PrusaFeature {
       // Loaded with Home Assistant's picture cards: ask the card helpers for one
       if (!this._loading) {
         this._loading = true;
-        window.loadCardHelpers?.()
-          .then((helpers) => helpers.createCardElement({ type: "picture-entity", entity: camera, camera_image: camera }))
+        window
+          .loadCardHelpers?.()
+          .then((helpers) =>
+            helpers.createCardElement({ type: "picture-entity", entity: camera, camera_image: camera }),
+          )
           .then(() => customElements.whenDefined("hui-image"))
           .then(() => {
             this._loading = false;
@@ -549,15 +736,21 @@ export class PrusaCameras extends PrusaFeature {
     const image = this._image;
     const root = image?.shadowRoot;
     if (!image || !root) {
-      Promise.resolve(image?.updateComplete).then(() => image?.shadowRoot && image === this._image && this._watchPictures());
+      Promise.resolve(image?.updateComplete).then(
+        () => image?.shadowRoot && image === this._image && this._watchPictures(),
+      );
       return;
     }
     if (this._watchedRoot === root) return;
     this._watchedRoot = root;
-    root.addEventListener("load", () => {
-      this._pictureAt = new Date();
-      this.requestUpdate();
-    }, true);
+    root.addEventListener(
+      "load",
+      () => {
+        this._pictureAt = new Date();
+        this.requestUpdate();
+      },
+      true,
+    );
   }
 
   /** The last updated time along the bottom of the picture (Auto view), in the tile card's time format. */
