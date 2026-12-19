@@ -522,8 +522,7 @@ export class PrusaConnectCard extends LitElement {
     const style = styleOptions(c, this._hass);
     const bar = door && style.status_bar && this._phaseNow ? STATUS_BAR[this._phaseNow] : undefined;
     const edge = this._edge();
-    // While editing, the edge shows whatever its visibility conditions say, as a hidden card does
-    this._progress.watch(this._preview ? undefined : progressVisibility(c, this._hass), this._hass);
+    this._progress.watch(progressVisibility(c, this._hass), this._hass, !!this._preview);
     const ready = !!this._hass;
     const frame: Record<string, string | undefined> = {
       "--prusa-body": look?.body, "--prusa-glass": door?.glass, "--prusa-edge": door?.edge,

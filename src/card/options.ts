@@ -27,7 +27,7 @@ export const FEATURES_DEFAULTS: Config = { title_row: false, last_full_width: tr
 export const featuresOptions = (config?: Config): Config => ({ ...FEATURES_DEFAULTS, ...groupOf(config, "features_options") });
 
 // The progress edge: the shared progress bar (see @gizmogoody/progress-border), with the card's own defaults
-export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state", text: { enabled: false } } as const;
+export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state" } as const;
 // The progress edge's own text items, after Progress: name and label
 export const PROGRESS_ITEMS: [string, string][] = [["remaining", "Time remaining"]];
 // The printer states the progress edge shows in, unless its visibility says otherwise
