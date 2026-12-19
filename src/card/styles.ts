@@ -19,7 +19,12 @@ export const cardStyles = css`
     overflow: hidden;
     pointer-events: none;
   }
-  .clip.over {
+  /* The progress edge, over the card; it does not clip, so the Halo effect shows outside the card */
+  .over {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
     z-index: 2;
   }
   .tile {

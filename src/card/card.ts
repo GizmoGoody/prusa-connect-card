@@ -50,6 +50,7 @@ import {
   innerTileConfig,
   minimal,
   PROGRESS_STATES,
+  progressEntities,
   progressOf,
   progressVisibility,
   viewChanges,
@@ -124,9 +125,7 @@ export class PrusaConnectCard extends LitElement {
   private _storedElapsed?: number;
   private _phaseNow?: string;
   // The progress edge, over the card
-  private _progress = new ProgressBorder(this, () =>
-    this.renderRoot.querySelector<HTMLElement>(".clip.over"),
-  );
+  private _progress = new ProgressBorder(this, () => this.renderRoot.querySelector<HTMLElement>(".over"));
   private _preview?: boolean;
   private _layoutValue?: string;
   private _tapAt?: { x: number; y: number };
@@ -268,7 +267,10 @@ export class PrusaConnectCard extends LitElement {
     const before = this._hass;
     this._hass = hass;
     if (!this._config) return;
-    if (this._tile && !changedFor(before, hass, this._config.entity)) return;
+    // The edge's visibility conditions may follow any entity, so they get every update
+    this._progress.watch(progressVisibility(this._config, hass), hass, !!this._preview);
+    const edgeChanged = progressEntities(this._config).some((id) => before?.states[id] !== hass.states[id]);
+    if (this._tile && !edgeChanged && !changedFor(before, hass, this._config.entity)) return;
     const phase = phaseNow(hass, this._config.entity);
     this._followJob(phase, this._elapsedNow(hass));
     this._phaseNow = phase;
@@ -599,7 +601,7 @@ export class PrusaConnectCard extends LitElement {
       hass = this._hass,
       phase = this._phaseNow;
     if (!c || !hass || !phase) return undefined;
-    const options = progressOf(c);
+    const options = progressOf(c, hass);
     if (this._preview && phase !== "finished" && !PROGRESS_STATES.includes(phase)) {
       const color = barColor(options, PREVIEW_PRINT.percent, PRINTER_STATES.printing.color);
       return {
@@ -666,7 +668,7 @@ export class PrusaConnectCard extends LitElement {
         <div id="areas"></div>
       </div>
       ${this._tile ?? nothing}
-      <div class="clip over">${this._progress.render(edge)}</div>
+      <div class="over">${this._progress.render(edge)}</div>
       ${this._badge("status", ready ? this._statusBadge() : undefined)}
       ${this._badge("connection", ready ? this._connectionBadge() : undefined)}
     </div>`;

@@ -2,11 +2,17 @@
 // card's own editor without the options the card decides, and the card's
 // own options under Prusa.
 import {
+  bindEntities,
+  fromChoose,
   loadConditionsEditor,
+  PROGRESS_BINDABLE,
   progressFormData,
   progressFromForm,
   progressSchema,
+  toChoose,
+  type Choices,
   type EditorCard,
+  type SchemaItem,
 } from "@gizmogoody/progress-border";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
@@ -460,6 +466,7 @@ export class PrusaConnectCardEditor extends LitElement {
     const hass = this._hass;
     const style = c ? styleOptions(c, hass) : undefined;
     const look = c && style && hass ? lookOf(style, hass) : undefined;
+    const edge = c ? this._edgeForm(c, hass) : undefined;
     return html` <ha-form
         id="printer"
         .hass=${hass}
@@ -514,8 +521,8 @@ export class PrusaConnectCardEditor extends LitElement {
               <ha-form
                 id="progress"
                 .hass=${hass}
-                .schema=${c ? memo(progressSchema(edgeGiven(c), PROGRESS_EDITOR) as Config[]) : []}
-                .data=${c ? progressFormData(edgeGiven(c), PROGRESS_EDITOR) : {}}
+                .schema=${edge ? memo(edge.schema) : []}
+                .data=${edge?.data ?? {}}
                 .computeLabel=${label}
                 .computeHelper=${helper}
                 @value-changed=${this._progressChanged}
@@ -776,9 +783,25 @@ export class PrusaConnectCardEditor extends LitElement {
     });
   }
 
+  /**
+   * The progress edge's fields and data: each field that takes an entity is a Value or Entity field
+   * (Home Assistant's choose selector), showing the choice kept in _edgeChoices.
+   */
+  private _edgeChoices: Choices = {};
+  private _edgeForm(config: Config, hass: HomeAssistant | undefined): { schema: Config[]; data: Config } {
+    const data = toChoose(
+      progressFormData(edgeGiven(config), PROGRESS_EDITOR),
+      PROGRESS_BINDABLE,
+      this._edgeChoices,
+    );
+    const fields = progressSchema(edgeGiven(config), PROGRESS_EDITOR) as unknown as SchemaItem[];
+    return { schema: bindEntities(fields, PROGRESS_BINDABLE, hass, data) as Config[], data };
+  }
+
   private _progressChanged(ev: CustomEvent): void {
     ev.stopPropagation();
-    this._update({ progress_edge: progressFromForm(ev.detail.value, edgeGiven(this._config!)) });
+    const data = fromChoose(structuredClone(ev.detail.value), PROGRESS_BINDABLE, this._edgeChoices);
+    this._update({ progress_edge: progressFromForm(data, edgeGiven(this._config!)) });
   }
 
   /**

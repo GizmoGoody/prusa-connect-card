@@ -32,7 +32,7 @@ The editor lists them as "(not offered yet)". A feature shows them as soon as th
 
 ### Marketplace (Home Assistant 2026.11 and later)
 
-The card is published only as alpha pre-releases for now, so the Marketplace offers it once you turn on its **Pre-release** switch.
+The card needs Home Assistant 2026.1 or later. The card is published only as alpha pre-releases for now, so the Marketplace offers it once you turn on its **Pre-release** switch.
 
 1. Go to **Settings → Marketplace**, open the menu (⋮) at the top right, and choose **Add from link**.
 2. Under **GitHub link**, enter `GizmoGoody/prusa-connect-card`. If you are asked for a type, choose **Dashboard**. Select **Add**.
@@ -90,7 +90,8 @@ The card's own options:
 | `progress_edge.thresholds`                                                     | `[{below: 20, color: error}, {below: 60, color: warning}, {color: success}]` | With `color: thresholds`: the color of the range the progress is in, lowest first                                                                                                                                                                                                                                                                                                                            |
 | `progress_edge.track`                                                          | `match`                                                                      | The unfilled part: `none`, `match` (the bar's color, dimmed), or `custom` (`track_color`, dimmed)                                                                                                                                                                                                                                                                                                            |
 | `progress_edge.track_color`                                                    |                                                                              | The track color when `track` is `custom`                                                                                                                                                                                                                                                                                                                                                                     |
-| `progress_edge.effect`                                                         | `none`                                                                       | `glow`, `pulse`, `breathe`, `flicker`, `shimmer`, `comet`, `chase` or `rainbow`                                                                                                                                                                                                                                                                                                                              |
+| `progress_edge.effect`                                                         | none                                                                         | One effect, or a list with at most one of each kind (see [Effects](#effects))                                                                                                                                                                                                                                                                                                                                |
+| `progress_edge.rhythm_speed`, `progress_edge.travel_speed`                     | `100`                                                                        | How fast the rhythm and the travel run, in % of their normal speed (above 0)                                                                                                                                                                                                                                                                                                                                 |
 | `progress_edge.text.enabled`                                                   | `false`                                                                      | The text over the card, just inside its edge by the bar: at the bar's start until it fits inside the filled part, then just short of the fill's tip                                                                                                                                                                                                                                                          |
 | `progress_edge.text.style`                                                     | `outlined`                                                                   | `outlined`, `filled` or `plain`                                                                                                                                                                                                                                                                                                                                                                              |
 | `progress_edge.text.content`                                                   | `[value]`                                                                    | The items the text shows, in this order: `value` (the progress in %) and `remaining` (the time remaining). Along the top or bottom edge they sit in one row; along the left or right side they stack, lined up against that side                                                                                                                                                                             |
@@ -100,6 +101,31 @@ The card's own options:
 | `tap_action`                                                                   | `action: view-compact`                                                       | As on the tile card, plus the card's actions: `view-compact` (the compact view; from it, collapsed), `view-expanded` (every feature; from it, collapsed) and `view-cycle` (collapsed, compact, expanded)                                                                                                                                                                                                     |
 | `double_tap_action`                                                            | `action: view-expanded`                                                      | The same                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `hold_action`, `icon_tap_action`, `icon_double_tap_action`, `icon_hold_action` | as on the tile card                                                          | The same                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+### Effects
+
+The progress edge's effects combine, at most one of each kind. In the editor, they are under **Effects**.
+
+| Kind   | Effects                                                                                                                                                                                                                                                        |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Glow   | `halo`: soft light spreads from the edge, inside and out                                                                                                                                                                                                       |
+| Color  | `rainbow`: the color cycles through the rainbow                                                                                                                                                                                                                |
+| Rhythm | `breathe` (slowly fades out and back in) or `flicker` (stutters like a neon sign); the glow follows, the track does not. `rhythm_speed` sets how fast                                                                                                          |
+| Travel | `shimmer` (soft sheens drift both ways), `comet` (a white head with a fading tail), `marquee` (lights blink in turn, like a theater sign) or `pinwheel` (spokes from the card's center sweep around); along the filled part only. `travel_speed` sets how fast |
+
+```yaml
+progress_edge:
+  effect:
+    - halo
+    - flicker
+  rhythm_speed: 150
+```
+
+### Values from entities
+
+Each of the progress edge's numbers and colors can be an entity ID instead of a value: `thickness`, `starts_at`, `ends_at`, `start`, `end`, `rhythm_speed`, `travel_speed`, `color`, `track_color`, `text.color` and the colors in `thresholds`. The entity's state is then the value, and the card follows it. A number needs a state that is a number, such as an `input_number`'s; a color needs a state that is a color, such as an `input_text` set to `red` or `#ff9800`.
+
+In the editor, each of these fields has a **Value** or **Entity** toggle. **Entity** lists only the entities whose state fits.
 
 ### Features
 
@@ -159,6 +185,15 @@ features:
     camera_view: auto
     full_width: true
 ```
+
+## Breaking changes
+
+The progress edge now uses progress-border 0.4.0:
+
+- `effect: glow` is renamed `halo`, and `effect: chase` is renamed `pinwheel`.
+- `effect: pulse` is removed. Use `halo` with `breathe` instead.
+
+The card names the replacement when the configuration uses an old effect.
 
 ## Development
 

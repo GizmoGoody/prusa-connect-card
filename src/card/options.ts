@@ -1,9 +1,11 @@
 // The card's own options: their values, defaults, checks, and the tile
 // card's options as the card passes them on.
 import {
+  barEntities,
   checkProgress,
   minimalProgress,
   progressOptions,
+  readEntities,
   type ProgressOptions,
 } from "@gizmogoody/progress-border";
 import { ENABLED_COLOR } from "../const";
@@ -56,8 +58,11 @@ export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", c
 export const PROGRESS_ITEMS: [string, string][] = [["remaining", "Time remaining"]];
 // The printer states the progress edge shows in, unless its visibility says otherwise
 export const PROGRESS_STATES = ["printing", "paused"];
-export const progressOf = (config?: Config): ProgressOptions =>
-  progressOptions(groupOf(config, "progress_edge"), PROGRESS_DEFAULTS as Config);
+/** The progress edge's options now: each option set to an entity read from its state, and the defaults filled in. */
+export const progressOf = (config?: Config, hass?: HomeAssistant): ProgressOptions =>
+  progressOptions(readEntities(groupOf(config, "progress_edge"), hass), PROGRESS_DEFAULTS as Config);
+/** The entities the progress edge's options are set to, so the card updates when one changes. */
+export const progressEntities = (config?: Config): string[] => barEntities(groupOf(config, "progress_edge"));
 
 /** The progress edge's visibility conditions: as given (empty: always), or while the printer's state is printing or paused. */
 export function progressVisibility(config: Config | undefined, hass: HomeAssistant | undefined): unknown[] {
@@ -185,7 +190,7 @@ export function checkConfig(config: Config): void {
     config.progress_edge,
     "progress_edge",
     ["state"],
-    false,
+    true,
     PROGRESS_ITEMS.map(([item]) => item),
   );
   if (config.views !== undefined && (typeof config.views !== "object" || Array.isArray(config.views))) {

@@ -89,8 +89,8 @@
     );
     xlTool.closest("figure").remove();
     // The progress edge (the shared progress bar): along the top while printing, no text by default
-    const fill = (card) => card.shadowRoot.querySelector(".clip.over .pb-fill path");
-    const text = (card) => card.shadowRoot.querySelector(".clip.over .pb-text");
+    const fill = (card) => card.shadowRoot.querySelector(".over path.pb-fill");
+    const text = (card) => card.shadowRoot.querySelector(".over .pb-text");
     await wait(200);
     check(
       "progress edge",
@@ -98,6 +98,33 @@
       "along the top while printing",
     );
     check("progress edge", !text(core), "no text by default");
+    check(
+      "progress edge",
+      getComputedStyle(core.shadowRoot.querySelector(".over")).overflow === "visible",
+      "the edge's element does not clip, so the Halo effect shows outside the card",
+    );
+    const boundHass = makeHass();
+    const widthState = (state) => ({ entity_id: "input_number.edge_width", state, attributes: {} });
+    boundHass.states["input_number.edge_width"] = widthState("9");
+    const bound = addCard(
+      "CORE One, thickness from an entity",
+      { progress_edge: { thickness: "input_number.edge_width" } },
+      { hass: boundHass },
+    );
+    await wait(300);
+    const width = () => fill(bound)?.style.strokeWidth;
+    check(
+      "progress edge",
+      width() === "9px",
+      `a thickness set to an entity is the entity's state (${width()})`,
+    );
+    bound.hass = {
+      ...boundHass,
+      states: { ...boundHass.states, "input_number.edge_width": widthState("14") },
+    };
+    await wait(300);
+    check("progress edge", width() === "14px", `and follows it when only that entity changes (${width()})`);
+    bound.closest("figure").remove();
     const withText = addCard("CORE One, progress text", {
       progress_edge: { path: "full", text: { enabled: true, content: ["remaining", "value"] } },
     });
@@ -148,7 +175,7 @@
     await wait(300);
     check(
       "progress edge",
-      !!always.shadowRoot.querySelector(".clip.over .pb"),
+      !!always.shadowRoot.querySelector(".over .pb"),
       "shown while idle with no visibility conditions",
     );
     always.closest("figure").remove();

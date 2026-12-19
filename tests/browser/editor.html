@@ -161,15 +161,24 @@
       .join();
     check(
       "progress edge",
-      itemNames === "enabled,path,thickness+starts_at+ends_at,direction,ends,color,track,effect,text",
+      itemNames === "enabled,path,thickness+starts_at+ends_at,direction,ends,color,track,effects,text",
       `the fields for the top edge (${itemNames})`,
     );
     const colorItem = edgeItems().find((s) => s.name === "color");
     check(
       "progress edge",
-      colorItem.selector.ui_color?.include_state === true &&
-        colorItem.selector.ui_color.extra_options?.[0]?.value === "thresholds",
-      "Color is Home Assistant's color picker, with State and Thresholds",
+      colorItem.selector.choose?.choices.Value.selector.ui_color?.include_state === true &&
+        colorItem.selector.choose.choices.Value.selector.ui_color.extra_options?.[0]?.value === "thresholds",
+      "Color is a Value or Entity field: Home Assistant's color picker, with State and Thresholds",
+    );
+    const thicknessItem = edgeItems()
+      .flatMap((s) => s.schema ?? [s])
+      .find((s) => s.name === "thickness");
+    const numeric = thicknessItem.selector.choose?.choices.Entity.selector.entity.include_entities ?? [];
+    check(
+      "progress edge",
+      numeric.length > 0 && numeric.every((id) => Number.isFinite(parseFloat(editor.hass.states[id].state))),
+      `Thickness is a Value or Entity field whose entities all have a number for their state (${numeric.length})`,
     );
     check(
       "progress edge",
@@ -184,8 +193,8 @@
       "progress edge",
       edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")) &&
         ranges.split_1 === 20 &&
-        ranges.color_3 === "success",
-      `Thresholds shows the three ranges, the defaults filled in (${ranges.split_1}, ${ranges.split_2}, ${ranges.color_3})`,
+        ranges.color_3?.Value === "success",
+      `Thresholds shows the three ranges, the defaults filled in (${ranges.split_1}, ${ranges.split_2}, ${ranges.color_3?.Value})`,
     );
     change(edgeForm(), { ...ranges, split_2: 75, color_3: "blue" });
     check(
