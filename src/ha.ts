@@ -4,6 +4,8 @@
 export interface HassEntity {
   entity_id: string;
   state: string;
+  // Any value, as in Home Assistant's own HassEntity
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   attributes: Record<string, any>;
   last_changed?: string;
   last_updated?: string;
@@ -36,6 +38,7 @@ export interface HomeAssistant {
 }
 
 /** A card's or a feature's configuration: its own options, checked where they are read. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- as Home Assistant's LovelaceCardConfig
 export type Config = Record<string, any>;
 
 /** The context Home Assistant gives a tile feature: the card's entity. */

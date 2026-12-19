@@ -20,6 +20,8 @@ const LIGHT_OFF = "var(--state-light-inactive-color, var(--state-inactive-color,
 const dimmable = (hass: HomeAssistant, light: string) =>
   ((hass.states[light]?.attributes.supported_color_modes ?? []) as string[]).some((mode) => mode !== "onoff");
 
+// Home Assistant's elements, set by property name
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type El = HTMLElement & Record<string, any>;
 
 /** A light's icon and slider, made once and kept while the feature shows them. */
