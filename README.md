@@ -186,15 +186,6 @@ features:
     full_width: true
 ```
 
-## Breaking changes
-
-The progress edge now uses progress-border 0.4.0:
-
-- `effect: glow` is renamed `halo`, and `effect: chase` is renamed `pinwheel`.
-- `effect: pulse` is removed. Use `halo` with `breathe` instead.
-
-The card names the replacement when the configuration uses an old effect.
-
 ## Development
 
 The card is written in TypeScript with [Lit](https://lit.dev) and built into one file with Rollup:
