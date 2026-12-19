@@ -376,7 +376,7 @@ export class PrusaConnectCardEditor extends LitElement {
                 .computeLabel=${label} .computeHelper=${helper} @value-changed=${this._progressChanged}></ha-form>
               <div class="visibility">
                 <div class="heading">Visibility</div>
-                <p class="help">The progress edge shows when all conditions below are met. With no conditions, it always shows. By default, it shows while the printer is printing or paused.</p>
+                <p class="help">The progress edge shows when all conditions below are met. With no conditions, it always shows. By default, it shows while the printer is printing or paused. While the dashboard is edited, and in this preview, the edge always shows, with a sample print at 75% when the printer has no print.</p>
                 ${this._conditionsReady && c ? html`<ha-card-conditions-editor id="visibility" .hass=${hass}
                   .conditions=${this._visibility(c, hass)} @value-changed=${this._visibilityChanged}></ha-card-conditions-editor>` : ""}
               </div>

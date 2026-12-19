@@ -66,6 +66,14 @@
     await wait(300);
     check("progress edge", !!always.shadowRoot.querySelector(".clip.over .pb"), "shown while idle with no visibility conditions");
     always.closest("figure").remove();
+    const editing = addCard("MK4S, idle, editing", { entity: "sensor.workshop_mk4s_state", progress_edge: { text: { enabled: true } } }, { hass: makeHass({ "sensor.workshop_mk4s_state": "idle" }) });
+    editing.preview = true;
+    await wait(300);
+    check("progress edge", !!fill(editing) && text(editing)?.textContent.trim() === "75%", `shown while editing, with a sample print at 75% (${text(editing)?.textContent})`);
+    editing.preview = false;
+    await wait(300);
+    check("progress edge", !fill(editing), "hidden again when editing ends (the default visibility)");
+    editing.closest("figure").remove();
     // These cards left the MK4S's view in this browser's storage
     try { localStorage.removeItem("prusa-connect-card:sensor.workshop_mk4s_state"); } catch (err) { /* no storage */ }
 

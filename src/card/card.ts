@@ -16,7 +16,7 @@ import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
 import {
-  adopt, findAllDeep, findDeep, isOn, known, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant,
+  adopt, findAllDeep, findDeep, formatShortDuration, isOn, known, sameValues, sheetOf, StatesProvider, type Config, type HassEntity, type HomeAssistant,
 } from "../ha";
 import { changedFor, deviceOf, phaseNow, printerStateSensors, sensorAttributes, shortState } from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
@@ -25,7 +25,7 @@ import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions, CHANNEL_PAD, checkConfig, DEFAULT_FEATURES_POSITION, featuresOptions, innerTileConfig, minimal,
-  progressOf, progressVisibility, viewChanges, viewOptions, VIEWS, type View,
+  PROGRESS_STATES, progressOf, progressVisibility, viewChanges, viewOptions, VIEWS, type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
 
@@ -34,6 +34,8 @@ const WINDOW_MARGIN = 4;
 // Where the badges sit, as a share of the icon's radius (the xTool card's spacing)
 const BADGE_RING = 16.7 / 20;
 
+// The sample print the progress edge shows while editing, for a printer with no print: its progress (%) and time remaining (min)
+const PREVIEW_PRINT = { percent: 75, remaining: 25 };
 // Each printer's card's view in the editor's preview, while the editor is open
 export const PREVIEW_OPEN = new Map<string, View>();
 
@@ -241,6 +243,7 @@ export class PrusaConnectCard extends LitElement {
     this._preview = value;
     if (this._tile) this._tile.preview = value;
     if (!this._config || !value === !was) return;
+    this.requestUpdate();
     this._setView(value ? PREVIEW_OPEN.get(this._config.entity) ?? "expanded" : this._loadView(), false);
   }
 
@@ -485,11 +488,19 @@ export class PrusaConnectCard extends LitElement {
       .hass=${this._hass}></ha-state-icon><span class="text">${badge?.text ?? ""}</span></span>`;
   }
 
-  /** The progress edge for the printer now: the progress (finished: full; unknown: none), its color, and its text. */
+  /**
+   * The progress edge for the printer now: the progress (finished: full; unknown: none), its color, and its text.
+   * In the editor's preview and while the dashboard is edited, a printer with no print shows a sample print
+   * (PREVIEW_PRINT), so the edge's options can be seen, as Home Assistant shows a hidden card while editing.
+   */
   private _edge(): ProgressDraw | undefined {
     const c = this._config, hass = this._hass, phase = this._phaseNow;
     if (!c || !hass || !phase) return undefined;
     const options = progressOf(c);
+    if (this._preview && phase !== "finished" && !PROGRESS_STATES.includes(phase)) {
+      const color = barColor(options, PREVIEW_PRINT.percent, PRINTER_STATES.printing.color);
+      return { options, percent: PREVIEW_PRINT.percent, color, text: { remaining: formatShortDuration(hass, PREVIEW_PRINT.remaining) ?? "" } };
+    }
     const device = deviceOf(hass, c.entity);
     const raw = Number(hass.states[device.roles.progress]?.state);
     const percent = phase === "finished" ? 100 : Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : undefined;
@@ -511,7 +522,8 @@ export class PrusaConnectCard extends LitElement {
     const style = styleOptions(c, this._hass);
     const bar = door && style.status_bar && this._phaseNow ? STATUS_BAR[this._phaseNow] : undefined;
     const edge = this._edge();
-    this._progress.watch(progressVisibility(c, this._hass), this._hass);
+    // While editing, the edge shows whatever its visibility conditions say, as a hidden card does
+    this._progress.watch(this._preview ? undefined : progressVisibility(c, this._hass), this._hass);
     const ready = !!this._hass;
     const frame: Record<string, string | undefined> = {
       "--prusa-body": look?.body, "--prusa-glass": door?.glass, "--prusa-edge": door?.edge,
