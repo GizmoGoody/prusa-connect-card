@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@gizmogoody/card-badge": "github:GizmoGoody/card-badge#v1.1.0",
-    "@gizmogoody/progress-border": "github:GizmoGoody/progress-border#v0.4.2",
+    "@gizmogoody/progress-border": "github:GizmoGoody/progress-border#v0.4.3",
     "lit": "3.3.1"
   },
   "devDependencies": {

@@ -103,6 +103,15 @@
       getComputedStyle(core.shadowRoot.querySelector(".over")).overflow === "visible",
       "the edge's element does not clip, so the Halo effect shows outside the card",
     );
+    const cut = core.shadowRoot.querySelector(
+      fill(core).closest("[clip-path]")?.getAttribute("clip-path")?.slice(4, -1) + " rect",
+    );
+    const radius = parseFloat(getComputedStyle(core.shadowRoot.querySelector(".over")).borderTopLeftRadius);
+    check(
+      "progress edge",
+      !!cut && parseFloat(cut.getAttribute("rx")) === radius,
+      `the bar itself is cut to the card's corners, so the top's ends do not stick out (${cut?.getAttribute("rx")}, ${radius})`,
+    );
     const boundHass = makeHass();
     const widthState = (state) => ({ entity_id: "input_number.edge_width", state, attributes: {} });
     boundHass.states["input_number.edge_width"] = widthState("9");
