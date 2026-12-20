@@ -234,7 +234,9 @@ describe("the progress edge (K-6: the shared progress bar)", () => {
         progress_edge: { effect: ["halo", "flicker"], rhythm_speed: 150, thickness: "input_number.width" },
       }),
     ).not.toThrow();
-    expect(() => checkConfig({ entity: "sensor.a", progress_edge: { effect: "glow" } })).toThrow(/halo/);
+    expect(() => checkConfig({ entity: "sensor.a", progress_edge: { effect: "glow" } })).toThrow(
+      /Unknown progress_edge.effect: glow/,
+    );
     expect(() =>
       checkConfig({ entity: "sensor.a", progress_edge: { effect: ["comet", "marquee"] } }),
     ).toThrow(/only one/);
