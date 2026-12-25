@@ -17,6 +17,7 @@ import {
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
+  cardLoadField,
   choiceHelp,
   featuresStyleField,
   connectionBadgeField,
@@ -473,18 +474,10 @@ export class PrusaConnectCardEditor extends LitElement {
         name: "views",
         title: "Views",
         schema: [
-          menuField({
-            name: "card_load",
-            label: "When the card loads",
-            choices: CARD_LOADS,
-            chosen: views.card_load,
-            lead: "The view the first time the card loads in this browser; after that, the card loads in the view it was left in.",
-            help: {
-              collapsed: collapsedHelp,
-              compact:
-                "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
-              expanded: "Expanded: shows every feature.",
-            },
+          cardLoadField(views.card_load, CARD_LOADS, {
+            collapsed: collapsedHelp,
+            compact:
+              "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
           }),
           menuField({
             name: "print_start",
