@@ -1,8 +1,6 @@
 // The Prusa Connect card's page tests, in the real Home Assistant with its
-// own frontend. They test the card as it is now. The shared standard tests
-// (cardUi.standard) come in with the change that moves the card's
-// interactions to the shared ones: until then the card's menus are
-// prusa_<interaction>, not card_<interaction>, which those tests look for.
+// own frontend: the shared standard tests every card takes (cardUi.standard),
+// then the card's own.
 (() => {
   const {
     deep,
@@ -13,6 +11,7 @@
     host,
     show,
     sleep,
+    standard,
     test,
     tileEditorIn,
     tileOf,
@@ -24,6 +23,8 @@
     { type: "custom:prusa-temperatures" },
   ];
   const config = { entity: printing, features };
+
+  standard({ config });
 
   test("K-1 tile: the tile card, named for the printer's device", async () => {
     const card = await show(config);
@@ -52,7 +53,7 @@
     const tile = await tileEditorIn(editor);
     await sleep(500);
     expect(!saved.length, `opening the editor saved ${JSON.stringify(saved[0])}`);
-    expect("prusa_tap_action" in formOf(tile).data, "Tap behavior is not in the tile card's form");
+    expect("card_tap_action" in formOf(tile).data, "Tap behavior is not in the tile card's form");
   });
 
   const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";

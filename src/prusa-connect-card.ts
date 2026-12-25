@@ -58,7 +58,7 @@ if (!customElements.get(CARD_TYPE)) {
 
   printBadge({
     icon: "🖨️",
-    name: "Prusa Connect Card",
+    name: "Prusa Connect card",
     version: VERSION,
     description: "Prusa printers at a glance: job, temperatures, history and cameras.",
     repo: "prusa-connect-card",

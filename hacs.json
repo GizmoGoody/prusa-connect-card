@@ -1,5 +1,5 @@
 {
-  "name": "Prusa Connect Card",
+  "name": "Prusa Connect card",
   "hide_default_branch": true,
   "filename": "prusa-connect-card.js",
   "homeassistant": "2026.1.0"

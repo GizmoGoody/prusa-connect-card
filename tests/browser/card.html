@@ -35,12 +35,12 @@
   const door = (card) => card.shadowRoot.getElementById("door");
   // A tap on the title row, as the tile card sends its fire-dom-event action
   // A tap, double tap or hold on the card: the tile card's action for it, which the card set
-  const tap = (card, gesture = "tap") =>
+  const tap = (card, interaction = "tap") =>
     tileOf(card).dispatchEvent(
       new CustomEvent("ll-custom", {
         bubbles: true,
         composed: true,
-        detail: tileOf(card).config[`${gesture}_action`],
+        detail: tileOf(card).config[`${interaction}_action`],
       }),
     );
 
@@ -266,7 +266,7 @@
     } catch (err) {
       /* no storage */
     }
-    const gestures = addCard(
+    const interactions = addCard(
       "CORE One, tap, double tap and hold",
       {
         features: [
@@ -278,84 +278,84 @@
       { hass: makeHass({ "sensor.office_core_one_state": "idle" }) },
     );
     await wait(50);
-    gestures.hass = makeHass({ "sensor.office_core_one_state": "printing" });
+    interactions.hass = makeHass({ "sensor.office_core_one_state": "printing" });
     await wait(50);
     const typesOf = (card) =>
       tileOf(card)
         .config.features.map((f) => f.type.replace("custom:", ""))
         .join();
     check(
-      "gestures",
-      tileOf(gestures).config.hold_action === undefined,
+      "interactions",
+      tileOf(interactions).config.hold_action === undefined,
       "a hold is the tile card's own action",
     );
-    tap(gestures, "double_tap");
+    tap(interactions, "double_tap");
     await wait(50);
-    tap(gestures);
+    tap(interactions);
     await wait(50);
     check(
-      "gestures",
-      typesOf(gestures) === "prusa-temperatures",
-      `while printing, a tap shows the compact view for a print start (${typesOf(gestures)})`,
+      "interactions",
+      typesOf(interactions) === "prusa-temperatures",
+      `while printing, a tap shows the compact view for a print start (${typesOf(interactions)})`,
     );
-    tap(gestures);
+    tap(interactions);
     await wait(50);
     check(
-      "gestures",
-      typesOf(gestures) === "prusa-print",
-      `a tap in the compact view collapses the card (${typesOf(gestures)})`,
+      "interactions",
+      typesOf(interactions) === "prusa-print",
+      `a tap in the compact view collapses the card (${typesOf(interactions)})`,
     );
-    gestures.hass = makeHass({ "sensor.office_core_one_state": "idle" });
+    interactions.hass = makeHass({ "sensor.office_core_one_state": "idle" });
     await wait(50);
-    tap(gestures);
+    tap(interactions);
     await wait(50);
     check(
-      "gestures",
-      typesOf(gestures) === "prusa-movement",
-      `while idle, a tap shows the compact view for a print end (${typesOf(gestures)})`,
+      "interactions",
+      typesOf(interactions) === "prusa-movement",
+      `while idle, a tap shows the compact view for a print end (${typesOf(interactions)})`,
     );
-    tap(gestures, "double_tap");
+    tap(interactions, "double_tap");
     await wait(50);
     check(
-      "gestures",
-      tileOf(gestures).config.features.length === 3,
+      "interactions",
+      tileOf(interactions).config.features.length === 3,
       "a double tap expands the card from the compact view",
     );
-    gestures.setConfig({
-      ...gestures.config,
+    interactions.setConfig({
+      ...interactions.config,
       tap_action: { action: "view-cycle" },
       hold_action: { action: "none" },
     });
     await wait(50);
     check(
-      "gestures",
-      tileOf(gestures).config.hold_action?.action === "none",
+      "interactions",
+      tileOf(interactions).config.hold_action?.action === "none",
       "a hold set to Nothing does nothing",
     );
     check(
-      "gestures",
-      tileOf(gestures).config.icon_tap_action === undefined,
-      "the icon's gestures are the tile card's own by default",
+      "interactions",
+      tileOf(interactions).config.icon_tap_action === undefined,
+      "the icon's interactions are the tile card's own by default",
     );
     const cycled = [];
     for (let i = 0; i < 3; i++) {
-      tap(gestures);
+      tap(interactions);
       await wait(50);
-      cycled.push(typesOf(gestures));
+      cycled.push(typesOf(interactions));
     }
     check(
-      "gestures",
+      "interactions",
       cycled.join(" / ") === "prusa-print / prusa-movement / prusa-print,prusa-temperatures,prusa-movement",
       `Cycle: collapsed, compact, expanded (${cycled.join(" / ")})`,
     );
-    gestures.setConfig({ ...gestures.config, icon_double_tap_action: { action: "view-compact" } });
+    interactions.setConfig({ ...interactions.config, icon_double_tap_action: { action: "view-compact" } });
     await wait(50);
-    tap(gestures, "icon_double_tap");
+    tap(interactions, "icon_double_tap");
     await wait(50);
     check(
-      "gestures",
-      typesOf(gestures) === "prusa-movement",
-      `a double tap on the icon, set to Compact view, shows the compact view (${typesOf(gestures)})`,
+      "interactions",
+      typesOf(interactions) === "prusa-movement",
+      `a double tap on the icon, set to Compact view, shows the compact view (${typesOf(interactions)})`,
     );
     try {
       localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
@@ -384,7 +384,7 @@
     check(
       "unavailable",
       tileOf(away).config.features.length === 2,
-      `back: its view again, which no gesture changed meanwhile (${typesOf(away)})`,
+      `back: its view again, which no interaction changed meanwhile (${typesOf(away)})`,
     );
     try {
       localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");

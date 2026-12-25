@@ -312,8 +312,8 @@
     );
     check("tile editor", tile?.config && !("style" in tile.config), "it gets only the tile card's options");
 
-    // The card's gesture menus in Interactions: Tap behavior and Double tap behavior shown, the others under Add
-    // interaction as the tile card has them; Home Assistant's picker for a gesture only below Home Assistant action
+    // The card's interaction menus in Interactions: Tap behavior and Double tap behavior shown, the others under Add
+    // interaction as the tile card has them; Home Assistant's picker for an interaction only below Home Assistant action
     const interactions = () => tile._schema().find((s) => s.name === "interactions").schema;
     const namesIn = () =>
       interactions().flatMap((s) =>
@@ -326,10 +326,10 @@
     check(
       "interactions",
       namesIn().join() ===
-        "prusa_tap_action,prusa_double_tap_action,add:icon_tap_action+hold_action+icon_hold_action+icon_double_tap_action",
+        "card_tap_action,card_double_tap_action,add:icon_tap_action+hold_action+icon_hold_action+icon_double_tap_action",
       `the card's menus in Interactions (${namesIn().join()})`,
     );
-    const tapItem = interactions().find((s) => s.name === "prusa_tap_action");
+    const tapItem = interactions().find((s) => s.name === "card_tap_action");
     check(
       "interactions",
       tile._computeLabelCallback(tapItem) === "Tap behavior" &&
@@ -343,15 +343,15 @@
     check(
       "interactions",
       tile._computeLabelCallback(holdItem) === "Hold behavior" &&
-        holdItem.schema.map((s) => s.name).join() === "prusa_hold_action,hold_action" &&
+        holdItem.schema.map((s) => s.name).join() === "card_hold_action,hold_action" &&
         tile._computeLabelCallback(holdItem.schema[1]) === "Home Assistant hold action",
       `under Add interaction, Hold behavior: its menu, and Home Assistant's picker under Home Assistant action (${holdItem.schema.map((s) => s.name)})`,
     );
     check(
       "interactions",
-      tile.config.prusa_tap_action === "compact" &&
-        tile.config.prusa_double_tap_action === "expanded" &&
-        tile.config.prusa_hold_action === "action" &&
+      tile.config.card_tap_action === "view-compact" &&
+        tile.config.card_double_tap_action === "view-expanded" &&
+        tile.config.card_hold_action === "action" &&
         !("tap_action" in tile.config) &&
         !("hold_action" in tile.config),
       "the menus show the card's defaults; the tile card's check sees only its own options",
@@ -361,11 +361,11 @@
       !editor.shadowRoot
         .getElementById("form")
         .schema.find((s) => s.name === "views")
-        .schema.some((s) => /prusa_/.test(s.name)),
-      "and the Prusa section has no gesture menus",
+        .schema.some((s) => /^card_.*_action$/.test(s.name)),
+      "and the Prusa Connect section has no interaction menus",
     );
     tile.change({
-      prusa_tap_action: "action",
+      card_tap_action: "action",
       tap_action: { action: "navigate", navigation_path: "/printer" },
     });
     await wait(50);
@@ -373,32 +373,32 @@
       "interactions",
       fired.tap_action?.navigation_path === "/printer" &&
         !("double_tap_action" in fired) &&
-        !Object.keys(fired).some((k) => k.startsWith("prusa_")),
+        !Object.keys(fired).some((k) => k.startsWith("card_")),
       `Home Assistant action saves the tile card's action as it is, defaults left out (${JSON.stringify(fired.tap_action)})`,
     );
     check(
       "interactions",
-      namesIn().slice(0, 2).join() === "prusa_tap_action,tap_action",
+      namesIn().slice(0, 2).join() === "card_tap_action,tap_action",
       `with Home Assistant's picker below (${namesIn().join()})`,
     );
-    tile.change({ prusa_tap_action: "action", tap_action: undefined });
+    tile.change({ card_tap_action: "action", tap_action: undefined });
     await wait(50);
     check(
       "interactions",
       fired.tap_action?.action === "more-info",
       `Home Assistant action with its default saves that default, not the card's (${JSON.stringify(fired.tap_action)})`,
     );
-    tile.change({ prusa_hold_action: "cycle" });
+    tile.change({ card_hold_action: "view-cycle" });
     await wait(50);
     check(
       "interactions",
       fired.hold_action?.action === "view-cycle",
-      `a menu set to one of the card's views saves it as the gesture's action (${JSON.stringify(fired.hold_action)})`,
+      `a menu set to one of the card's views saves it as the interaction's action (${JSON.stringify(fired.hold_action)})`,
     );
     check(
       "interactions",
-      "hold_action" in tile.config && tile.config.prusa_hold_action === "cycle",
-      "and the gesture stays shown under Add interaction",
+      "hold_action" in tile.config && tile.config.card_hold_action === "view-cycle",
+      "and the interaction stays shown under Add interaction",
     );
     editor.setConfig({ ...fired, tap_action: undefined, hold_action: undefined });
     await wait(50);

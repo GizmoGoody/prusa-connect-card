@@ -36,7 +36,7 @@
     // The console badge: the shared console badge (@gizmogoody/card-package), with the card's icon, name and version
     check(
       "B-1 badge",
-      consoleLines.some((l) => l.includes("🖨️ Prusa Connect Card") && l.includes("by GizmoGoody")),
+      consoleLines.some((l) => l.includes("🖨️ Prusa Connect card") && l.includes("by GizmoGoody")),
       `the GizmoGoody badge (${consoleLines.find((l) => /prusa/i.test(l))})`,
     );
     check(

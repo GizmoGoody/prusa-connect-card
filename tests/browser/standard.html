@@ -31,7 +31,8 @@
   // The checks every card takes (STD-1 to STD-11), from the shared package
   runChecks(async () => {
     await standardChecks({
-      product: "Prusa",
+      product: "Prusa Connect",
+      featureNames: "Prusa",
       device: "Printer",
       domain: "prusa_connect",
       config: {
@@ -47,10 +48,6 @@
         features_options: ["style"],
         badges: ["connection"],
         views: ["card_load", "print_start", "print_end"],
-      },
-      skip: {
-        // Back with the change that moves the interactions to the shared ones (brief: Interactions, tile editor)
-        "STD-8": "the card's interaction menus are still prusa_<interaction>, not card_<interaction>",
       },
     });
   });

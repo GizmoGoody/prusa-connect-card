@@ -137,7 +137,7 @@ describe("the compact views (K-8)", () => {
   });
 });
 
-describe("gestures (K-11)", () => {
+describe("interactions (K-11)", () => {
   it("saves only what differs from the card's defaults", () => {
     expect(
       minimal({
@@ -173,8 +173,8 @@ describe("the tile card inside (K-1: features inline)", () => {
       "expanded",
     );
     expect(tile.features).toHaveLength(2);
-    expect(tile.tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "compact" });
-    expect(tile.double_tap_action).toEqual({ action: "fire-dom-event", prusa_connect_card: "expanded" });
+    expect(tile.tap_action).toEqual({ action: "fire-dom-event", gizmogoody_action: "view-compact" });
+    expect(tile.double_tap_action).toEqual({ action: "fire-dom-event", gizmogoody_action: "view-expanded" });
     expect(tile.hold_action).toEqual({ action: "navigate", navigation_path: "/printer" });
     expect([tile.icon_tap_action, tile.icon_double_tap_action, tile.icon_hold_action]).toEqual([
       undefined,
@@ -186,7 +186,7 @@ describe("the tile card inside (K-1: features inline)", () => {
       "expanded",
     );
     expect([icon.icon_tap_action, icon.icon_hold_action]).toEqual([
-      { action: "fire-dom-event", prusa_connect_card: "cycle" },
+      { action: "fire-dom-event", gizmogoody_action: "view-cycle" },
       { action: "none" },
     ]);
     expect(tile.features_position).toBe("inline");
@@ -281,6 +281,9 @@ describe("wrong options (O-2)", () => {
     );
     expect(() => checkConfig({ entity: "sensor.a", features_options: { titlerow: true } })).toThrow(
       "Unknown option: features_options.titlerow. Use title_row, last_full_width, style or enabled_color",
+    );
+    expect(() => checkConfig({ entity: "sensor.a", tap_action: { action: "view-compat" } })).toThrow(
+      "Unknown tap_action.action: view-compat. Use view-compact, view-expanded or view-cycle, or a Home Assistant action",
     );
   });
 });
