@@ -15,8 +15,6 @@ import {
   darkMode,
   faceOf,
   entityName,
-  isGroup,
-  orList,
   showField,
   showOption,
   SHOWS,
@@ -83,13 +81,6 @@ const COMPACT_GROUP: OptionGroup = {
 };
 // A printer with every tool a printer can have (the XL has up to five), for the controls any printer offers
 export const ANY_PRINTER: Device = { ...NO_DEVICE, tools: [1, 2, 3, 4, 5] };
-
-/** Check a group inside a feature's settings (such as views); a wrong option or value throws, naming what it can be. */
-export function checkInner(value: unknown, group: OptionGroup, path: string): void {
-  if (value === undefined) return;
-  if (!isGroup(value)) throw new Error(`${path} must be a group with ${orList(Object.keys(group))}`);
-  checkGroup(value, group, path);
-}
 
 export interface FeatureOption {
   name: string;
@@ -211,8 +202,8 @@ export class PrusaElement extends LitElement {
   static check(config: Config, path = ""): void {
     const at = (name: string) => (path ? `${path}.${name}` : name);
     checkGroup(config, this.settings(), path, ["type"]);
-    checkInner(config.views, VIEWS_GROUP, at("views"));
-    checkInner(config.views?.compact, COMPACT_GROUP, at("views.compact"));
+    checkGroup(config.views, VIEWS_GROUP, at("views"));
+    checkGroup(config.views?.compact, COMPACT_GROUP, at("views.compact"));
   }
 
   /** The controls shown when none are chosen: the defaults, or all it offers. */

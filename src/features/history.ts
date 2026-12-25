@@ -9,11 +9,17 @@
 // Home Assistant's does (pinch or scroll, and drag).
 import { css, html, nothing, type TemplateResult } from "lit";
 import { CARD_TYPE, PLACED } from "../const";
-import { entityName, type Config, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
+import {
+  checkGroup,
+  entityName,
+  type Config,
+  type HomeAssistant,
+  type OptionGroup,
+} from "@gizmogoody/card-package";
 import { heaterIds, targetOf } from "../printer/controls";
 import { deviceOf, type Device } from "../printer/device";
 import { historyName } from "../printer/history";
-import { ANY_PRINTER, checkInner, PrusaElement, type FeatureForm } from "./base";
+import { ANY_PRINTER, PrusaElement, type FeatureForm } from "./base";
 
 type Card = HTMLElement & { setConfig(config: Config): void; hass?: HomeAssistant };
 
@@ -83,7 +89,7 @@ export class PrusaHistory extends PrusaElement {
   static override check(config: Config, path = ""): void {
     super.check(config, path);
     const heaters = heaterIds(ANY_PRINTER);
-    checkInner(
+    checkGroup(
       config.colors,
       Object.fromEntries(heaters.map((id) => [id, { type: "text" }])),
       path ? `${path}.colors` : "colors",
