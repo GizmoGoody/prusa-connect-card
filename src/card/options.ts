@@ -9,7 +9,7 @@ import {
   type ProgressOptions,
 } from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
-import { same, type Config, type HomeAssistant } from "../ha";
+import { same, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { deviceOf } from "../printer/device";
 import { FAMILY_IDS } from "../printer/families";
 import { DEFAULT_REFLECTIONS, lookOf, STYLE_KEYS, styleOptions } from "../printer/look";

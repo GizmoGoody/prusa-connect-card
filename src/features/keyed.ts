@@ -1,7 +1,7 @@
 // The features made only of rows of keys: Prusa print, temperatures,
 // nozzles, movement and utilities.
 import { JOB_PHASES } from "../const";
-import type { Config, HomeAssistant } from "../ha";
+import type { Config, HomeAssistant } from "@gizmogoody/card-package";
 import { controlOf, heaterIds, pairOf, targetOf } from "../printer/controls";
 import type { Device } from "../printer/device";
 import { PrusaFeature } from "./base";

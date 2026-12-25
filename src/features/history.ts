@@ -9,7 +9,7 @@
 // Home Assistant's does (pinch or scroll, and drag).
 import { css, html, nothing, type TemplateResult } from "lit";
 import { CARD_TYPE, PLACED } from "../const";
-import { entityName, type Config, type HomeAssistant } from "../ha";
+import { entityName, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { heaterIds, targetOf } from "../printer/controls";
 import { deviceOf, type Device } from "../printer/device";
 import { historyName } from "../printer/history";

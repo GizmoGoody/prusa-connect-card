@@ -4,7 +4,7 @@
 // order chosen. With off_at_minimum, the slider at its minimum turns the
 // light off.
 import { css, html, type TemplateResult } from "lit";
-import { entityName, isOn, performAction, type HomeAssistant } from "../ha";
+import { entityName, isOn, performAction, type HomeAssistant } from "@gizmogoody/card-package";
 import { controlOf, type Control } from "../printer/controls";
 import type { Device } from "../printer/device";
 import { PrusaElement } from "./base";

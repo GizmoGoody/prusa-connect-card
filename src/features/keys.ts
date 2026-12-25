@@ -11,7 +11,7 @@ import {
   usable,
   type Config,
   type HomeAssistant,
-} from "../ha";
+} from "@gizmogoody/card-package";
 import {
   blocked,
   controlOf,

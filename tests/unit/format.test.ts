@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatShortDuration, formatShortTime, type HomeAssistant } from "../../src/ha";
+import { formatShortDuration, formatShortTime, type HomeAssistant } from "@gizmogoody/card-package";
 
 const hass = (locale: Record<string, string>) =>
   ({ locale, config: { time_zone: "UTC" } }) as unknown as HomeAssistant;

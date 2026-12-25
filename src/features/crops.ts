@@ -34,7 +34,7 @@
 // In the configuration, every number of an area is a percentage of the
 // view's width or height, from its top left (in the card, a share, 0 to 1),
 // and z is in mm.
-import type { Config } from "../ha";
+import type { Config } from "@gizmogoody/card-package";
 
 export interface Crop {
   x: number;

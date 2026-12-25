@@ -11,7 +11,7 @@ import {
   type EntityEntry,
   type HassEntity,
   type HomeAssistant,
-} from "../ha";
+} from "@gizmogoody/card-package";
 import { familyOf } from "./families";
 
 /**
