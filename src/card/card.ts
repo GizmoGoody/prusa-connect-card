@@ -14,8 +14,13 @@
 import {
   barColor,
   ProgressBorder,
+  iconBadge,
+  iconBadgeStyles,
+  placeIconBadges,
   progressStyles,
-  readableOn,
+  showsConnection,
+  type BadgeSurface,
+  type IconBadge,
   type ProgressDraw,
 } from "@gizmogoody/card-package";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
@@ -54,7 +59,6 @@ import {
 } from "../features";
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
-import { toHex } from "../features/base";
 import {
   badgeOptions,
   CHANNEL_PAD,
@@ -85,13 +89,6 @@ const PREVIEW_PRINT = { percent: 75, remaining: 25 };
 export const PREVIEW_OPEN = new Map<string, View>();
 
 let stateSheet: CSSStyleSheet | undefined, plainSheet: CSSStyleSheet | undefined;
-
-interface Badge {
-  icon?: string;
-  text?: string;
-  color: string;
-  label: string;
-}
 
 type Tile = HTMLElement & {
   setConfig(config: Config): void;
@@ -127,7 +124,7 @@ function statesWith(
 }
 
 export class PrusaConnectCard extends LitElement {
-  static override styles = [cardStyles, progressStyles];
+  static override styles = [cardStyles, progressStyles, iconBadgeStyles];
 
   private _config?: Config;
   private _hass?: HomeAssistant;
@@ -546,7 +543,7 @@ export class PrusaConnectCard extends LitElement {
   }
 
   /** What the status badge shows, or undefined: the first of the chosen statuses that applies. */
-  private _statusBadge(): Badge | undefined {
+  private _statusBadge(): IconBadge | undefined {
     const hass = this._hass!,
       c = this._config!;
     const chosen: string[] = Array.isArray(badgeOptions(c).status) ? badgeOptions(c).status : [];
@@ -556,7 +553,7 @@ export class PrusaConnectCard extends LitElement {
         ? device.tools.find((n) => isOn(hass.states[device.roles[`tool_${n}_active`]]))
         : undefined;
     const server = hass.states[device.roles.server];
-    const options: Record<string, Badge | undefined> = {
+    const options: Record<string, IconBadge | undefined> = {
       active_tool:
         active !== undefined
           ? { text: String(active), color: ENABLED, label: `Active tool: ${active}` }
@@ -570,46 +567,29 @@ export class PrusaConnectCard extends LitElement {
   }
 
   /**
-   * What the connection badge shows: Unavailable while the State sensor is,
-   * disconnected while Prusa Connect does not reach the printer, otherwise
-   * connected, in the enabled color.
+   * What the connection badge shows, unless badges.connection hides it:
+   * Unavailable while the State sensor is, disconnected while Prusa Connect
+   * does not reach the printer, otherwise connected, in the enabled color.
    */
-  private _connectionBadge(): Badge | undefined {
+  private _connectionBadge(): IconBadge | undefined {
     const hass = this._hass!,
       c = this._config!;
     const device = deviceOf(hass, c.entity);
     const state = hass.states[device.roles.state];
+    const option = badgeOptions(c).connection;
+    if (option === false) return undefined;
     if (!state || state.state === "unavailable")
       return { icon: "mdi:close-thick", color: "#616161", label: "Unavailable" };
-    if (badgeOptions(c).connection === false) return undefined;
     const connected = hass.states[device.roles.connected];
-    if (!known(connected)) return undefined;
+    if (!known(connected) || !showsConnection(option, isOn(connected))) return undefined;
     return isOn(connected)
       ? { icon: "mdi:link-variant", color: ENABLED, label: "Connected to Prusa Connect" }
       : { icon: "mdi:link-variant-off", color: "#616161", label: "Printer disconnected from Prusa Connect" };
   }
 
-  /** A badge's number in black where white is hard to read on the badge's color. */
-  private _badgeText(badge?: Badge): string | undefined {
-    const color = badge?.text && badge.color ? toHex(this, badge.color) : undefined;
-    return color ? readableOn(color) : undefined;
-  }
-
-  private _badge(kind: string, badge?: Badge): TemplateResult {
-    return html`<span
-      class="badge ${kind} ${badge ? "on" : ""}"
-      role="img"
-      title=${badge?.label ?? ""}
-      aria-label=${badge?.label ?? nothing}
-      style=${styleMap({ background: badge?.color, color: this._badgeText(badge) })}
-      ><ha-state-icon
-        aria-hidden="true"
-        ?hidden=${!badge?.icon}
-        .icon=${badge?.icon}
-        .hass=${this._hass}
-      ></ha-state-icon
-      ><span class="text">${badge?.text ?? ""}</span></span
-    >`;
+  /** What is behind the icon, for the badges' halo: the theme, or the style's dark or light frame. */
+  private _badgeSurface(): BadgeSurface {
+    return this._look ? this._look.tone : "theme";
   }
 
   /**
@@ -693,8 +673,8 @@ export class PrusaConnectCard extends LitElement {
       </div>
       ${this._tile ?? nothing}
       <div class="over">${this._progress.render(edge)}</div>
-      ${this._badge("status", ready ? this._statusBadge() : undefined)}
-      ${this._badge("connection", ready ? this._connectionBadge() : undefined)}
+      ${iconBadge("attention", ready ? this._statusBadge() : undefined, this._badgeSurface())}
+      ${iconBadge("connection", ready ? this._connectionBadge() : undefined, this._badgeSurface())}
     </div>`;
   }
 
@@ -1022,11 +1002,9 @@ export class PrusaConnectCard extends LitElement {
     setTimeout(check, 100);
   }
 
-  // The badges sit on a circle at BADGE_RING of the icon's radius: the
-  // status badge up and to the right, the connection badge down and to the right
+  // The badges sit on a circle at BADGE_RING of the icon's radius (see placeIconBadges)
   private _placeBadges(): void {
-    const badges = [...this.renderRoot.querySelectorAll<HTMLElement>(".badge.on")];
-    if (!badges.length) return;
+    if (!this.renderRoot.querySelector(".icon-badge")) return;
     const icon = this._tile?.shadowRoot?.querySelector("ha-tile-icon");
     if (!icon) {
       if (this._tile && !this._badgeRetry) {
@@ -1038,18 +1016,6 @@ export class PrusaConnectCard extends LitElement {
       }
       return;
     }
-    const frame = this._frame!;
-    const outer = frame.getBoundingClientRect(),
-      box = icon.getBoundingClientRect();
-    if (!box.width) return;
-    const scale = outer.width / frame.offsetWidth || 1;
-    const r = box.width / 2 / scale;
-    const cx = (box.left - outer.left) / scale + r,
-      cy = (box.top - outer.top) / scale + r;
-    const ring = r * BADGE_RING * 0.7071;
-    for (const badge of badges) {
-      badge.style.left = `${cx + ring}px`;
-      badge.style.top = `${badge.classList.contains("status") ? cy - ring : cy + ring}px`;
-    }
+    placeIconBadges(this._frame!, icon, BADGE_RING);
   }
 }

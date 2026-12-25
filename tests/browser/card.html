@@ -28,7 +28,10 @@
 <pre id="report" data-result="running">running</pre>
 <script>
   const tileOf = (card) => card.shadowRoot.querySelector("hui-tile-card");
-  const badge = (card, kind) => card.shadowRoot.querySelector(`.badge.${kind}`);
+  // The icon badges: status is the shared attention corner (top right), connection the bottom right
+  const badge = (card, kind) =>
+    card.shadowRoot.querySelector(`.icon-badge[data-badge="${kind === "status" ? "attention" : kind}"]`);
+  const badgeTitle = (card, kind) => badge(card, kind)?.title ?? "none";
   const door = (card) => card.shadowRoot.getElementById("door");
   // A tap on the title row, as the tile card sends its fire-dom-event action
   // A tap, double tap or hold on the card: the tile card's action for it, which the card set
@@ -669,25 +672,61 @@
     await wait(100);
     check(
       "status badge",
-      badge(xl, "status").classList.contains("on") && badge(xl, "status").textContent.trim() === "2",
-      `the active tool (${badge(xl, "status").textContent.trim()})`,
+      badge(xl, "status")?.textContent.trim() === "2" && badge(xl, "status").classList.contains("text"),
+      `the active tool, its number in a circle (${badge(xl, "status")?.textContent.trim()})`,
     );
     check(
       "connection badge",
-      badge(xl, "connection").classList.contains("on") &&
-        badge(xl, "connection").title === "Connected to Prusa Connect",
-      "connected",
+      badgeTitle(xl, "connection") === "Connected to Prusa Connect" &&
+        badge(xl, "connection").classList.contains("icon"),
+      `connected, an icon without a circle (${badgeTitle(xl, "connection")})`,
     );
     xl.hass = makeHass({ "binary_sensor.garage_xl_connectivity": "off" });
     await wait(50);
     check(
       "connection badge",
-      badge(xl, "connection").title !== "Connected to Prusa Connect",
-      `disconnected (${badge(xl, "connection").title})`,
+      badgeTitle(xl, "connection") === "Printer disconnected from Prusa Connect",
+      `disconnected (${badgeTitle(xl, "connection")})`,
     );
     xl.hass = makeHass({ "sensor.garage_xl_state": "unavailable" });
     await wait(50);
-    check("connection badge", badge(xl, "connection").title === "Unavailable", "unavailable");
+    check("connection badge", badgeTitle(xl, "connection") === "Unavailable", "unavailable");
+
+    // badges.connection: Show only when not connected, and Hide, which never shows
+    const connectionWith = async (option, states) => {
+      const card = addCard(`XL, connection badge ${option}`, {}, { hass: makeHass(states) });
+      card.setConfig({
+        type: "custom:prusa-connect-card",
+        entity: "sensor.garage_xl_state",
+        badges: { connection: option },
+      });
+      await wait(100);
+      return badgeTitle(card, "connection");
+    };
+    let badgeShown = await connectionWith("disconnected", {});
+    check(
+      "connection badge",
+      badgeShown === "none",
+      `Show only when not connected: none while connected (${badgeShown})`,
+    );
+    badgeShown = await connectionWith("disconnected", { "binary_sensor.garage_xl_connectivity": "off" });
+    check(
+      "connection badge",
+      badgeShown === "Printer disconnected from Prusa Connect",
+      `Show only when not connected: badgeShown while disconnected (${badgeShown})`,
+    );
+    badgeShown = await connectionWith("disconnected", { "sensor.garage_xl_state": "unavailable" });
+    check(
+      "connection badge",
+      badgeShown === "Unavailable",
+      `Show only when not connected: Unavailable (${badgeShown})`,
+    );
+    badgeShown = await connectionWith(false, { "sensor.garage_xl_state": "unavailable" });
+    check(
+      "connection badge",
+      badgeShown === "none",
+      `Hide: never badgeShown, also while unavailable (${badgeShown})`,
+    );
 
     // A single-tool printer: the server update in the status badge
     const update = addCard(
@@ -698,14 +737,11 @@
     await wait(100);
     check(
       "status badge",
-      badge(update, "status").title === "Prusa Connect update available",
-      `the server update (${badge(update, "status").title})`,
+      badgeTitle(update, "status") === "Prusa Connect update available" &&
+        badge(update, "status").classList.contains("icon"),
+      `the server update, an icon without a circle (${badgeTitle(update, "status")})`,
     );
-    check(
-      "status badge",
-      badge(core, "status").classList.contains("on") === false,
-      "nothing on a single tool printer without an update",
-    );
+    check("status badge", !badge(core, "status"), "nothing on a single tool printer without an update");
 
     // Styles: the CORE One's door and its status bar
     const styled = addDefaultCard("CORE One, its own style", { features: [{ type: "custom:prusa-print" }] });

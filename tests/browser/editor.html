@@ -70,6 +70,41 @@
     editor.setConfig(fired);
     await wait(50);
 
+    // The connection badge menu: Show, Show only when not connected, Hide (true, disconnected, false)
+    const badgeForm = editor.shadowRoot.getElementById("form");
+    const connection = badgeForm.schema
+      .find((s) => s.name === "badges")
+      ?.schema.find((s) => s.name === "connection");
+    check(
+      "badges",
+      JSON.stringify(connection?.selector.select.options.map((o) => o.label)) ===
+        JSON.stringify(["Show", "Show only when not connected", "Hide"]),
+      `the connection badge's choices (${connection?.selector.select.options.map((o) => o.label)})`,
+    );
+    change(badgeForm, {
+      ...badgeForm.data,
+      badges: { ...badgeForm.data.badges, connection: "disconnected" },
+    });
+    check(
+      "badges",
+      fired?.badges?.connection === "disconnected",
+      `saved as disconnected (${fired?.badges?.connection})`,
+    );
+    change(badgeForm, { ...badgeForm.data, badges: { ...badgeForm.data.badges, connection: "false" } });
+    check(
+      "badges",
+      fired?.badges?.connection === false,
+      `Hide saved as false (${fired?.badges?.connection})`,
+    );
+    change(badgeForm, { ...badgeForm.data, badges: { ...badgeForm.data.badges, connection: "true" } });
+    check(
+      "badges",
+      !("badges" in fired),
+      `Show, the default, is not saved (${JSON.stringify(fired?.badges)})`,
+    );
+    editor.setConfig(fired);
+    await wait(50);
+
     // The style: the family's own, CORE takes the INDX in, Pro HT90 apart
     const style = editor.shadowRoot.getElementById("style");
     const families = style.schema[0].selector.select.options.map((o) => o.value ?? o[0]);
