@@ -1,0 +1,419 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Prusa Connect card: editor</title>
+<style>
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #111;
+    color: #ddd;
+    font:
+      13px Roboto,
+      "Segoe UI",
+      sans-serif;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+</style>
+<script src="stand-ins.js"></script>
+<script src="load.js"></script>
+<script src="checks.js"></script>
+<div id="cards"></div>
+<pre id="report" data-result="running">running</pre>
+<script>
+  const change = (form, value) => form.dispatchEvent(new CustomEvent("value-changed", { detail: { value } }));
+
+  runChecks(async () => {
+    // Home Assistant's form cannot draw without a schema: hass first, as Home Assistant can give it
+    const early = document.createElement("prusa-connect-card-editor");
+    early.hass = makeHass();
+    document.getElementById("cards").append(early);
+    await wait(50);
+    check(
+      "editor",
+      ["printer", "style", "form"].every((id) => Array.isArray(early.shadowRoot.getElementById(id).schema)),
+      "every form has a schema before the configuration comes",
+    );
+
+    let fired;
+    const editor = document.createElement("prusa-connect-card-editor");
+    editor.addEventListener("config-changed", (ev) => (fired = ev.detail.config));
+    editor.hass = makeHass();
+    editor.setConfig({
+      type: "custom:prusa-connect-card",
+      entity: "sensor.office_core_one_state",
+      features: [{ type: "custom:prusa-print" }],
+    });
+    document.getElementById("cards").append(editor);
+    await wait(100);
+    check("editor", fired === undefined, "a configuration with no option at its default is saved as it is");
+
+    // The printer is chosen as a device of the integration
+    const printer = editor.shadowRoot.getElementById("printer");
+    check(
+      "printer",
+      printer.schema[0].selector.device.integration === "prusa_connect" && printer.data.device === "dev_core",
+      "the printer's device",
+    );
+    change(printer, { device: "dev_xl" });
+    check(
+      "printer",
+      fired?.entity === "sensor.garage_xl_state",
+      `choosing a printer chooses its State sensor (${fired?.entity})`,
+    );
+    editor.setConfig(fired);
+    await wait(50);
+
+    // The style: the family's own, CORE takes the INDX in, Pro HT90 apart
+    const style = editor.shadowRoot.getElementById("style");
+    const families = style.schema[0].selector.select.options.map((o) => o.value ?? o[0]);
+    check(
+      "style",
+      families.includes("core") && families.includes("ht90") && !families.some((f) => /indx/i.test(f)),
+      `CORE (with the INDX) and Pro HT90 apart (${families.join()})`,
+    );
+    check("style", style.data.family === "xl", `the XL's own family by default (${style.data.family})`);
+    check(
+      "style",
+      !editor.shadowRoot.getElementById("status-bar").schema.length,
+      "no RGB status bar option without a door",
+    );
+    change(style, { door: "#202020" });
+    check("style", fired.style?.door === "#202020", "a door color is saved in style");
+    editor.setConfig(fired);
+    await wait(50);
+    const statusBar = editor.shadowRoot.getElementById("status-bar");
+    check(
+      "style",
+      statusBar.schema.some((s) => s.name === "status_bar") && statusBar.data.status_bar === true,
+      "with a door: the RGB status bar, on by default",
+    );
+    const styleGroup = [...editor.shadowRoot.getElementById("style-panel").querySelectorAll("ha-form, .row")]
+      .map((e) => e.id)
+      .join();
+    check(
+      "style",
+      styleGroup === "style,row,status-bar",
+      `Style groups its options, Randomize reflections below the door color (${styleGroup})`,
+    );
+    check("style", editor.shadowRoot.getElementById("row").style.display === "", "and Randomize reflections");
+    editor.shadowRoot.getElementById("randomize").click();
+    check("style", Number.isInteger(fired.style?.reflections), "Randomize reflections saves a seed");
+
+    // The card's own options
+    const form = editor.shadowRoot.getElementById("form");
+    const names = form.schema.map((s) => s.name);
+    const viewNames = form.schema.find((s) => s.name === "views")?.schema.map((s) => s.name) ?? [];
+    check(
+      "options",
+      names.join() === "badges,features_options,views" &&
+        viewNames.join() === "card_load,print_start,print_end",
+      `the card's options, in groups (${names.join(", ")}; views: ${viewNames.join(", ")})`,
+    );
+    const groupNames = (name) =>
+      form.schema
+        .find((s) => s.name === name)
+        ?.schema.map((s) => s.name)
+        .join() ?? "";
+    check(
+      "options",
+      groupNames("badges") === "status,connection" &&
+        groupNames("features_options") === "title_row,last_full_width,style,enabled_color",
+      `Badges and Features (${groupNames("badges")}; ${groupNames("features_options")})`,
+    );
+    const statusItem = form.schema.find((s) => s.name === "badges").schema[0];
+    check(
+      "options",
+      statusItem.selector.select.options.map((o) => o.value).join() === "active_tool,server_update" &&
+        form.data.badges.status.join() === "active_tool,server_update",
+      "every status is offered and chosen by default, whatever the printer has",
+    );
+    check(
+      "options",
+      form.data.features_options.title_row === false,
+      "Features in title row is off by default",
+    );
+    change(form, {
+      ...form.data,
+      features_options: { ...form.data.features_options, title_row: true },
+      badges: { ...form.data.badges, connection: false },
+    });
+    check(
+      "options",
+      JSON.stringify(fired.features_options) === '{"title_row":true}' &&
+        JSON.stringify(fired.badges) === '{"connection":false}',
+      `saved in their groups, defaults left out (${JSON.stringify(fired.features_options)}, ${JSON.stringify(fired.badges)})`,
+    );
+    editor.setConfig(fired);
+    await wait(50);
+    // Progress edge: the shared progress bar's fields in their own panel, Home Assistant's color picker (State,
+    // Thresholds, a theme color or any color typed), the thresholds' ranges, and Home Assistant's conditions editor
+    const edgeForm = () => editor.shadowRoot.getElementById("progress");
+    const edgeItems = () => edgeForm().schema;
+    check(
+      "progress edge",
+      !!editor.shadowRoot.querySelector("#progress-panel #progress"),
+      "the progress edge has its own panel",
+    );
+    const itemNames = edgeItems()
+      .map((s) => s.name || s.schema?.map((f) => f.name).join("+"))
+      .join();
+    check(
+      "progress edge",
+      itemNames === "enabled,path,thickness+starts_at+ends_at,direction,ends,color,track,effects,text",
+      `the fields for the top edge (${itemNames})`,
+    );
+    const colorItem = edgeItems().find((s) => s.name === "color");
+    check(
+      "progress edge",
+      colorItem.selector.choose?.choices.Value.selector.ui_color?.include_state === true &&
+        colorItem.selector.choose.choices.Value.selector.ui_color.extra_options?.[0]?.value === "thresholds",
+      "Color is a Value or Entity field: Home Assistant's color picker, with State and Thresholds",
+    );
+    const thicknessItem = edgeItems()
+      .flatMap((s) => s.schema ?? [s])
+      .find((s) => s.name === "thickness");
+    const numeric = thicknessItem.selector.choose?.choices.Entity.selector.entity.include_entities ?? [];
+    check(
+      "progress edge",
+      numeric.length > 0 && numeric.every((id) => Number.isFinite(parseFloat(editor.hass.states[id].state))),
+      `Thickness is a Value or Entity field whose entities all have a number for their state (${numeric.length})`,
+    );
+    check(
+      "progress edge",
+      !edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")),
+      "no ranges unless Thresholds is chosen",
+    );
+    change(edgeForm(), { ...edgeForm().data, color: "thresholds" });
+    editor.setConfig(fired);
+    await wait(50);
+    const ranges = edgeForm().data;
+    check(
+      "progress edge",
+      edgeItems().some((s) => s.type === "grid" && s.schema.some((f) => f.name === "color_1")) &&
+        ranges.split_1 === 20 &&
+        ranges.color_3?.Value === "success",
+      `Thresholds shows the three ranges, the defaults filled in (${ranges.split_1}, ${ranges.split_2}, ${ranges.color_3?.Value})`,
+    );
+    change(edgeForm(), { ...ranges, split_2: 75, color_3: "blue" });
+    check(
+      "progress edge",
+      JSON.stringify(fired.progress_edge) ===
+        JSON.stringify({
+          color: "thresholds",
+          thresholds: [{ below: 20, color: "error" }, { below: 75, color: "warning" }, { color: "blue" }],
+        }),
+      `a changed range saves the thresholds (${JSON.stringify(fired.progress_edge)})`,
+    );
+    editor.setConfig(fired);
+    await wait(50);
+    change(edgeForm(), { ...edgeForm().data, path: "full" });
+    editor.setConfig(fired);
+    await wait(50);
+    check(
+      "progress edge",
+      edgeItems().some((s) => s.name === "start_at") &&
+        !edgeItems().some((s) => s.schema?.some((f) => f.name === "starts_at")) &&
+        /Full border/.test(edgeItems().find((s) => s.name === "path").helper),
+      "the full border offers Start at, without Starts at and Ends at, with help for the path chosen",
+    );
+    const conditions = editor.shadowRoot.getElementById("visibility");
+    check(
+      "progress edge",
+      JSON.stringify(conditions?.conditions) ===
+        JSON.stringify([{ condition: "state", entity: fired.entity, state: ["printing", "paused"] }]),
+      `Visibility is Home Assistant's conditions editor, with the default conditions (${JSON.stringify(conditions?.conditions)})`,
+    );
+    const shownList = conditions.conditions;
+    const shownForms = [...editor.shadowRoot.querySelectorAll("ha-form")].map((form) => [form, form.schema]);
+    editor.hass = makeHass();
+    await wait(50);
+    check(
+      "progress edge",
+      conditions.conditions === shownList,
+      "the same conditions list after a Home Assistant update, so the conditions editor does not check them again",
+    );
+    check(
+      "editor",
+      shownForms.every(([form, schema]) => form.schema === schema),
+      "every form keeps the same schema after a Home Assistant update, so ha-form does not rebuild its fields",
+    );
+    conditions.dispatchEvent(
+      new CustomEvent("value-changed", { detail: { value: [] }, bubbles: true, composed: true }),
+    );
+    check(
+      "progress edge",
+      JSON.stringify(fired.progress_edge?.visibility) === "[]",
+      "no conditions saves an empty visibility: the edge always shows",
+    );
+    editor.setConfig({
+      ...fired,
+      progress_edge: { ...fired.progress_edge, path: undefined, visibility: undefined },
+    });
+    await wait(50);
+    const loadItem = form.schema.find((s) => s.name === "views").schema[0];
+    check(
+      "options",
+      /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper),
+      "help for the option chosen only",
+    );
+
+    // The tile card's own editor, without what the card decides
+    await wait(100);
+    const tile =
+      editor.shadowRoot.querySelector("prusa-connect-tile-card-editor") ??
+      editor.shadowRoot.querySelector("hui-tile-card-editor");
+    check("tile editor", !!tile, "the tile card's own editor is inside");
+    check(
+      "tile editor",
+      tile && !/"name":"icon"|"name":"show_entity_picture"|"name":"entity"/.test(tile.schemaNames),
+      "without the entity, icon and picture options",
+    );
+    check("tile editor", tile?.config && !("style" in tile.config), "it gets only the tile card's options");
+
+    // The card's gesture menus in Interactions: Tap behavior and Double tap behavior shown, the others under Add
+    // interaction as the tile card has them; Home Assistant's picker for a gesture only below Home Assistant action
+    const interactions = () => tile._schema().find((s) => s.name === "interactions").schema;
+    const namesIn = () =>
+      interactions().flatMap((s) =>
+        s.type === "optional_actions"
+          ? [`add:${s.schema.map((a) => a.name).join("+")}`]
+          : s.name
+            ? [s.name]
+            : [],
+      );
+    check(
+      "interactions",
+      namesIn().join() ===
+        "prusa_tap_action,prusa_double_tap_action,add:icon_tap_action+hold_action+icon_hold_action+icon_double_tap_action",
+      `the card's menus in Interactions (${namesIn().join()})`,
+    );
+    const tapItem = interactions().find((s) => s.name === "prusa_tap_action");
+    check(
+      "interactions",
+      tile._computeLabelCallback(tapItem) === "Tap behavior" &&
+        /compact view/.test(tile._computeHelperCallback(tapItem)) &&
+        tapItem.required === true,
+      "labeled Tap behavior, with help for the choice, and no clear button (required)",
+    );
+    const holdItem = interactions()
+      .find((s) => s.type === "optional_actions")
+      .schema.find((s) => s.name === "hold_action");
+    check(
+      "interactions",
+      tile._computeLabelCallback(holdItem) === "Hold behavior" &&
+        holdItem.schema.map((s) => s.name).join() === "prusa_hold_action,hold_action" &&
+        tile._computeLabelCallback(holdItem.schema[1]) === "Home Assistant hold action",
+      `under Add interaction, Hold behavior: its menu, and Home Assistant's picker under Home Assistant action (${holdItem.schema.map((s) => s.name)})`,
+    );
+    check(
+      "interactions",
+      tile.config.prusa_tap_action === "compact" &&
+        tile.config.prusa_double_tap_action === "expanded" &&
+        tile.config.prusa_hold_action === "action" &&
+        !("tap_action" in tile.config) &&
+        !("hold_action" in tile.config),
+      "the menus show the card's defaults; the tile card's check sees only its own options",
+    );
+    check(
+      "interactions",
+      !editor.shadowRoot
+        .getElementById("form")
+        .schema.find((s) => s.name === "views")
+        .schema.some((s) => /prusa_/.test(s.name)),
+      "and the Prusa section has no gesture menus",
+    );
+    tile.change({
+      prusa_tap_action: "action",
+      tap_action: { action: "navigate", navigation_path: "/printer" },
+    });
+    await wait(50);
+    check(
+      "interactions",
+      fired.tap_action?.navigation_path === "/printer" &&
+        !("double_tap_action" in fired) &&
+        !Object.keys(fired).some((k) => k.startsWith("prusa_")),
+      `Home Assistant action saves the tile card's action as it is, defaults left out (${JSON.stringify(fired.tap_action)})`,
+    );
+    check(
+      "interactions",
+      namesIn().slice(0, 2).join() === "prusa_tap_action,tap_action",
+      `with Home Assistant's picker below (${namesIn().join()})`,
+    );
+    tile.change({ prusa_tap_action: "action", tap_action: undefined });
+    await wait(50);
+    check(
+      "interactions",
+      fired.tap_action?.action === "more-info",
+      `Home Assistant action with its default saves that default, not the card's (${JSON.stringify(fired.tap_action)})`,
+    );
+    tile.change({ prusa_hold_action: "cycle" });
+    await wait(50);
+    check(
+      "interactions",
+      fired.hold_action?.action === "view-cycle",
+      `a menu set to one of the card's views saves it as the gesture's action (${JSON.stringify(fired.hold_action)})`,
+    );
+    check(
+      "interactions",
+      "hold_action" in tile.config && tile.config.prusa_hold_action === "cycle",
+      "and the gesture stays shown under Add interaction",
+    );
+    editor.setConfig({ ...fired, tap_action: undefined, hold_action: undefined });
+    await wait(50);
+
+    // A feature changed in the card's YAML while its editor is open: the
+    // editor Home Assistant reopens with its old copy takes the latest
+    const before = {
+      type: "custom:prusa-history",
+      entities: ["sensor.office_core_one_state", "camera.office_core_one_camera_chamber"],
+    };
+    const after = { type: "custom:prusa-history", entities: ["sensor.office_core_one_state"] };
+    editor.setConfig({ ...fired, features: [before] });
+    editor.setConfig({ ...fired, features: [after] });
+    const featureEditor = document.createElement("prusa-feature-editor");
+    let featureFired;
+    featureEditor.addEventListener("config-changed", (ev) => (featureFired = ev.detail.config));
+    featureEditor.hass = makeHass();
+    featureEditor.context = { entity_id: "sensor.office_core_one_state" };
+    document.getElementById("cards").append(featureEditor);
+    featureEditor.setConfig(before);
+    await wait(100);
+    check(
+      "feature editor",
+      JSON.stringify(featureFired) === JSON.stringify(after),
+      `a change in the card's YAML reaches an open feature's editor (${JSON.stringify(featureFired)})`,
+    );
+    featureFired = undefined;
+    featureEditor.setConfig(after);
+    await wait(50);
+    check("feature editor", featureFired === undefined, "and nothing more once it is current");
+    // The compact view's switches are saved as views.compact, each left out when off
+    const featureForm = featureEditor.shadowRoot.querySelector("ha-form");
+    change(featureForm, { ...featureForm.data, compact_print_start: true, compact_print_end: false });
+    check(
+      "feature editor",
+      JSON.stringify(featureFired?.views) === JSON.stringify({ compact: { print_start: true } }) &&
+        !("compact_print_start" in featureFired),
+      `Show when a print starts saves views.compact.print_start (${JSON.stringify(featureFired)})`,
+    );
+    change(featureForm, { ...featureForm.data, compact_print_start: false });
+    check(
+      "feature editor",
+      !("views" in featureFired),
+      `turned off, nothing is saved (${JSON.stringify(featureFired)})`,
+    );
+
+    // Every option the card adds is checked by setConfig
+    let error;
+    try {
+      document
+        .createElement("prusa-connect-card")
+        .setConfig({ entity: "sensor.office_core_one_state", style: "core" });
+    } catch (err) {
+      error = err.message;
+    }
+    check("options", /style must be a set of options/.test(error ?? ""), "style is a set of options");
+  });
+</script>

@@ -1,0 +1,1043 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Prusa Connect card: tile features</title>
+<style>
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #111;
+    color: #ddd;
+    font:
+      13px Roboto,
+      "Segoe UI",
+      sans-serif;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+</style>
+<script src="stand-ins.js"></script>
+<script src="load.js"></script>
+<script src="checks.js"></script>
+<div id="cards"></div>
+<pre id="report" data-result="running">running</pre>
+<script>
+  const keysOf = (el) => [...el.shadowRoot.querySelectorAll("[data-key]")].map((k) => k.dataset.key);
+  const keyNamed = (el, key) => el.shadowRoot.querySelector(`[data-key="${key}"]`);
+  const lastCall = (hass) => hass.calls[hass.calls.length - 1];
+  const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  runChecks(async () => {
+    // Every feature is registered for Home Assistant's feature picker
+    const types = window.customCardFeatures.map((f) => f.type);
+    check(
+      "registration",
+      [
+        "prusa-print",
+        "prusa-temperatures",
+        "prusa-history",
+        "prusa-nozzles",
+        "prusa-movement",
+        "prusa-lights",
+        "prusa-utilities",
+        "prusa-cameras",
+      ].every((t) => types.includes(t)),
+      `the features are in the picker (${types.join(", ")})`,
+    );
+
+    // Print: printing
+    let hass = makeHass();
+    let print = addFeature({ type: "custom:prusa-print" }, { hass });
+    await wait(50);
+    check(
+      "print, printing",
+      equal(keysOf(print).slice(0, 2), ["pause", "stop"]),
+      `Pause print and Stop print first (${keysOf(print).join()})`,
+    );
+    keyNamed(print, "pause").click();
+    await wait(20);
+    check(
+      "print, printing",
+      equal(lastCall(hass), {
+        domain: "button",
+        service: "press",
+        data: { entity_id: "button.office_core_one_pause_print" },
+      }),
+      `Pause print presses the pause button (${JSON.stringify(lastCall(hass))})`,
+    );
+    keyNamed(print, "stop").click();
+    await wait(20);
+    check(
+      "print, printing",
+      window.confirming?.title === "Stop the print?" && window.confirming.dismiss_text === "Keep it",
+      "Stop print asks first",
+    );
+    window.confirming?.answer(true);
+    check(
+      "print, printing",
+      lastCall(hass).data.entity_id === "button.office_core_one_stop_print",
+      "and stops when confirmed",
+    );
+
+    // Print: paused (the XL)
+    hass = makeHass();
+    print = addFeature({ type: "custom:prusa-print" }, { hass, entityId: "sensor.garage_xl_state" });
+    await wait(50);
+    check(
+      "print, paused",
+      keysOf(print)[0] === "resume",
+      `Resume print while paused (${keysOf(print).join()})`,
+    );
+
+    // Print: a value that is not known shows only its icon, never "unknown"
+    const idlePrint = addFeature(
+      { type: "custom:prusa-print", controls: ["time_remaining"] },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(50);
+    const remaining = keyNamed(idlePrint, "time_remaining");
+    check(
+      "print, idle",
+      !!remaining.querySelector("ha-state-icon") && !/unknown/i.test(remaining.textContent),
+      `only the icon while unknown (${remaining.textContent.trim()})`,
+    );
+
+    // Print: idle (the MK4S), the keys cannot be used
+    print = addFeature(
+      { type: "custom:prusa-print", controls: ["pause_resume", "stop"] },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(50);
+    check(
+      "print, idle",
+      [...print.shadowRoot.querySelectorAll("[data-key]")].every((k) => k.disabled),
+      "Pause print and Stop print cannot be used while idle",
+    );
+
+    // Temperatures: the CORE One as the integration offers it now
+    hass = makeHass();
+    let temps = addFeature({ type: "custom:prusa-temperatures" }, { hass });
+    await wait(50);
+    const tempKeys = keysOf(temps);
+    check(
+      "temperatures",
+      !tempKeys.some((k) => k.startsWith("chamber")),
+      `no chamber controls until the integration offers them (${tempKeys.join()})`,
+    );
+    check(
+      "temperatures",
+      tempKeys.some((k) => k.startsWith("tool_1_nozzle")) && tempKeys.some((k) => k.startsWith("bed")),
+      "the nozzle and the bed",
+    );
+
+    // A heater and its target: the temperature sensor's icon, the reading over the target
+    const nozzle = keyNamed(temps, "tool_1_nozzle_temperature_and_target");
+    const pairIcon = nozzle?.querySelector("ha-state-icon");
+    check(
+      "temperatures",
+      pairIcon?.stateObj?.entity_id === "sensor.office_core_one_tool_1_nozzle_temperature",
+      `the temperature sensor's icon (${pairIcon?.stateObj?.entity_id})`,
+    );
+    check(
+      "temperatures",
+      nozzle?.querySelector(".now").textContent === "259.8" && nozzle.querySelector("input").value === "260",
+      `the reading over the target (${nozzle?.querySelector(".now").textContent} / ${nozzle?.querySelector("input").value})`,
+    );
+    const row = temps.shadowRoot.querySelector(".row.wraps");
+    const tops = () => [...row.children].map((el) => Math.round(el.getBoundingClientRect().top));
+    const perRow = () =>
+      Object.values(tops().reduce((rows, top) => ({ ...rows, [top]: (rows[top] ?? 0) + 1 }), {}));
+    const ends = () => {
+      const r = row.getBoundingClientRect();
+      return [...row.children].every((el) => el.getBoundingClientRect().right <= r.right + 0.5);
+    };
+    const filled = () => {
+      const r = row.getBoundingClientRect();
+      const last = [...row.children].pop().getBoundingClientRect();
+      return Math.abs(last.right - r.right) < 1;
+    };
+    check(
+      "temperatures",
+      row.style.getPropertyValue("--columns") !== "" &&
+        Math.max(...perRow()) - Math.min(...perRow()) <= 1 &&
+        filled() &&
+        ends(),
+      `cells spread evenly over the rows, the last row filled (${perRow().join(" + ")})`,
+    );
+    row.style.width = "170px";
+    await wait(20);
+    check(
+      "temperatures",
+      perRow()[0] === 2 && filled(),
+      `two in a half-width column (${perRow().join(" + ")})`,
+    );
+    row.style.width = "";
+
+    // Hold: the heater off, and a second hold back to its target
+    const holdOn = (el) => {
+      el.dispatchEvent(
+        new PointerEvent("pointerdown", { button: 0, clientX: 10, clientY: 10, pointerId: 1, bubbles: true }),
+      );
+    };
+    holdOn(nozzle);
+    await wait(650);
+    nozzle.dispatchEvent(
+      new PointerEvent("pointerup", { button: 0, clientX: 10, clientY: 10, pointerId: 1, bubbles: true }),
+    );
+    check(
+      "temperatures, hold",
+      equal(lastCall(hass), {
+        domain: "number",
+        service: "set_value",
+        data: { entity_id: "number.office_core_one_tool_1_nozzle_target_temperature", value: 0 },
+      }),
+      `a hold turns the heater off (${JSON.stringify(lastCall(hass))})`,
+    );
+    const offHass = makeHass({ "number.office_core_one_tool_1_nozzle_target_temperature": "0" });
+    temps.hass = offHass;
+    await wait(50);
+    const offNozzle = keyNamed(temps, "tool_1_nozzle_temperature_and_target");
+    check(
+      "temperatures, hold",
+      offNozzle.querySelector("input").value === "" && offNozzle.querySelector("input").placeholder === "Off",
+      "Off shows under the reading",
+    );
+    holdOn(offNozzle);
+    await wait(650);
+    const back = lastCall(offHass);
+    check(
+      "temperatures, hold",
+      back?.data.value === 260,
+      `a second hold returns it to its target (${JSON.stringify(back)})`,
+    );
+
+    // Slide: a heater that is off starts from its reading; while it slides, the target alone
+    await wait(100);
+    const offAgain = makeHass({ "number.office_core_one_tool_1_nozzle_target_temperature": "0" });
+    temps.hass = offAgain;
+    await wait(50);
+    const sliding = keyNamed(temps, "tool_1_nozzle_temperature_and_target");
+    const press = (type, x) =>
+      sliding.dispatchEvent(
+        new PointerEvent(type, { button: 0, clientX: x, clientY: 10, pointerId: 1, bubbles: true }),
+      );
+    press("pointerdown", 10);
+    for (const x of [20, 30, 40]) {
+      press("pointermove", x);
+      await wait(20);
+    }
+    const slidValue = Number(sliding.querySelector("input").value);
+    const two = sliding.querySelector(".two");
+    check(
+      "temperatures, slide",
+      slidValue > 250,
+      `an Off heater slides from its reading, not from 0 (${slidValue})`,
+    );
+    check(
+      "temperatures, slide",
+      two.classList.contains("sliding") &&
+        getComputedStyle(sliding.querySelector(".heat")).display === "none",
+      "while it slides, the target alone",
+    );
+    press("pointerup", 40);
+    await wait(50);
+
+    // Temperatures: a future CORE One with the chamber and its fan
+    hass = makeHass();
+    temps = addFeature(
+      { type: "custom:prusa-temperatures" },
+      { hass, entityId: "sensor.future_core_one_state" },
+    );
+    await wait(50);
+    const futureKeys = keysOf(temps);
+    check(
+      "temperatures, future",
+      futureKeys.some((k) => k.startsWith("chamber_temperature")),
+      `the chamber once offered (${futureKeys.join()})`,
+    );
+    check(
+      "temperatures, future",
+      futureKeys.some((k) => k.startsWith("chamber_fan")),
+      "and the chamber fan",
+    );
+
+    // Nozzles: one row per tool on the XL
+    const nozzles = addFeature({ type: "custom:prusa-nozzles" }, { entityId: "sensor.garage_xl_state" });
+    await wait(50);
+    const rows = nozzles.shadowRoot.querySelectorAll(".row");
+    check("nozzles", rows.length === 5, `one row per tool (${rows.length})`);
+
+    // Movement: X, Y and Z while idle, only Z while printing (only_z_while_printing)
+    const movement = addFeature(
+      { type: "custom:prusa-movement" },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(50);
+    check(
+      "movement, idle",
+      ["axis_x", "axis_y", "axis_z"].every((k) => keysOf(movement).includes(k)),
+      `X, Y and Z (${keysOf(movement).join()})`,
+    );
+    const printing = addFeature({ type: "custom:prusa-movement" }, {});
+    await wait(50);
+    check(
+      "movement, printing",
+      equal(
+        keysOf(printing).filter((k) => k.startsWith("axis")),
+        ["axis_z"],
+      ),
+      `only Z while printing (${keysOf(printing).join()})`,
+    );
+
+    // History: Home Assistant's history graph card of the heaters
+    const history = addFeature({ type: "custom:prusa-history" }, {});
+    await wait(100);
+    const graphConfig = window.cardHelperCalls.find((c) => c.type === "history-graph");
+    check(
+      "history",
+      !!graphConfig &&
+        graphConfig.entities.some((e) => e.entity === "sensor.office_core_one_tool_1_nozzle_temperature"),
+      `the history graph card, with the nozzle (${JSON.stringify(graphConfig)})`,
+    );
+    check(
+      "history",
+      graphConfig.entities[1].color === "#fd5000" && graphConfig.entities[2].color === "#873109",
+      `each heater's color, its target dimmed (${graphConfig.entities.map((e) => e.color)})`,
+    );
+    check(
+      "history",
+      graphConfig.grid_options?.rows > 0 && graphConfig.expand_legend === undefined,
+      "the chart fills the feature; Home Assistant fits the legend",
+    );
+    const graphCard = history.shadowRoot.querySelector("hui-history-graph-card");
+    check(
+      "history",
+      getComputedStyle(graphCard).display === "block" &&
+        graphCard.getBoundingClientRect().height ===
+          history.shadowRoot.querySelector(".graph").getBoundingClientRect().height,
+      `the card fills the feature (${getComputedStyle(graphCard).display}, ${graphCard.getBoundingClientRect().height}px)`,
+    );
+    check(
+      "history",
+      graphConfig.entities
+        .slice(1)
+        .map((e) => e.name)
+        .join() === "Nozzle,Nozzle target,Bed,Bed target",
+      `short names in the legend (${graphConfig.entities.map((e) => e.name)})`,
+    );
+    check(
+      "history, entities",
+      graphConfig.entities[0].entity === "sensor.office_core_one_state",
+      `the printer's state as a timeline bar by default, on top (${graphConfig.entities[0].entity})`,
+    );
+    check(
+      "history, entities",
+      history.shadowRoot.querySelector(".graph").getBoundingClientRect().height > 240,
+      "the feature taller by its bar, so the graph keeps its height",
+    );
+    const timed = addFeature(
+      {
+        type: "custom:prusa-history",
+        entities: [
+          "sensor.garage_xl_state",
+          "sensor.office_core_one_tool_1_nozzle_temperature",
+          "sensor.office_core_one_state",
+        ],
+      },
+      {},
+    );
+    await wait(100);
+    const timedGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
+    check(
+      "history, entities",
+      timedGraph.entities.map((e) => e.entity).join() ===
+        "sensor.garage_xl_state,sensor.office_core_one_tool_1_nozzle_temperature,sensor.office_core_one_state" &&
+        timedGraph.entities[1].name === "Nozzle" &&
+        timedGraph.entities[1].color === "#fd5000",
+      `any entities, in the order given, a heater named and colored (${JSON.stringify(timedGraph.entities)})`,
+    );
+    const legacy = addFeature({ type: "custom:prusa-history", entities: ["bed_temperature"] }, {});
+    await wait(100);
+    const legacyGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
+    check(
+      "history, entities",
+      legacyGraph.entities.map((e) => e.entity).join() === "sensor.office_core_one_bed_temperature" &&
+        legacy.shadowRoot.querySelector(".graph").getBoundingClientRect().height === 312,
+      `a heater's short id still works; no bars, five rows high and no more (${legacyGraph.entities.map((e) => e.entity)})`,
+    );
+    const historyEditor = customElements
+      .get("prusa-history")
+      .editor(makeHass(), "sensor.office_core_one_state");
+    const shownList = historyEditor.data({}).entities;
+    check(
+      "history, entities",
+      historyEditor.schema[0].selector.select?.options.every(
+        (o) =>
+          o.value.startsWith("sensor.office_core_one") ||
+          o.value.includes("office_core_one") ||
+          !o.value.includes("."),
+      ) &&
+        historyEditor.schema[0].selector.select.options.some(
+          (o) => o.value === "sensor.office_core_one_state",
+        ) &&
+        !/first on top/.test(historyEditor.schema[0].helper) &&
+        shownList[0] === "sensor.office_core_one_state" &&
+        shownList.includes("number.office_core_one_bed_target_temperature"),
+      `the editor lists every entity shown, and offers only the printer's (${shownList})`,
+    );
+    const xlHistory = addFeature({ type: "custom:prusa-history" }, { entityId: "sensor.garage_xl_state" });
+    await wait(100);
+    const xlGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
+    check(
+      "history",
+      xlGraph.entities[1].name === "Nozzle 1" && xlGraph.entities[2].name === "Nozzle 1 target",
+      `each tool by number on the XL (${xlGraph.entities.slice(1, 3).map((e) => e.name)})`,
+    );
+
+    // Utilities and lights: nothing until the integration offers them
+    const utilities = addFeature({ type: "custom:prusa-utilities" }, {});
+    await wait(50);
+    check("utilities", keysOf(utilities).length === 0, `nothing until offered (${keysOf(utilities).join()})`);
+    const futureUtilities = addFeature(
+      { type: "custom:prusa-utilities" },
+      { entityId: "sensor.future_core_one_state" },
+    );
+    await wait(50);
+    check(
+      "utilities, future",
+      keysOf(futureUtilities).length > 0,
+      `shown once offered (${keysOf(futureUtilities).join()})`,
+    );
+
+    // Cameras: the printer's camera
+    const cameras = addFeature({ type: "custom:prusa-cameras" }, {});
+    await wait(200);
+    check(
+      "cameras",
+      !!cameras.shadowRoot.querySelector("hui-image") ||
+        window.cardHelperCalls.some((c) => c.type === "picture-entity"),
+      "Home Assistant's picture of the camera",
+    );
+
+    // Cameras: another integration's camera in place of the printer's (the MK4S has none)
+    const other = addFeature(
+      { type: "custom:prusa-cameras", cameras: ["camera.makerspace"] },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(200);
+    const otherImage = other.shadowRoot.querySelector("hui-image");
+    check(
+      "cameras, another camera",
+      otherImage?.cameraImage === "camera.makerspace",
+      `shows the camera chosen (${otherImage?.cameraImage})`,
+    );
+
+    // Tap behavior: Home Assistant's more info by default, or the action set, for the camera shown
+    let opened;
+    document.addEventListener("hass-more-info", (ev) => (opened = ev.detail.entityId), { once: true });
+    other.shadowRoot.querySelector(".shot").click();
+    await wait(20);
+    check(
+      "cameras, tap",
+      opened === "camera.makerspace",
+      `a tap opens the camera's more info by default (${opened})`,
+    );
+    const linked = addFeature(
+      {
+        type: "custom:prusa-cameras",
+        cameras: ["camera.makerspace"],
+        tap_action: { action: "url", url_path: "https://example.com/printers/1/cameras" },
+      },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(200);
+    const before = window.actions.length;
+    linked.shadowRoot.querySelector(".shot").click();
+    await wait(20);
+    const done = window.actions[before];
+    check(
+      "cameras, tap",
+      done?.config.tap_action.action === "url" &&
+        done.config.entity === "camera.makerspace" &&
+        done.action === "tap",
+      `a Tap behavior set is done through Home Assistant's action handling (${JSON.stringify(done?.config)})`,
+    );
+    const tapForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
+    check(
+      "cameras, tap",
+      tapForm.schema.some(
+        (f) => f.name === "tap_action" && f.selector.ui_action?.default_action === "more-info",
+      ),
+      "Tap behavior uses Home Assistant's action selector, more info by default",
+    );
+
+    // Custom, in the Crop selector: two opposite corners tapped make a crop, kept until something else is chosen
+    const menuIn = (feature) => keyNamed(feature, "crop")?.querySelector("ha-control-select-menu");
+    const cropping = addFeature({ type: "custom:prusa-cameras", controls: ["crop"] }, {});
+    await wait(200);
+    check(
+      "crop",
+      menuIn(cropping)
+        ?.options.map((o) => o.label)
+        .join() === "Uncropped,Custom" && !menuIn(cropping).disabled,
+      `Crop offers Custom, even with no presets (${menuIn(cropping)?.options.map((o) => o.label)})`,
+    );
+    check(
+      "crop",
+      !keyNamed(cropping, "custom_crop") &&
+        !customElements
+          .get("prusa-cameras")
+          .offered()
+          .some((o) => o.value === "custom_crop"),
+      "there is no separate Custom crop button",
+    );
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    const hint = () => cropping.shadowRoot.querySelector(".hint").textContent;
+    check(
+      "crop",
+      /Tap two opposite corners/.test(hint()) && menuIn(cropping).value === "custom",
+      `Custom asks for two opposite corners (${hint()})`,
+    );
+    const shot = cropping.shadowRoot.querySelector(".shot");
+    const box = cropping.shadowRoot.querySelector(".view").getBoundingClientRect();
+    const tapAt = (u, v) =>
+      shot.dispatchEvent(
+        new MouseEvent("click", {
+          clientX: box.left + u * box.width,
+          clientY: box.top + v * box.height,
+          bubbles: true,
+        }),
+      );
+    tapAt(0.25, 0.75);
+    await wait(50);
+    check(
+      "crop",
+      cropping.shadowRoot.querySelectorAll(".mark").length === 1 && /opposite corner/.test(hint()),
+      `the first corner shows as it is tapped (${hint()})`,
+    );
+    tapAt(0.75, 0.25);
+    await wait(50);
+    const zoomed = () => cropping.shadowRoot.querySelector("hui-image").style.transform;
+    const doubled = () => Math.abs(parseFloat(zoomed().match(/scale\(([\d.]+)\)/)?.[1] ?? "0") - 2) < 0.05;
+    check(
+      "crop",
+      hint() === "" && doubled() && menuIn(cropping).value === "custom",
+      `the second corner shows the crop, with no prompt (${zoomed()})`,
+    );
+    cropping.hass = makeHass();
+    await wait(50);
+    check("crop", hint() === "" && doubled(), "and it stays through updates");
+    menuIn(cropping).choose("uncropped");
+    await wait(50);
+    const image = cropping.shadowRoot.querySelector("hui-image");
+    check(
+      "crop",
+      image.style.transform === "" && menuIn(cropping).value === "uncropped",
+      `Uncropped: the whole picture (${image.style.transform})`,
+    );
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    check(
+      "crop",
+      hint() === "" && doubled() && menuIn(cropping).value === "custom",
+      `Custom again: the custom crop already marked shows, not asked for again (${zoomed()})`,
+    );
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    check(
+      "crop",
+      /Tap two opposite corners/.test(hint()) && image.style.transform === "",
+      `Custom chosen while in use: a new crop is marked, on the whole picture (${image.style.transform})`,
+    );
+    menuIn(cropping).choose("uncropped");
+    await wait(50);
+    check(
+      "crop",
+      hint() === "" && image.style.transform === "",
+      "choosing something else while marking goes back to it",
+    );
+    menuIn(cropping).choose("custom");
+    await wait(50);
+    check("crop", hint() === "" && doubled(), "and the custom crop marked before is kept");
+    const keptHere = JSON.parse(
+      localStorage.getItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber") ?? "{}",
+    );
+    check(
+      "crop",
+      keptHere.custom === true && keptHere.crop?.w > 0.4,
+      `the custom crop, and Custom chosen, are kept in the browser (${JSON.stringify(keptHere)})`,
+    );
+    menuIn(cropping).choose("uncropped");
+    await wait(50);
+    const keptOff = JSON.parse(
+      localStorage.getItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber") ?? "{}",
+    );
+    check(
+      "crop",
+      keptOff.custom === false && keptOff.chosen === "uncropped" && keptOff.crop?.w > 0.4,
+      `and so is the preset chosen, with the custom crop kept for later (${JSON.stringify(keptOff)})`,
+    );
+    // A page reloaded: a camera's crop kept in the browser shows again
+    localStorage.setItem(
+      "prusa-connect-card:crop:camera.garage_xl_camera_top",
+      JSON.stringify({ crop: { x: 0.25, y: 0.25, w: 0.5, h: 0.5 }, custom: true }),
+    );
+    const reloaded = addFeature(
+      { type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.garage_xl_camera_top"] },
+      {},
+    );
+    await wait(200);
+    const reloadedZoom = reloaded.shadowRoot.querySelector("hui-image")?.style.transform ?? "";
+    check(
+      "crop",
+      menuIn(reloaded)?.value === "custom" &&
+        Math.abs(parseFloat(reloadedZoom.match(/scale\(([\d.]+)\)/)?.[1] ?? "0") - 2) < 0.05,
+      `after a page reload, the custom crop kept shows again (${menuIn(reloaded)?.value}, ${reloadedZoom})`,
+    );
+    localStorage.removeItem("prusa-connect-card:crop:camera.garage_xl_camera_top");
+    localStorage.removeItem("prusa-connect-card:crop:camera.office_core_one_camera_chamber");
+
+    // Keep camera aspect ratio: on, the box keeps the camera's shape; off, it takes the crop's (square to 21:9)
+    const shaped = addFeature(
+      {
+        type: "custom:prusa-cameras",
+        controls: ["crop"],
+        cameras: ["camera.makerspace"],
+        keep_aspect_ratio: false,
+      },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(200);
+    const shapeOf = (feature) => {
+      const r = feature.shadowRoot.querySelector(".view").getBoundingClientRect();
+      return r.width / r.height;
+    };
+    check(
+      "crop shape",
+      Math.abs(shapeOf(shaped) - 4 / 3) < 0.02,
+      `uncropped, the camera's own shape (${shapeOf(shaped)})`,
+    );
+    menuIn(shaped).choose("custom");
+    await wait(50);
+    const shapedBox = shaped.shadowRoot.querySelector(".view").getBoundingClientRect();
+    const tapShaped = (u, v) =>
+      shaped.shadowRoot.querySelector(".shot").dispatchEvent(
+        new MouseEvent("click", {
+          clientX: shapedBox.left + u * shapedBox.width,
+          clientY: shapedBox.top + v * shapedBox.height,
+          bubbles: true,
+        }),
+      );
+    tapShaped(0.1, 0.4);
+    tapShaped(0.9, 0.6);
+    await wait(50);
+    const shapedZoom = shaped.shadowRoot.querySelector("hui-image").style.transform;
+    check(
+      "crop shape",
+      Math.abs(shapeOf(shaped) - 21 / 9) < 0.03 &&
+        Math.abs(parseFloat(shapedZoom.match(/scale\(([\d.]+)\)/)?.[1]) - 1.25) < 0.02,
+      `off: a wide crop makes the box as wide as 21:9 at most, and fills it (${shapeOf(shaped)}, ${shapedZoom})`,
+    );
+    menuIn(shaped).choose("uncropped");
+    await wait(50);
+    check(
+      "crop shape",
+      Math.abs(shapeOf(shaped) - 4 / 3) < 0.02,
+      `back to the camera's shape when uncropped (${shapeOf(shaped)})`,
+    );
+    const kept = addFeature(
+      { type: "custom:prusa-cameras", controls: ["crop"], cameras: ["camera.makerspace"] },
+      { entityId: "sensor.workshop_mk4s_state" },
+    );
+    await wait(200);
+    menuIn(kept).choose("custom");
+    await wait(50);
+    check(
+      "crop shape",
+      Math.abs(shapeOf(kept) - 4 / 3) < 0.02 &&
+        customElements
+          .get("prusa-cameras")
+          .editor(makeHass(), "sensor.office_core_one_state")
+          .data({ type: "custom:prusa-cameras" }).keep_aspect_ratio === true,
+      `on by default: the custom crop marked before shows in the camera's shape (${shapeOf(kept)})`,
+    );
+    menuIn(kept).choose("uncropped");
+    await wait(50);
+
+    // Crop presets: the Crop key is Home Assistant's select menu, as the xTool card's (Uncropped, Bed once calibrated, those made in the editor)
+    const camera = "camera.office_core_one_camera_chamber";
+    const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim();
+    const menuOf = menuIn;
+    // A CORE One: the bed moves in Z. Top at Z 0, Bottom at Z 200; Z is 100 now
+    const zAt = (z) => makeHass({ "sensor.office_core_one_z_position": String(z) });
+    const scaleOf = (feature) =>
+      parseFloat(
+        feature.shadowRoot.querySelector("hui-image").style.transform.match(/scale\(([\d.]+)\)/)?.[1] ?? "1",
+      );
+    const presetting = addFeature(
+      {
+        type: "custom:prusa-cameras",
+        controls: ["crop"],
+        crops: [
+          {
+            camera,
+            top: { left: 30, top: 20, width: 40, height: 30, z: 0 },
+            bottom: { left: 35, top: 40, width: 30, height: 30, z: 200 },
+            presets: [{ name: "Left half", left: 0, top: 0, width: 50, height: 100 }],
+          },
+        ],
+      },
+      { hass: zAt(100) },
+    );
+    await wait(100);
+    const cropKey = () => menuOf(presetting);
+    const cropOptions = cropKey().options.map((o) => o.label);
+    check(
+      "crop presets",
+      cropOptions.join() === "Uncropped,Bed,Print,Nozzle,Left half,Custom" && cropKey().value === "uncropped",
+      `the presets, the one in use chosen (${cropOptions})`,
+    );
+    cropKey().choose("bed");
+    await wait(50);
+    // Bed at Z 100: halfway between Top and Bottom (32.5 to 67.5 across, 30 to 60 down), with its 2% margin
+    check(
+      "crop presets",
+      cropKey().value === "bed" && Math.abs(scaleOf(presetting) - 1 / 0.39) < 0.02,
+      `Bed: the bed at the Z height now (${scaleOf(presetting)})`,
+    );
+    presetting.hass = zAt(200);
+    await wait(50);
+    // Bed at Z 200: Bottom (35 to 65 across, 40 to 70 down)
+    check(
+      "crop presets",
+      Math.abs(scaleOf(presetting) - 1 / 0.34) < 0.02,
+      `and follows the bed as it moves (${scaleOf(presetting)})`,
+    );
+    presetting.hass = zAt(100);
+    cropKey().choose("print");
+    await wait(50);
+    // Print at Z 100, 10 mm margin: from the bed now up to Top raised by 10 mm' worth (19 down), with its 2% margin
+    check(
+      "crop presets",
+      Math.abs(scaleOf(presetting) - 1 / 0.45) < 0.02,
+      `Print: the bed now up to the nozzle, and the margin above (${scaleOf(presetting)})`,
+    );
+    // The top of the area shown, as a share of the view
+    const shownTop = (feature) => {
+      const t = feature.shadowRoot.querySelector("hui-image").style.transform;
+      const y = parseFloat(t.match(/translate\([^,]+,\s*(-?[\d.]+)%/)?.[1] ?? "0");
+      return -y / 100 / scaleOf(feature);
+    };
+    cropKey().choose("nozzle");
+    await wait(50);
+    // Nozzle: Top (Z 0) and 10 mm' worth above it, with its 2% margin (44.5 across, 17 to 52 down)
+    check(
+      "crop presets",
+      Math.abs(scaleOf(presetting) - 1 / 0.445) < 0.02 && Math.abs(shownTop(presetting) - 0.1225) < 0.01,
+      `Nozzle: only the top of the print and the margin above, without the bed (${scaleOf(presetting)}, ${shownTop(presetting)})`,
+    );
+    const slinger = addFeature(
+      {
+        type: "custom:prusa-cameras",
+        controls: ["crop"],
+        cameras: ["camera.makerspace"],
+        crops: [
+          {
+            camera: "camera.makerspace",
+            bottom: { left: 20, top: 50, width: 60, height: 40, z: 0.2 },
+            top: { left: 30, top: 10, width: 40, height: 20, z: 200.2 },
+          },
+        ],
+      },
+      {
+        hass: makeHass({ "sensor.workshop_mk4s_z_position": "100.2" }),
+        entityId: "sensor.workshop_mk4s_state",
+      },
+    );
+    await wait(100);
+    menuOf(slinger).choose("bed");
+    await wait(50);
+    check(
+      "crop presets",
+      Math.abs(scaleOf(slinger) - 1 / 0.64) < 0.02,
+      `a bed slinger's Bed: Bottom, whatever Z is (${scaleOf(slinger)})`,
+    );
+    menuOf(slinger).choose("print");
+    await wait(50);
+    check(
+      "crop presets",
+      Math.abs(scaleOf(slinger) - 1 / 0.66) < 0.02,
+      `its Print: the bed up to the nozzle at Z 110.2 (${scaleOf(slinger)})`,
+    );
+    menuOf(slinger).choose("nozzle");
+    await wait(50);
+    check(
+      "crop presets",
+      Math.abs(scaleOf(slinger) - 1 / 0.54) < 0.02,
+      `its Nozzle: the height at Z 100.2 and the margin above (${scaleOf(slinger)})`,
+    );
+    cropKey().choose("bed");
+    await wait(50);
+    const bedZoom = presetting.shadowRoot.querySelector("hui-image").style.transform;
+    // The custom crop marked above (the same camera) shows first; Custom again marks a new one
+    cropKey().choose("custom");
+    await wait(50);
+    cropKey().choose("custom");
+    await wait(50);
+    check(
+      "crop presets",
+      presetting.shadowRoot.querySelector("hui-image").style.transform === "" && bedZoom !== "",
+      "a new custom crop is marked on the whole picture, not the preset",
+    );
+    cropKey().choose("bed");
+    await wait(50);
+    check("crop presets", cropKey().value === "bed", "and choosing it again goes back to it");
+    const cropCell = keyNamed(presetting, "crop").closest(".row").getBoundingClientRect();
+    const rowsBox = presetting.shadowRoot.querySelector(".rows").getBoundingClientRect();
+    check(
+      "crop presets",
+      !cropKey().querySelector("ha-icon") &&
+        Math.abs(cropCell.left - rowsBox.left) < 1 &&
+        Math.abs(cropCell.width - rowsBox.width) < 1,
+      `words only; the only control fills the whole row (${cropCell.width} of ${rowsBox.width}px)`,
+    );
+    const paired = addFeature(
+      {
+        type: "custom:prusa-cameras",
+        controls: ["crop", "camera_toggle"],
+        cameras: [camera, "camera.makerspace"],
+      },
+      {},
+    );
+    await wait(150);
+    const pairedRows = paired.shadowRoot.querySelector(".rows").getBoundingClientRect();
+    const [selectCell, toggleCell] = ["crop", "camera_toggle"].map((key) =>
+      keyNamed(paired, key).closest(".row").getBoundingClientRect(),
+    );
+    check(
+      "crop presets",
+      Math.abs(selectCell.width - toggleCell.width) < 1 &&
+        selectCell.width < pairedRows.width * 0.55 &&
+        Math.abs(toggleCell.right - pairedRows.right) < 1,
+      `beside another control, the selector takes a half-width cell of its own, as the xTool card's (${selectCell.width} / ${toggleCell.width} of ${pairedRows.width}px)`,
+    );
+
+    // The setup, in the feature's editor: the bed and presets marked by taps around them, then Done; a preset is then named
+    const setupForm = customElements.get("prusa-cameras").editor(makeHass(), "sensor.office_core_one_state");
+    const setupEditor = document.createElement("prusa-feature-editor");
+    let setupFired;
+    setupEditor.addEventListener("config-changed", (ev) => (setupFired = ev.detail.config));
+    setupEditor.hass = makeHass();
+    setupEditor.context = { entity_id: "sensor.office_core_one_state" };
+    document.getElementById("cards").append(setupEditor);
+    setupEditor.setConfig({ type: "custom:prusa-cameras" });
+    await wait(300);
+    const setup = setupEditor.shadowRoot.querySelector("prusa-crop-setup");
+    check(
+      "crop setup",
+      !!setup && typeof setupForm.extra === "function",
+      "the cameras feature's editor sets up crop presets",
+    );
+    const buttons = () => [...setup.shadowRoot.querySelectorAll("ha-button")];
+    const pressSetup = (text) =>
+      buttons()
+        .find((b) => b.textContent.trim() === text)
+        ?.click();
+    const pictureBox = () =>
+      (
+        setup.shadowRoot.querySelector("hui-image") ?? setup.shadowRoot.querySelector(".picture")
+      ).getBoundingClientRect();
+    const tapSetup = (x, y) => {
+      const r = pictureBox();
+      setup.shadowRoot.querySelector(".picture").dispatchEvent(
+        new MouseEvent("click", {
+          clientX: r.left + x * r.width,
+          clientY: r.top + y * r.height,
+          bubbles: true,
+        }),
+      );
+    };
+    const entry = () => setupFired?.crops?.find((e) => e.camera === camera);
+    pressSetup("Calibrate top");
+    await wait(50);
+    check(
+      "crop setup",
+      /Raise the bed to the nozzle/.test(setup.shadowRoot.querySelector(".hint")?.textContent ?? "") &&
+        /Z is now 20.2 mm/.test(setup.shadowRoot.querySelector(".hint").textContent),
+      "on a CORE One, Top asks for the bed raised to the nozzle, and tells the Z height now",
+    );
+    // Four taps at most: a fifth is ignored, and Undo takes back the fourth
+    for (const [x, y] of [
+      [0.8, 0.3],
+      [0.1, 0.9],
+      [0.2, 0.3],
+      [0.5, 1.2],
+      [0.95, 0.5],
+    ]) {
+      tapSetup(x, y);
+      await wait(20);
+    }
+    pressSetup("Undo the last point");
+    await wait(20);
+    tapSetup(0.9, 0.9);
+    await wait(20);
+    pressSetup("Done");
+    await wait(20);
+    const top = entry()?.top;
+    check(
+      "crop setup",
+      Math.abs(top?.left - 10) < 2 &&
+        Math.abs(top?.top - 30) < 2 &&
+        Math.abs(top?.width - 80) < 2 &&
+        Math.abs(top?.height - 60) < 2 &&
+        top?.z === 20.2,
+      `Done saves Top's crop area, its sides through the outermost taps, in percentages, with the Z height (${JSON.stringify(top)})`,
+    );
+    setup.hass = makeHass({ "sensor.office_core_one_z_position": "210" });
+    pressSetup("Calibrate bottom");
+    await wait(50);
+    tapSetup(0.3, 0.5);
+    await wait(20);
+    tapSetup(0.7, 0.95);
+    await wait(20);
+    pressSetup("Done");
+    await wait(20);
+    check(
+      "crop setup",
+      entry()?.bottom?.z === 210 && entry()?.top,
+      `Bottom is saved with its own Z height, Top kept (${JSON.stringify(entry()?.bottom)})`,
+    );
+    const addPreset = async (name, [a, b]) => {
+      pressSetup("Add preset");
+      await wait(50);
+      tapSetup(...a);
+      await wait(20);
+      tapSetup(...b);
+      await wait(20);
+      pressSetup("Done");
+      await wait(50);
+      const field = setup.shadowRoot.querySelector(".naming ha-form");
+      if (field) {
+        field.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { name } } }));
+        await wait(20);
+        pressSetup("Save");
+        await wait(50);
+      }
+      return !!field;
+    };
+    const asked = await addPreset("Front", [
+      [0.5, 0.2],
+      [0.9, 0.4],
+    ]);
+    let made = entry()?.presets;
+    check(
+      "crop setup",
+      asked &&
+        made?.length === 1 &&
+        made[0].name === "Front" &&
+        Math.abs(made[0].width - 40) < 2 &&
+        entry().top &&
+        entry().bottom,
+      `Done asks for the preset's name, and the preset is saved, Top and Bottom kept (${JSON.stringify(made)})`,
+    );
+    await addPreset("Back", [
+      [0.1, 0.1],
+      [0.4, 0.4],
+    ]);
+    made = entry()?.presets;
+    check(
+      "crop setup",
+      made?.map((p) => p.name).join() === "Front,Back",
+      `a second preset is added beside the first (${made?.map((p) => p.name)})`,
+    );
+    const setupRows = () => [...setup.shadowRoot.querySelectorAll(".row")];
+    check(
+      "crop setup",
+      setupRows().length === 4 && setupRows().every((r) => r.querySelector("ha-icon-button")),
+      "Top, Bottom and each preset are listed, each with Delete",
+    );
+    const front = setup.shadowRoot.querySelectorAll(".picture rect.saved")[2];
+    check(
+      "crop setup",
+      Math.abs(front.getAttribute("y") - 0.1) < 0.02 &&
+        Math.abs(front.getAttribute("height") - 0.4) < 0.02 &&
+        Math.abs(front.getAttribute("width") - 0.4) < 0.02,
+      `a preset is drawn as the area that shows: heightened to the view's shape, centered on what was marked (y ${front.getAttribute("y")}, height ${front.getAttribute("height")})`,
+    );
+    const tags = [...setup.shadowRoot.querySelectorAll(".picture .tag")];
+    check(
+      "crop setup",
+      tags.map((t) => t.textContent.trim()).join() === "top,bottom,Front,Back" &&
+        tags.every((t) => getComputedStyle(t).textTransform === "uppercase"),
+      `each saved crop area is labeled in capitals inside its top edge (${tags.map((t) => t.textContent.trim())})`,
+    );
+    const marginForm = setup.shadowRoot.querySelector("ha-form.margin");
+    marginForm?.dispatchEvent(
+      new CustomEvent("value-changed", {
+        detail: { value: { print_margin: 25 } },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await wait(50);
+    check(
+      "crop setup",
+      marginForm?.data.print_margin === 25 &&
+        setupFired?.print_margin === 25 &&
+        entry()?.presets?.length === 2 &&
+        !setupForm.schema.some((f) => f.name === "print_margin"),
+      `the margin above the print is set in Crop presets, not among the feature's options, and saved as print_margin (${setupFired?.print_margin})`,
+    );
+    setupRows()[2].querySelector("ha-icon-button").click();
+    await wait(50);
+    check(
+      "crop setup",
+      entry()
+        ?.presets?.map((p) => p.name)
+        .join() === "Back",
+      "Delete removes the preset",
+    );
+    check(
+      "crop setup",
+      !/'y'|"y"/.test(JSON.stringify(setupFired.crops)) && Array.isArray(setupFired.crops),
+      "the configuration is a list of cameras, with named numbers",
+    );
+    check(
+      "cameras, another camera",
+      customElements.get("prusa-cameras").supports(),
+      "offered for every printer",
+    );
+    const camerasForm = customElements
+      .get("prusa-cameras")
+      .editor(makeHass(), "sensor.office_core_one_state");
+    check(
+      "cameras, editor",
+      camerasForm.schema[0].name === "cameras" &&
+        camerasForm.schema[0].selector.entity.domain === "camera" &&
+        camerasForm.data({}).cameras.join() === "camera.office_core_one_camera_chamber",
+      "any camera entities, the printer's own by default",
+    );
+
+    // The feature editor tells which controls are not offered yet
+    const editor = document.createElement("prusa-feature-editor");
+    editor.hass = makeHass();
+    editor.context = { entity_id: "sensor.office_core_one_state" };
+    editor.setConfig({ type: "custom:prusa-temperatures" });
+    document.getElementById("cards").append(editor);
+    await wait(50);
+    const alert = deep(editor, "ha-alert")[0];
+    check(
+      "feature editor",
+      !!alert && alert.innerHTML.includes("prusa-connect-homeassistant/issues/14"),
+      "links to the integration's issue for the controls not offered yet",
+    );
+    const form = deep(editor, "ha-form")[0];
+    const options = form?.schema?.[0]?.selector?.select?.options ?? [];
+    check(
+      "feature editor",
+      options.some((o) => /not offered yet/.test(o.label)),
+      `lists them as not offered yet (${options.map((o) => o.label).join(" | ")})`,
+    );
+  });
+</script>

@@ -1,6 +1,6 @@
 {
   "name": "Prusa Connect Card",
-  "render_readme": true,
   "hide_default_branch": true,
-  "filename": "prusa-connect-card.js"
+  "filename": "prusa-connect-card.js",
+  "homeassistant": "2026.1.0"
 }
