@@ -8,6 +8,8 @@ A Home Assistant dashboard card for Prusa 3D printers. It is Home Assistant's ow
 - **Views:** collapsed to the title row, compact or expanded, chosen with a tap, double tap or hold, and following the print: by default the card expands when a print starts and collapses when it finishes or is stopped. Either can instead show a compact view: the title row and only the features you choose for that moment, such as the camera when a print ends.
 - **Prusa features**, added like any tile feature: Prusa print, Prusa temperatures, Prusa history, Prusa nozzles, Prusa movement, Prusa lights, Prusa utilities and Prusa cameras. In each feature, you choose which controls to show and in what order.
 
+![Four cards on a dark dashboard: a CORE One printing on the theme, the same printer in the CORE style with its door, an idle MK4S and a paused XL with its active tool](docs/dashboard.png)
+
 The card needs the [Prusa Connect (on-premise) integration](https://github.com/prusa3d/prusa-connect-homeassistant).
 
 > [!WARNING]
