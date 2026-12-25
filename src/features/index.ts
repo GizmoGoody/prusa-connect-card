@@ -41,3 +41,12 @@ export const TALL_FEATURES: Record<string, boolean> = {
   [`custom:${PrusaCameras.type}`]: true,
   [`custom:${PrusaHistory.type}`]: false,
 };
+
+/** Check the settings of each of the card's features; a wrong option or value throws, naming what it can be. */
+export function checkFeatures(features: unknown): void {
+  if (!Array.isArray(features)) return;
+  features.forEach((feature: Config, i) => {
+    const type = `${feature?.type ?? ""}`;
+    if (type.startsWith("custom:")) FEATURES[type.slice("custom:".length)]?.check(feature, `features[${i}]`);
+  });
+}

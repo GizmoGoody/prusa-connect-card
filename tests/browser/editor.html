@@ -419,6 +419,10 @@
     } catch (err) {
       error = err.message;
     }
-    check("options", /style must be a set of options/.test(error ?? ""), "style is a set of options");
+    check(
+      "options",
+      /^style must be a group with family, frame, door/.test(error ?? ""),
+      `style is a group (${error})`,
+    );
   });
 </script>

@@ -6,7 +6,6 @@ import { FAMILIES, FAMILY_IDS } from "./families";
 import { over } from "./history";
 
 export const DEFAULT_REFLECTIONS = 4242;
-export const STYLE_KEYS = ["family", "frame", "door", "reflections", "status_bar"];
 
 export interface StyleOptions {
   family: string;

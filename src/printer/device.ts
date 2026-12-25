@@ -174,7 +174,7 @@ function buildDevice(hass: HomeAssistant, id: string): Device {
   };
 }
 
-const NO_DEVICE: Device = Object.freeze({
+export const NO_DEVICE: Device = Object.freeze({
   id: undefined,
   entities: [],
   roles: {},

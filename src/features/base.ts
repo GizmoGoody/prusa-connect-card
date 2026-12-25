@@ -11,13 +11,17 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { CARD_TYPE, cssColor, ENABLED, HEAT_TINTS } from "../const";
 import {
+  checkGroup,
   darkMode,
   entityName,
+  isGroup,
+  orList,
   select,
   usable,
   type Config,
   type FeatureContext,
   type HomeAssistant,
+  type OptionGroup,
 } from "@gizmogoody/card-package";
 import {
   controlOf,
@@ -29,13 +33,13 @@ import {
   type Moment,
 } from "../printer/controls";
 import { dim, heaterColors } from "../printer/history";
-import { changedFor, deviceOf, phaseNow, type Device } from "../printer/device";
+import { changedFor, deviceOf, NO_DEVICE, phaseNow, type Device } from "../printer/device";
 import { itemsOf, type Item } from "./keys";
 import { ITEM_MIN, RowFitter } from "./rows";
 import { featureStyles } from "./styles";
 
 // What a feature's keys show: their icons, their names, or both
-const DISPLAYS: [string, string][] = [
+export const DISPLAYS: [string, string][] = [
   ["icons", "Icons"],
   ["names", "Names"],
   ["both", "Icons and names"],
@@ -91,6 +95,22 @@ export function toHex(el: Element, color: string): string | undefined {
   hexCanvas.fillStyle = value;
   const hex = String(hexCanvas.fillStyle);
   return hex.startsWith("#") && (hex !== "#010203" || value === "#010203") ? hex : undefined;
+}
+
+// Every feature's views: the compact view's two switches (see the card's inCompact)
+const VIEWS_GROUP: OptionGroup = { compact: {} };
+const COMPACT_GROUP: OptionGroup = {
+  print_start: { type: "boolean", default: false },
+  print_end: { type: "boolean", default: false },
+};
+// A printer with every tool a printer can have (the XL has up to five), for the controls any printer offers
+export const ANY_PRINTER: Device = { ...NO_DEVICE, tools: [1, 2, 3, 4, 5] };
+
+/** Check a group inside a feature's settings (such as views); a wrong option or value throws, naming what it can be. */
+export function checkInner(value: unknown, group: OptionGroup, path: string): void {
+  if (value === undefined) return;
+  if (!isGroup(value)) throw new Error(`${path} must be a group with ${orList(Object.keys(group))}`);
+  checkGroup(value, group, path);
 }
 
 export interface FeatureOption {
@@ -175,6 +195,43 @@ export class PrusaElement extends LitElement {
   /** Whether the feature fits beside the title: one row at half width (a picture, a graph or several rows do not). */
   static besideTitle(_config: Config, _device: Device): boolean {
     return true;
+  }
+
+  /**
+   * The feature's settings: the values each takes, and its default for a
+   * printer. Without a printer, the controls any printer can have.
+   */
+  static settings(device?: Device): OptionGroup {
+    const { label, options = [] } = this.form;
+    return {
+      ...(label
+        ? {
+            [this.controlsKey]: {
+              choices: this.controlIds(device ?? ANY_PRINTER).map((id) => [id, id] as const),
+              list: true,
+              ...(device ? { default: this.defaultsFor(device) } : {}),
+            },
+          }
+        : {}),
+      ...(this.display ? { show: { choices: DISPLAYS, default: "icons" } } : {}),
+      ...Object.fromEntries(
+        options.map((option) => [
+          option.name,
+          option.selector
+            ? { default: option.default }
+            : { type: "boolean", default: option.default ?? true },
+        ]),
+      ),
+      views: {},
+    };
+  }
+
+  /** Check the feature's settings; a wrong option or value throws, naming what it can be. path: where they are, such as features[2]. */
+  static check(config: Config, path = ""): void {
+    const at = (name: string) => (path ? `${path}.${name}` : name);
+    checkGroup(config, this.settings(), path, ["type"]);
+    checkInner(config.views, VIEWS_GROUP, at("views"));
+    checkInner(config.views?.compact, COMPACT_GROUP, at("views.compact"));
   }
 
   /** The controls shown when none are chosen: the defaults, or all it offers. */
@@ -296,6 +353,7 @@ export class PrusaElement extends LitElement {
 
   setConfig(config: Config): void {
     if (!config) throw new Error("Invalid configuration");
+    this._type.check(config);
     this._config = config;
     this.requestUpdate();
   }
