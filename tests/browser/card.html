@@ -758,7 +758,56 @@
     } catch (err) {
       error = err.message;
     }
-    check("options", error === "Unknown style family: mk5", `an unknown family (${error})`);
+    check(
+      "options",
+      error === "Unknown style.family: mk5. Use none, core, mini, mk, ht90, xl or custom",
+      `an unknown family (${error})`,
+    );
+
+    // A wrong setting of a feature: an error that names the feature and the allowed values
+    const featureError = (feature) => {
+      try {
+        document.createElement("prusa-connect-card").setConfig({
+          entity: "sensor.office_core_one_state",
+          features: [{ type: "custom:prusa-print" }, feature],
+        });
+      } catch (err) {
+        return err.message;
+      }
+      return "";
+    };
+    let wrong = featureError({ type: "custom:prusa-movement", controls: ["speed", "warp"] });
+    check(
+      "options",
+      /^Unknown features\[1\]\.controls: warp\. Use a list of speed, flow, axis_z/.test(wrong),
+      `an unknown control (${wrong})`,
+    );
+    wrong = featureError({ type: "custom:prusa-cameras", camera_view: "film" });
+    check(
+      "options",
+      wrong === "Unknown features[1].camera_view: film. Use auto or live",
+      `an unknown value (${wrong})`,
+    );
+    wrong = featureError({ type: "custom:prusa-history", colours: {} });
+    check(
+      "options",
+      /^Unknown option: features\[1\]\.colours\. Use entities, /.test(wrong),
+      `an unknown option (${wrong})`,
+    );
+    wrong = featureError({ type: "custom:prusa-history", colors: { bed_temperature: 3 } });
+    check(
+      "options",
+      wrong === "Unknown features[1].colors.bed_temperature: 3. Use text",
+      `a wrong color (${wrong})`,
+    );
+    wrong = featureError({ type: "custom:prusa-print", views: { compact: { print_start: "yes" } } });
+    check(
+      "options",
+      wrong === "Unknown features[1].views.compact.print_start: yes. Use true or false",
+      `a wrong compact switch (${wrong})`,
+    );
+    wrong = featureError({ type: "custom:prusa-nozzles", show: "names", animate_fan: false });
+    check("options", wrong === "", `the options the README lists are taken (${wrong})`);
 
     // A new card: a printer, with Prusa print and Prusa temperatures
     const stub = customElements.get("prusa-connect-card").getStubConfig(makeHass());

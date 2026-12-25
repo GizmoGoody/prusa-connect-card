@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { featurePlaces } from "../../src/card/layout";
+import { checkFeatures } from "../../src/features";
 import {
   checkConfig,
   innerTileConfig,
@@ -240,5 +241,46 @@ describe("the progress edge (K-6: the shared progress bar)", () => {
     expect(() =>
       checkConfig({ entity: "sensor.a", progress_edge: { effect: ["comet", "marquee"] } }),
     ).toThrow(/only one/);
+  });
+});
+
+describe("wrong options (O-2)", () => {
+  it("takes the README's example", () => {
+    const example = {
+      type: "custom:prusa-connect-card",
+      entity: "sensor.core_one_state",
+      style: { family: "core", status_bar: true },
+      features_options: { style: "console" },
+      progress_edge: { path: "full", text: { enabled: true } },
+      features: [
+        { type: "custom:prusa-print" },
+        {
+          type: "custom:prusa-temperatures",
+          controls: [
+            "tool_1_nozzle_temperature_and_target",
+            "bed_temperature_and_target",
+            "chamber_temperature_and_target",
+            "chamber_fan",
+            "presets",
+            "cool_down",
+          ],
+        },
+        { type: "custom:prusa-history", hours_to_show: 3 },
+        { type: "custom:prusa-cameras", camera_view: "auto", full_width: true },
+      ],
+    };
+    expect(() => checkConfig(example)).not.toThrow();
+    expect(() => checkFeatures(example.features)).not.toThrow();
+  });
+  it("names the allowed values in every group", () => {
+    expect(() => checkConfig({ entity: "sensor.a", badges: { connection: "yes" } })).toThrow(
+      "Unknown badges.connection: yes. Use true or false",
+    );
+    expect(() => checkConfig({ entity: "sensor.a", views: { print_end: "expanded" } })).toThrow(
+      "Unknown views.print_end: expanded. Use none, compact or collapsed",
+    );
+    expect(() => checkConfig({ entity: "sensor.a", features_options: { titlerow: true } })).toThrow(
+      "Unknown option: features_options.titlerow. Use title_row, last_full_width, style or enabled_color",
+    );
   });
 });

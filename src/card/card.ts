@@ -44,7 +44,14 @@ import {
   shortState,
 } from "../printer/device";
 import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
-import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
+import {
+  checkFeatures,
+  FEATURE_TAGS,
+  fitsBesideTitle,
+  PrusaPrint,
+  PrusaTemperatures,
+  TALL_FEATURES,
+} from "../features";
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import { toHex } from "../features/base";
@@ -184,6 +191,7 @@ export class PrusaConnectCard extends LitElement {
 
   setConfig(config: Config): void {
     checkConfig(config);
+    checkFeatures(config.features);
     this._config = config;
     this._view = this._preview ? (PREVIEW_OPEN.get(config.entity) ?? "expanded") : this._loadView();
     // Whether a print was under way when the card was left, so a print that started or ended since is followed (see _followJob)

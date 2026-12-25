@@ -20,10 +20,11 @@ import {
   select,
   type Config,
   type HomeAssistant,
+  type OptionGroup,
 } from "@gizmogoody/card-package";
-import { deviceOf, type Camera } from "../printer/device";
+import { deviceOf, type Camera, type Device } from "../printer/device";
 import { zMovesOf } from "../printer/families";
-import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";
+import { cardOf, displayField, displayOf, DISPLAYS, PrusaFeature, type FeatureForm } from "./base";
 import {
   boxOf,
   cropShape,
@@ -127,6 +128,26 @@ export class PrusaCameras extends PrusaFeature {
       { value: "camera_toggle", label: "Camera toggle" },
       { value: "crop", label: "Crop" },
     ];
+  }
+
+  static override settings(device?: Device): OptionGroup {
+    return {
+      cameras: device ? { default: device.cameras.map((camera) => camera.entityId) } : {},
+      camera_view: { choices: CAMERA_VIEWS, default: "auto" },
+      tap_action: {},
+      controls: {
+        choices: this.offered().map(({ value, label }) => [value, label] as const),
+        list: true,
+        default: this.defaults,
+      },
+      show: { choices: DISPLAYS, default: "icons" },
+      keep_aspect_ratio: { type: "boolean", default: true },
+      show_last_updated: { type: "boolean", default: true },
+      full_width: { type: "boolean", default: true },
+      crops: {},
+      print_margin: { type: "number", default: PRINT_MARGIN },
+      views: {},
+    };
   }
 
   static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {

@@ -8,11 +8,22 @@ import {
   readEntities,
   type ProgressOptions,
 } from "@gizmogoody/card-package";
+import {
+  checkOptions,
+  groupOf,
+  isGroup,
+  minimalOptions,
+  minimalTile,
+  optionsOf,
+  same,
+  type Config,
+  type HomeAssistant,
+  type OptionGroups,
+} from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
-import { same, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { deviceOf } from "../printer/device";
-import { FAMILY_IDS } from "../printer/families";
-import { DEFAULT_REFLECTIONS, lookOf, STYLE_KEYS, styleOptions } from "../printer/look";
+import { FAMILY_OPTIONS } from "../printer/families";
+import { DEFAULT_REFLECTIONS, lookOf, styleOptions } from "../printer/look";
 
 // The same keys and values as the xTool, SVS and Lampster cards
 export const FEATURES_STYLES: [string, string][] = [
@@ -31,26 +42,10 @@ export const STATUS_BADGES: [string, string][] = [
   ["server_update", "Prusa Connect update available"],
 ];
 
-const isOptions = (v: unknown): v is Config => !!v && typeof v === "object" && !Array.isArray(v);
-const groupOf = (config: Config | undefined, key: string): Config =>
-  isOptions(config?.[key]) ? config![key] : {};
-
 // The badges on the card's icon (badges), and how the features look and sit (features_options)
-export const BADGES_DEFAULTS: Config = { status: STATUS_BADGES.map(([id]) => id), connection: true };
-export const badgeOptions = (config?: Config): Config => ({
-  ...BADGES_DEFAULTS,
-  ...groupOf(config, "badges"),
-});
-export const FEATURES_DEFAULTS: Config = {
-  title_row: false,
-  last_full_width: true,
-  style: DEFAULT_FEATURES_STYLE,
-  enabled_color: ENABLED_COLOR,
-};
-export const featuresOptions = (config?: Config): Config => ({
-  ...FEATURES_DEFAULTS,
-  ...groupOf(config, "features_options"),
-});
+export const badgeOptions = (config?: Config): Config => optionsOf(config, "badges", cardGroups());
+export const featuresOptions = (config?: Config): Config =>
+  optionsOf(config, "features_options", cardGroups());
 
 // The progress edge: the shared progress bar (see @gizmogoody/card-package), with the card's own defaults
 export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state" } as const;
@@ -114,12 +109,7 @@ export const VIEW_DEFAULTS: Record<string, string> = {
 
 /** The card's views options: as set, or their defaults. */
 export const viewOptions = (config?: Config): Record<string, string> =>
-  Object.fromEntries(
-    Object.entries(VIEW_CHOICES).map(([key, choices]) => [
-      key,
-      choices.some(([id]) => id === config?.views?.[key]) ? config!.views[key] : VIEW_DEFAULTS[key],
-    ]),
-  );
+  optionsOf(config, "views", cardGroups());
 
 // A print's moments, as each feature's views.compact options name them
 export type Moment = "print_start" | "print_end";
@@ -167,25 +157,48 @@ export const DEFAULT_FEATURES_POSITION = "inline";
 const DEFAULT_NAME = { type: "device" };
 const DEFAULT_STATE_CONTENT = ["state", "progress", "time_remaining"];
 
-/** Check the card's own options; a wrong one throws, with what is wrong. */
+/**
+ * The card's own groups of options (all but progress_edge, which the
+ * progress bar checks): the values each takes, its default, and when it
+ * does anything. hass gives the printer, for the defaults that depend on
+ * it; without it, every option does something.
+ */
+export function cardGroups(hass?: HomeAssistant): OptionGroups {
+  const look = (c: Config) => (hass ? lookOf(styleOptions(c, hass), hass) : undefined);
+  const door = (c: Config) => !hass || !!look(c)?.door;
+  const inline = (c: Config) => (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
+  return {
+    style: {
+      family: {
+        choices: FAMILY_OPTIONS,
+        ...(hass ? { default: (c: Config) => deviceOf(hass, c.entity).profile.family } : {}),
+      },
+      frame: { type: "text" },
+      door: { type: "text" },
+      reflections: { type: "number", default: DEFAULT_REFLECTIONS, needs: door },
+      status_bar: { type: "boolean", default: true, needs: door },
+    },
+    features_options: {
+      title_row: { type: "boolean", default: false, needs: inline },
+      last_full_width: { type: "boolean", default: true, needs: inline },
+      style: { choices: FEATURES_STYLES, default: DEFAULT_FEATURES_STYLE, needs: (c) => !hass || !!look(c) },
+      enabled_color: { type: "text", default: ENABLED_COLOR },
+    },
+    badges: {
+      status: { choices: STATUS_BADGES, list: true, default: STATUS_BADGES.map(([id]) => id) },
+      connection: { type: "boolean", default: true },
+    },
+    views: Object.fromEntries(
+      Object.entries(VIEW_CHOICES).map(([key, choices]) => [key, { choices, default: VIEW_DEFAULTS[key] }]),
+    ),
+  };
+}
+
+/** Check the card's own options; a wrong one throws, naming what it can be. */
 export function checkConfig(config: Config): void {
   if (!config?.entity)
     throw new Error("Choose a printer: its State sensor from the Prusa Connect integration");
-  if (config.style !== undefined && (typeof config.style !== "object" || Array.isArray(config.style))) {
-    throw new Error("style must be a set of options, such as family: core");
-  }
-  if (config.style?.family !== undefined && !FAMILY_IDS.includes(config.style.family))
-    throw new Error(`Unknown style family: ${config.style.family}`);
-  for (const [key, example] of [
-    ["features_options", "title_row: true"],
-    ["badges", "connection: false"],
-  ]) {
-    if (config[key] !== undefined && !isOptions(config[key]))
-      throw new Error(`${key} must be a set of options, such as ${example}`);
-  }
-  const featuresStyle = config.features_options?.style;
-  if (featuresStyle !== undefined && !FEATURES_STYLES.some(([id]) => id === featuresStyle))
-    throw new Error(`Unknown features_options style: ${featuresStyle}`);
+  checkOptions(config, cardGroups());
   checkProgress(
     config.progress_edge,
     "progress_edge",
@@ -193,9 +206,6 @@ export function checkConfig(config: Config): void {
     true,
     PROGRESS_ITEMS.map(([item]) => item),
   );
-  if (config.views !== undefined && (typeof config.views !== "object" || Array.isArray(config.views))) {
-    throw new Error("views must be a set of options, such as print_start: compact");
-  }
 }
 
 /** The tile card's own options (as its editor shows them), with the card's defaults. */
@@ -253,59 +263,26 @@ export function innerTileConfig(
  */
 export function minimal(config: Config, hass?: HomeAssistant): Config {
   const c: Config = { ...config };
-  if (c.style && typeof c.style === "object" && !Array.isArray(c.style)) {
-    const own: Config = { ...c.style };
-    if (!FAMILY_IDS.includes(own.family) || (hass && own.family === deviceOf(hass, c.entity).profile.family))
-      delete own.family;
-    for (const key of ["frame", "door"]) {
-      if (typeof own[key] !== "string" || !own[key].trim()) delete own[key];
-      else own[key] = own[key].trim();
-    }
-    const door = hass ? !!lookOf(styleOptions({ ...c, style: own }, hass), hass)?.door : true;
-    if (!door || !Number.isFinite(own.reflections) || own.reflections === DEFAULT_REFLECTIONS)
-      delete own.reflections;
-    if (!door || own.status_bar !== false) delete own.status_bar;
-    for (const key of Object.keys(own)) if (!STYLE_KEYS.includes(key)) delete own[key];
-    if (Object.keys(own).length) c.style = own;
-    else delete c.style;
-  } else {
-    delete c.style;
+  // A color left empty is no color: the default applies
+  if (isGroup(c.style)) {
+    const style: Config = { ...c.style };
+    for (const key of ["frame", "door"])
+      if (typeof style[key] === "string") style[key] = style[key].trim() || undefined;
+    c.style = style;
   }
-  const styled = hass ? !!lookOf(styleOptions(c, hass), hass) : true;
-  const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
-  const features: Config = { ...groupOf(c, "features_options") };
-  if (!styled || !FEATURES_STYLES.some(([id]) => id === features.style)) delete features.style;
-  if (!features.enabled_color) delete features.enabled_color;
-  if (typeof features.title_row !== "boolean" || !inline) delete features.title_row;
-  if (typeof features.last_full_width !== "boolean" || !inline) delete features.last_full_width;
-  const badges: Config = { ...groupOf(c, "badges") };
-  if (!Array.isArray(badges.status)) delete badges.status;
-  if (typeof badges.connection !== "boolean") delete badges.connection;
-  for (const [key, group, defaults] of [
-    ["features_options", features, FEATURES_DEFAULTS],
-    ["badges", badges, BADGES_DEFAULTS],
-  ] as const) {
-    for (const [option, value] of Object.entries(group))
-      if (same(value, defaults[option])) delete group[option];
-    if (Object.keys(group).length) c[key] = group;
-    else delete c[key];
-  }
+  if (isGroup(c.features_options) && c.features_options.enabled_color === "")
+    c.features_options = { ...c.features_options, enabled_color: undefined };
+  const out = minimalOptions(c, cardGroups(hass));
   const edge = minimalProgress(
-    isOptions(c.progress_edge) ? c.progress_edge : undefined,
+    isGroup(out.progress_edge) ? out.progress_edge : undefined,
     PROGRESS_DEFAULTS as Config,
   );
-  if (edge) c.progress_edge = edge;
-  else delete c.progress_edge;
-  const views = Object.fromEntries(
-    Object.entries(viewOptions(c)).filter(([key, value]) => value !== VIEW_DEFAULTS[key]),
-  );
-  if (Object.keys(views).length) c.views = views;
-  else delete c.views;
-  for (const g of GESTURES) if (g.default && same(c[g.action], { action: g.default })) delete c[g.action];
-  if (c.features_position === DEFAULT_FEATURES_POSITION) delete c.features_position;
-  if (same(c.name, DEFAULT_NAME)) delete c.name;
-  if (c.vertical === false) delete c.vertical;
-  if (same(c.state_content, DEFAULT_STATE_CONTENT)) delete c.state_content;
-  if (Array.isArray(c.features) && !c.features.length) delete c.features;
-  return c;
+  if (edge) out.progress_edge = edge;
+  else delete out.progress_edge;
+  for (const g of GESTURES) if (g.default && same(out[g.action], { action: g.default })) delete out[g.action];
+  return minimalTile(out, {
+    features_position: DEFAULT_FEATURES_POSITION,
+    name: DEFAULT_NAME,
+    state_content: DEFAULT_STATE_CONTENT,
+  });
 }
