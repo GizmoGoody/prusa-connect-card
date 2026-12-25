@@ -37,7 +37,9 @@
     await wait(50);
     check(
       "editor",
-      ["printer", "style", "form"].every((id) => Array.isArray(early.shadowRoot.getElementById(id).schema)),
+      [".device-field", "#style", "#form"].every((sel) =>
+        Array.isArray(early.shadowRoot.querySelector(sel).schema),
+      ),
       "every form has a schema before the configuration comes",
     );
 
@@ -54,8 +56,25 @@
     await wait(100);
     check("editor", fired === undefined, "a configuration with no option at its default is saved as it is");
 
+    // The shared editor parts: one Prusa Connect section with its brand icon; inner sections with neither
+    const product = editor.shadowRoot.querySelector("ha-expansion-panel.product");
+    const inner = ["style-panel", "progress-panel"].map((id) => editor.shadowRoot.getElementById(id));
+    check(
+      "editor parts",
+      product?.querySelector('[slot="header"]')?.textContent.trim() === "Prusa Connect" &&
+        !!product.querySelector("ha-domain-icon"),
+      "the Prusa Connect section, with its brand icon",
+    );
+    check(
+      "editor parts",
+      inner.every((panel) => panel && !panel.querySelector("ha-domain-icon")) &&
+        inner.map((panel) => panel?.querySelector('[slot="header"]')?.textContent.trim()).join() ===
+          "Style,Progress edge",
+      `inner sections without an icon or the product's name (${inner.map((panel) => panel?.querySelector('[slot="header"]')?.textContent.trim())})`,
+    );
+
     // The printer is chosen as a device of the integration
-    const printer = editor.shadowRoot.getElementById("printer");
+    const printer = editor.shadowRoot.querySelector(".device-field");
     check(
       "printer",
       printer.schema[0].selector.device.integration === "prusa_connect" && printer.data.device === "dev_core",

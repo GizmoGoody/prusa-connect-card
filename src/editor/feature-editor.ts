@@ -1,12 +1,18 @@
 // The features' editor: one element; the form is the feature's (its static editor).
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
-import { fire, memo, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
+import {
+  fire,
+  latestOf,
+  memo,
+  type Config,
+  type FeatureContext,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { inCompact, type Moment } from "../card/options";
 import { FEATURES, minimalFeature } from "../features";
 import { deviceOf } from "../printer/device";
 import type { FeatureForm } from "../features/base";
-import { latestOf } from "./features-sync";
 
 const label = (s: Config) => s.label ?? s.name;
 
