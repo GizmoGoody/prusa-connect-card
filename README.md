@@ -190,7 +190,7 @@ features:
 
 The card is written in TypeScript with [Lit](https://lit.dev) and built into one file with Rollup:
 
-- `src/prusa-connect-card.ts` registers the card, its features and its editors, and prints the console badge ([card-badge](https://github.com/GizmoGoody/card-badge)).
+- `src/prusa-connect-card.ts` registers the card, its features and its editors, and prints the console badge, from the shared [card package](https://github.com/GizmoGoody/gizmogoody-card-package).
 - `src/printer/`: the printer's entities, controls, families and history colors.
 - `src/features/`: the tile features.
 - `src/card/`: the card that wraps the tile card.

@@ -28,7 +28,7 @@
   const FUTURE_PRINTER = "sensor.future_core_one_state";
 
   runChecks(async () => {
-    // The console badge: GizmoGoody's card-badge, with the card's icon, name and version
+    // The console badge: the shared console badge (@gizmogoody/card-package), with the card's icon, name and version
     check(
       "B-1 badge",
       consoleLines.some((l) => l.includes("🖨️ Prusa Connect Card") && l.includes("by GizmoGoody")),

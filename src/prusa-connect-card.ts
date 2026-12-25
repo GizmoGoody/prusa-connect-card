@@ -16,7 +16,7 @@
 //
 // Some controls are not offered by the integration yet (see PENDING in
 // printer/controls.ts): they show once the integration adds their entities.
-import { printBadge } from "@gizmogoody/card-badge";
+import { printBadge } from "@gizmogoody/card-package";
 import { CARD_TYPE, EDITOR_TYPE, FEATURE_EDITOR_TYPE, VERSION } from "./const";
 import { define } from "./ha";
 import { PrusaConnectCard } from "./card/card";

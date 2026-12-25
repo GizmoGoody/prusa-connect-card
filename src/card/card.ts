@@ -4,14 +4,14 @@
 // - the state's icon in its color in place of the entity's icon,
 // - a status badge (the active tool, a server update) and a connection badge,
 // - a progress edge along one side of the card, or around it (the shared
-//   progress bar, see @gizmogoody/progress-border),
+//   progress bar, see @gizmogoody/card-package),
 // - an optional style: the printer family's frame behind the card, and the
 //   door behind the title (the CORE One's), which can light up as the
 //   printer's RGB status bar does,
 // - views: the card collapsed to its title row, expanded, or compact,
 //   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
-import { barColor, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/progress-border";
+import { barColor, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/card-package";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";

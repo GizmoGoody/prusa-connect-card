@@ -7,7 +7,7 @@ import {
   progressOptions,
   readEntities,
   type ProgressOptions,
-} from "@gizmogoody/progress-border";
+} from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
 import { same, type Config, type HomeAssistant } from "../ha";
 import { deviceOf } from "../printer/device";
@@ -52,7 +52,7 @@ export const featuresOptions = (config?: Config): Config => ({
   ...groupOf(config, "features_options"),
 });
 
-// The progress edge: the shared progress bar (see @gizmogoody/progress-border), with the card's own defaults
+// The progress edge: the shared progress bar (see @gizmogoody/card-package), with the card's own defaults
 export const PROGRESS_DEFAULTS = { enabled: true, path: "top", track: "match", color: "state" } as const;
 // The progress edge's own text items, after Progress: name and label
 export const PROGRESS_ITEMS: [string, string][] = [["remaining", "Time remaining"]];

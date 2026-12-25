@@ -13,7 +13,7 @@ import {
   type Choices,
   type EditorCard,
   type SchemaItem,
-} from "@gizmogoody/progress-border";
+} from "@gizmogoody/card-package";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import { fire, memo, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
