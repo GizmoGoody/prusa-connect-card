@@ -681,6 +681,17 @@
         badge(xl, "connection").classList.contains("icon"),
       `connected, an icon without a circle (${badgeTitle(xl, "connection")})`,
     );
+    // The ring around a badge is the style's frame color; with no style it follows the theme
+    const ringOf = (card) =>
+      card.shadowRoot.querySelector(".frame").style.getPropertyValue("--icon-badge-ring");
+    const styledXl = addCard("XL, its own style", {}, { hass: makeHass() });
+    styledXl.setConfig({ type: "custom:prusa-connect-card", entity: "sensor.garage_xl_state" });
+    await wait(100);
+    check(
+      "badge ring",
+      ringOf(styledXl) !== "" && ringOf(xl) === "",
+      `the style's frame color (${ringOf(styledXl) || "none"}); none without a style (${ringOf(xl) || "none"})`,
+    );
     xl.hass = makeHass({ "binary_sensor.garage_xl_connectivity": "off" });
     await wait(50);
     check(

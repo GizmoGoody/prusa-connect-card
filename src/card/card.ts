@@ -635,6 +635,8 @@ export class PrusaConnectCard extends LitElement {
       // What a number field's text is read against: the glass, or else the style's frame (see the field's colors)
       "--prusa-field-pane": door?.pane,
       "--prusa-field-base": door ? undefined : look?.flat,
+      // The ring around an icon badge is the frame's color behind the icon (see iconBadgeStyles)
+      "--icon-badge-ring": look?.flat,
     };
     return html`<div
       class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
