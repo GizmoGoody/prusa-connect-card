@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Prusa Connect card: the standard checks</title>
+<style>
+  body {
+    margin: 0;
+    padding: 16px;
+    background: #111;
+    color: #ddd;
+    font:
+      13px Roboto,
+      "Segoe UI",
+      sans-serif;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+</style>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/stand-ins.js"></script>
+<script src="devices.js"></script>
+<script
+  src="../../node_modules/@gizmogoody/card-package/testing/browser/load.js"
+  data-card="prusa-connect-card"
+></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/checks.js"></script>
+<script src="../../node_modules/@gizmogoody/card-package/testing/browser/standard.js"></script>
+<script src="helpers.js"></script>
+<div id="cards"></div>
+<pre id="report" data-result="running">running</pre>
+<script>
+  // The checks every card takes (STD-1 to STD-11), from the shared package
+  runChecks(async () => {
+    await standardChecks({
+      product: "Prusa",
+      device: "Printer",
+      domain: "prusa_connect",
+      config: {
+        entity: "sensor.office_core_one_state",
+        features: [
+          { type: "custom:prusa-print", views: { compact: { print_start: true, print_end: true } } },
+          { type: "custom:prusa-temperatures" },
+        ],
+      },
+      hass: makeHass(),
+      options: {
+        style: ["family"],
+        features_options: ["style"],
+        badges: ["connection"],
+        views: ["card_load", "print_start", "print_end"],
+      },
+      skip: {
+        // Back with the change that gives every group a clear error for a wrong option (brief: Change 4)
+        "STD-4": "wrong options are not yet refused in every group",
+        // Back with the change that moves the interactions to the shared ones (brief: Interactions, tile editor)
+        "STD-8": "the card's interaction menus are still prusa_<interaction>, not card_<interaction>",
+      },
+    });
+  });
+</script>

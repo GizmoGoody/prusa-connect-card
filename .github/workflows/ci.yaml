@@ -42,4 +42,4 @@ jobs:
         run: npm run build
 
       - name: Browser tests
-        run: python3 tests/browser/run.py
+        run: python3 node_modules/@gizmogoody/card-package/testing/browser/run.py
