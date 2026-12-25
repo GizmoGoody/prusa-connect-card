@@ -4,8 +4,10 @@
 // reading), and an arrow beside both while it heats or cools; a hold turns
 // that heater off, and another hold sets the target it had.
 import { html, LitElement, nothing } from "lit";
-import { entityName, known, usable, type HassEntity, type HomeAssistant } from "../ha";
+import { darkMode, entityName, known, usable, type HassEntity, type HomeAssistant } from "../ha";
 import { heaterState } from "../printer/device";
+import { fieldColors, over } from "../printer/history";
+import { toHex } from "./base";
 import type { Control } from "../printer/controls";
 import { HEAT_WORDS } from "./keys";
 
@@ -273,6 +275,33 @@ export class PrusaField extends LitElement {
       : undefined;
   }
 
+  /**
+   * A heater's colors as they can be read on what is behind the field:
+   * its reading in the heater's hue, its target dimmed (see fieldColors).
+   * A target shows under the reading unless the reading is at it.
+   */
+  private _readable(): { reading: string; target: string } | undefined {
+    const hue = this.colors?.reading;
+    const background = hue ? this._background() : undefined;
+    return hue && background ? fieldColors(hue, background, this._pair && !this._settled) : this.colors;
+  }
+
+  /**
+   * What the field's text is read against (#rrggbb): the style's glass
+   * where it has a door, or else the field's own tint over the style's
+   * frame or the theme's card.
+   */
+  private _background(): string | undefined {
+    const own = (name: string) => getComputedStyle(this).getPropertyValue(name).trim();
+    const pane = own("--prusa-field-pane");
+    if (pane) return toHex(this, pane);
+    const base =
+      toHex(this, own("--prusa-field-base") || "var(--ha-card-background, var(--card-background-color))") ??
+      (darkMode(this.hass) ? "#1c1c1c" : "#ffffff");
+    const tint = toHex(this, NUMBER_ON);
+    return tint ? over(tint, 0.2, base) : base;
+  }
+
   protected override updated(): void {
     const hass = this.hass;
     if (!hass || !this.control) return;
@@ -281,8 +310,9 @@ export class PrusaField extends LitElement {
     this.classList.add("field", "drag");
     this.classList.toggle("pair", this._pair);
     this.classList.toggle("disabled", !this._usable);
-    this.style.setProperty("--prusa-reading", this.colors?.reading ?? "");
-    this.style.setProperty("--prusa-target", this.colors?.target ?? "");
+    const shown = this._readable();
+    this.style.setProperty("--prusa-reading", shown?.reading ?? "");
+    this.style.setProperty("--prusa-target", shown?.target ?? "");
     let name: string;
     if (this._pair) {
       const state = this._heat();

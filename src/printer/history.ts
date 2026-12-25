@@ -1,4 +1,5 @@
 // The history graph's lines: their colors and their names in the legend.
+import { dimmedColor, readableColor } from "@gizmogoody/card-package";
 import { PALETTE } from "../const";
 import { controlOf } from "./controls";
 import type { Device } from "./device";
@@ -14,6 +15,37 @@ export function dim(hex: string, dark: boolean): string {
         .padStart(2, "0"),
     )
     .join("")}`;
+}
+
+/** A color (#rrggbb) at an opacity over another (#rrggbb), as #rrggbb. */
+export function over(color: string, opacity: number, base: string): string {
+  const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [top, under] = [rgb(color), rgb(base)];
+  return `#${top
+    .map((c, i) =>
+      Math.round(c * opacity + under[i] * (1 - opacity))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
+
+// The reading's contrast while its target shows under it: higher than 4.5:1, so the target can be dimmer and still be read
+export const READING_OVER_TARGET = 6;
+
+/**
+ * A heater's field colors on what is behind them: the reading in the
+ * heater's own hue (its line's in the history), lighter or darker only as
+ * far as it needs to be read; the target dimmed toward the background,
+ * never below 4.5:1. A number alone (no target under it) is not dimmed.
+ */
+export function fieldColors(
+  color: string,
+  background: string,
+  withTarget: boolean,
+): { reading: string; target: string } {
+  const reading = readableColor(color, background, withTarget ? READING_OVER_TARGET : 4.5);
+  return { reading, target: withTarget ? dimmedColor(reading, background) : reading };
 }
 
 /**

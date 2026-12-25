@@ -3,6 +3,7 @@
 import { darkMode, type Config, type HomeAssistant } from "../ha";
 import { deviceOf } from "./device";
 import { FAMILIES, FAMILY_IDS } from "./families";
+import { over } from "./history";
 
 export const DEFAULT_REFLECTIONS = 4242;
 export const STYLE_KEYS = ["family", "frame", "door", "reflections", "status_bar"];
@@ -54,6 +55,8 @@ export interface Door {
   edge: string;
   text: string;
   ink: string;
+  // The part of the glass a number field's text is hardest to read on: its lightest for light ink, its darkest for dark
+  pane: string;
   glare: number;
 }
 
@@ -98,6 +101,13 @@ export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefi
           ? `${DARK_TEXT}; text-shadow: none`
           : `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`,
         ink: isLight(doorColor) ? "rgba(0, 0, 0, .85)" : "rgba(255, 255, 255, .95)",
+        pane: /^#[0-9a-f]{6}$/i.test(doorColor)
+          ? isLight(doorColor)
+            ? over("#000000", 0.25, doorColor)
+            : over("#ffffff", 0.12, doorColor)
+          : isLight(doorColor)
+            ? shade(doorColor, -25)
+            : shade(doorColor, 12),
         glare: 0.5,
       }
     : undefined;
