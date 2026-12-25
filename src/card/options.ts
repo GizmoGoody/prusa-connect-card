@@ -12,6 +12,7 @@ import {
   checkInteractions,
   checkOptions,
   doesAny,
+  featuresIn,
   featuresStyleOption,
   connectionBadgeOption,
   groupOf,
@@ -27,6 +28,7 @@ import {
   type HomeAssistant,
   type Interactions,
   type OptionGroups,
+  type View,
 } from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
 import { minimalFeature } from "../features";
@@ -78,11 +80,10 @@ export const OWN_KEYS = ["style", "features_options", "badges", "progress_edge",
  * option asks for them: print_start while a print is under way, print_end
  * otherwise).
  */
-export type View = "collapsed" | "compact" | "expanded";
-export const VIEWS: View[] = ["collapsed", "compact", "expanded"];
+export type { View } from "@gizmogoody/card-package";
 
-// The card's views options (views:), each value's label, and the defaults
-export const CARD_LOADS: [string, string][] = [
+// The card's views options (views:), each value's label, and the defaults: the card also loads in the compact view
+export const CARD_LOADS: [View, string][] = [
   ["collapsed", "Collapsed"],
   ["compact", "Compact"],
   ["expanded", "Expanded"],
@@ -234,11 +235,7 @@ export function innerTileConfig(
   const features: Config[] = Array.isArray(config.features) ? config.features : [];
   const moment: Moment = printing ? "print_start" : "print_end";
   const shown =
-    view === "expanded"
-      ? features
-      : view === "collapsed"
-        ? features.slice(0, 1)
-        : features.filter((f) => inCompact(f, moment));
+    view === "collapsed" ? features.slice(0, 1) : featuresIn(view, features, (f) => inCompact(f, moment));
   const inline = tile.features_position === "inline";
   const beside = inline && featuresOptions(config).title_row === true && shown.length > 0 && fits(shown[0]);
   if (inline && !beside) tile.features_position = "bottom";

@@ -12,8 +12,10 @@
 //   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
 import {
+  amongFeatures,
   barColor,
   cardActionFrom,
+  CardMemory,
   nextView,
   ProgressBorder,
   iconBadge,
@@ -27,7 +29,16 @@ import {
 } from "@gizmogoody/card-package";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
+import {
+  CARD_TYPE,
+  cssColor,
+  EDITOR_TYPE,
+  ENABLED,
+  JOB_PHASES,
+  PLACED,
+  PRINTER_STATES,
+  STATUS_BAR,
+} from "../const";
 import {
   adopt,
   findAllDeep,
@@ -76,7 +87,6 @@ import {
   progressVisibility,
   viewChanges,
   viewOptions,
-  VIEWS,
   type View,
 } from "./options";
 import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
@@ -193,6 +203,7 @@ export class PrusaConnectCard extends LitElement {
     checkConfig(config);
     checkFeatures(config.features);
     this._config = config;
+    this._memory = new CardMemory(CARD_TYPE, config.entity);
     this._view = this._preview ? (PREVIEW_OPEN.get(config.entity) ?? "expanded") : this._loadView();
     // Whether a print was under way when the card was left, so a print that started or ended since is followed (see _followJob)
     const stored = this._stored();
@@ -354,38 +365,27 @@ export class PrusaConnectCard extends LitElement {
     this.removeEventListener("prusa-lines", this._onLines);
   }
 
-  // The view, and the printer's state with it, are remembered in this browser, per printer
-  private get _storageKey(): string {
-    return `prusa-connect-card:${this._config?.entity}`;
-  }
+  // The view, and the printer's state with it, are remembered in this browser, per printer (the shared CardMemory)
+  private _memory?: CardMemory<{ job: boolean; elapsed: number }>;
 
   private _stored(): { view?: View; job?: boolean; elapsed?: number } {
-    try {
-      const stored = JSON.parse(window.localStorage.getItem(this._storageKey) ?? "{}");
-      return {
-        view: VIEWS.includes(stored?.view) ? stored.view : undefined,
-        job: typeof stored?.job === "boolean" ? stored.job : undefined,
-        elapsed: Number.isFinite(stored?.elapsed) ? stored.elapsed : undefined,
-      };
-    } catch {
-      // Storage can be unavailable (private windows), or hold something else; the card still works
-      return {};
-    }
+    const stored = this._memory?.read() ?? {};
+    return {
+      view: stored.view,
+      job: typeof stored.job === "boolean" ? stored.job : undefined,
+      elapsed: Number.isFinite(stored.elapsed) ? stored.elapsed : undefined,
+    };
   }
 
   /** Remember the view (not the preview's), whether a print is under way and its elapsed print time (the preview's too). */
   private _store(): void {
-    if (!this._config) return;
-    try {
-      const view = this._preview ? this._stored().view : this._view;
-      window.localStorage.setItem(
-        this._storageKey,
-        JSON.stringify({ view, job: this._job, elapsed: this._elapsed }),
-      );
-      this._storedElapsed = this._elapsed;
-    } catch {
-      // Storage can be unavailable (private windows); the card still works
-    }
+    if (!this._memory) return;
+    this._memory.write({
+      ...(this._preview ? {} : { view: this._view }),
+      job: this._job,
+      elapsed: this._elapsed,
+    });
+    this._storedElapsed = this._elapsed;
   }
 
   /**
@@ -395,8 +395,7 @@ export class PrusaConnectCard extends LitElement {
    */
   private _loadView(): View {
     const c = this._config;
-    const view = viewChanges(c) ? this._stored().view : undefined;
-    return view ?? (viewOptions(c).card_load as View);
+    return this._memory!.load(viewOptions(c).card_load as View, viewChanges(c));
   }
 
   /** The print's elapsed print time, while the printer has one. */
@@ -466,14 +465,6 @@ export class PrusaConnectCard extends LitElement {
     this.requestUpdate();
   }
 
-  /** True when a point is in one of the tile card's feature areas. */
-  private _amongFeatures({ x, y }: { x: number; y: number }): boolean {
-    return [...(this._tile?.shadowRoot?.querySelectorAll("hui-card-features") ?? [])].some((features) => {
-      const box = features.getBoundingClientRect();
-      return box.width > 0 && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
-    });
-  }
-
   // An interaction set to one of the card's actions changes its view (see INTERACTIONS), except one between the features
   private _pointerDown = {
     handleEvent: (ev: PointerEvent) => {
@@ -490,7 +481,7 @@ export class PrusaConnectCard extends LitElement {
     this._tapAt = undefined;
     // Collapsed while the printer is unavailable or unknown: no interaction changes that
     if (this._shown !== this._view) return;
-    if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
+    if (this._view !== "collapsed" && at && amongFeatures(this._tile, at)) return;
     const to = nextView(this._view, action);
     if (to) this._setView(to);
   };
@@ -644,6 +635,8 @@ export class PrusaConnectCard extends LitElement {
       // What a number field's text is read against: the glass, or else the style's frame (see the field's colors)
       "--prusa-field-pane": door?.pane,
       "--prusa-field-base": door ? undefined : look?.flat,
+      // The ring around an icon badge is the frame's color behind the icon (see iconBadgeStyles)
+      "--icon-badge-ring": look?.flat,
     };
     return html`<div
       class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
