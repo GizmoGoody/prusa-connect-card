@@ -1,4 +1,4 @@
-# Prusa Connect Card
+# Prusa Connect card
 
 A Home Assistant dashboard card for Prusa 3D printers. It is Home Assistant's own **tile card**, wrapped: the card builds a tile card for the printer's State sensor and adds to it. Everything a tile card does works the same way, with the same editor. The card layers on top:
 
@@ -36,7 +36,7 @@ The card needs Home Assistant 2026.1 or later. The card is published only as alp
 
 1. Go to **Settings → Marketplace**, open the menu (⋮) at the top right, and choose **Add from link**.
 2. Under **GitHub link**, enter `GizmoGoody/prusa-connect-card`. If you are asked for a type, choose **Dashboard**. Select **Add**.
-3. Go to **Settings → Devices & services → Marketplace**, and open the **Prusa Connect Card** device. Enable its **Pre-release** entity, then turn the switch on.
+3. Go to **Settings → Devices & services → Marketplace**, and open the **Prusa Connect card** device. Enable its **Pre-release** entity, then turn the switch on.
 4. Install the card from its page under **Settings → Marketplace**, and reload the browser.
 
 Each new alpha then shows up as an update.
@@ -51,7 +51,7 @@ On Home Assistant 2026.10 or earlier, use HACS the same way: under **Custom repo
 
 ## Adding the card
 
-Edit a dashboard, choose **Add card**, and pick **Prusa Connect Card**. Choose your printer: the card uses its State sensor. The card's own options are in the **Prusa** panel of the editor, below the tile card's options. Add features under **Features**, as on any tile card.
+Edit a dashboard, choose **Add card**, and pick **Prusa Connect**. Choose your printer: the card uses its State sensor. The card's own options are in the **Prusa Connect** section of the editor, below the tile card's options. Add features under **Features**, as on any tile card.
 
 ## Configuration
 
@@ -78,7 +78,7 @@ The card's own options:
 | `features_options.last_full_width`                                             | `true`                                                                       | With `features_position: inline`: a last feature alone in its row stretches across both columns (a feature left alone before a full-width feature always does)                                                                                                                                                                                                                                               |
 | `features_options.style`                                                       | `console`                                                                    | `match`, `flat` or `console`                                                                                                                                                                                                                                                                                                                                                                                 |
 | `features_options.enabled_color`                                               | `info`                                                                       | The color of buttons that are on, and of sliders                                                                                                                                                                                                                                                                                                                                                             |
-| `progress_edge.enabled`                                                        | `true`                                                                       | The progress edge, the same progress bar as the Border Card's                                                                                                                                                                                                                                                                                                                                                |
+| `progress_edge.enabled`                                                        | `true`                                                                       | The progress edge, the same progress bar as the border card's                                                                                                                                                                                                                                                                                                                                                |
 | `progress_edge.path`                                                           | `top`                                                                        | `full` (the whole border), `top`, `right`, `bottom`, `left`, or `custom` (between `start` and `end`)                                                                                                                                                                                                                                                                                                         |
 | `progress_edge.start_at`                                                       | `top`                                                                        | With `path: full`: the side whose middle the bar starts from                                                                                                                                                                                                                                                                                                                                                 |
 | `progress_edge.start`, `progress_edge.end`                                     | `0`, `360`                                                                   | With `path: custom`: the angles, in degrees clockwise from the top's middle                                                                                                                                                                                                                                                                                                                                  |

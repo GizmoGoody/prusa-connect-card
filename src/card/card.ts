@@ -13,6 +13,8 @@
 // - every sensor of the printer as an attribute for State content.
 import {
   barColor,
+  cardActionFrom,
+  nextView,
   ProgressBorder,
   iconBadge,
   iconBadgeStyles,
@@ -61,6 +63,7 @@ import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions,
+  INTERACTIONS,
   CHANNEL_PAD,
   checkConfig,
   DEFAULT_FEATURES_POSITION,
@@ -471,7 +474,7 @@ export class PrusaConnectCard extends LitElement {
     });
   }
 
-  // A tap, double tap or hold set to one of the card's actions changes its view (see VIEW_ACTIONS), except one between the features
+  // An interaction set to one of the card's actions changes its view (see INTERACTIONS), except one between the features
   private _pointerDown = {
     handleEvent: (ev: PointerEvent) => {
       this._tapAt = { x: ev.clientX, y: ev.clientY };
@@ -479,31 +482,17 @@ export class PrusaConnectCard extends LitElement {
     capture: true,
   };
 
-  private _gesture = (ev: CustomEvent) => {
-    const gesture = ev.detail?.prusa_connect_card;
-    if (!["compact", "expanded", "cycle"].includes(gesture)) return;
+  private _interaction = (ev: CustomEvent) => {
+    const action = cardActionFrom(ev, INTERACTIONS);
+    if (!action) return;
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
-    // Collapsed while the printer is unavailable or unknown: no gesture changes that
+    // Collapsed while the printer is unavailable or unknown: no interaction changes that
     if (this._shown !== this._view) return;
     if (this._view !== "collapsed" && at && this._amongFeatures(at)) return;
-    const view = this._view;
-    const to: View =
-      gesture === "compact"
-        ? view === "compact"
-          ? "collapsed"
-          : "compact"
-        : gesture === "expanded"
-          ? view === "expanded"
-            ? "collapsed"
-            : "expanded"
-          : view === "collapsed"
-            ? "compact"
-            : view === "compact"
-              ? "expanded"
-              : "collapsed";
-    this._setView(to);
+    const to = nextView(this._view, action);
+    if (to) this._setView(to);
   };
 
   /**
@@ -660,7 +649,7 @@ export class PrusaConnectCard extends LitElement {
       class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
       style=${styleMap(frame)}
       @pointerdown=${this._pointerDown}
-      @ll-custom=${this._gesture}
+      @ll-custom=${this._interaction}
     >
       <div class="clip under">
         <div id="body"></div>

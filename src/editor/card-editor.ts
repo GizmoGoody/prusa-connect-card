@@ -20,26 +20,26 @@ import {
   choiceHelp,
   featuresStyleField,
   connectionBadgeField,
+  createTileEditor,
   fire,
   fromForm,
   memo,
   menuField,
-  select,
   StatesProvider,
   toForm,
   type Config,
   type HomeAssistant,
+  type TileEditor,
 } from "@gizmogoody/card-package";
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
   badgeOptions,
   CARD_LOADS,
+  INTERACTIONS,
   cardGroups,
   DEFAULT_FEATURES_POSITION,
   featuresOptions,
-  gestureAction,
-  GESTURES,
   inCompact,
   minimal,
   OWN_KEYS,
@@ -50,7 +50,6 @@ import {
   progressVisibility,
   STATUS_BADGES,
   tileConfig,
-  VIEW_ACTIONS,
   viewOptions,
   type Moment,
 } from "../card/options";
@@ -68,191 +67,6 @@ function compactHelp(c: Config, moment: Moment): string {
   );
 }
 
-// The card's choices for each gesture, the menu's name in the tile editor's form (not saved), and Home Assistant's default action
-const GESTURE_CHOICES: [string, string][] = [
-  ["compact", "Compact view"],
-  ["expanded", "Expanded view"],
-  ["cycle", "Cycle through the views"],
-  ["action", "Home Assistant action"],
-];
-const menuName = (action: string) => `prusa_${action}`;
-const HA_DEFAULTS: Record<string, string> = { tap_action: "more-info", double_tap_action: "none" };
-// Each gesture's label in Interactions, and the label of Home Assistant's action picker below its menu
-const GESTURE_LABELS: Record<string, [string, string]> = {
-  tap_action: ["Tap behavior", "Home Assistant tap action"],
-  double_tap_action: ["Double tap behavior", "Home Assistant double tap action"],
-  hold_action: ["Hold behavior", "Home Assistant hold action"],
-  icon_tap_action: ["Icon tap behavior", "Home Assistant icon tap action"],
-  icon_double_tap_action: ["Icon double tap behavior", "Home Assistant icon double tap action"],
-  icon_hold_action: ["Icon hold behavior", "Home Assistant icon hold action"],
-};
-// Shown at once, then under Add interaction, in Home Assistant's order
-const SHOWN_GESTURES = ["tap_action", "double_tap_action"];
-const OPTIONAL_GESTURES = ["icon_tap_action", "hold_action", "icon_hold_action", "icon_double_tap_action"];
-
-/** The gesture menus' values, by their names in a form. */
-const menusData = (c: Config): Config =>
-  Object.fromEntries(Object.entries(gestureMenus(c)).map(([action, menu]) => [menuName(action), menu]));
-
-/** Each gesture's menu choice: one of the card's actions, or Home Assistant action. */
-const gestureMenus = (c: Config): Record<string, string> =>
-  Object.fromEntries(
-    GESTURES.map((g) => [g.action, VIEW_ACTIONS[gestureAction(c, g.action)?.action] ?? "action"]),
-  );
-
-const gestureHelp = (choice: string): string =>
-  (
-    ({
-      compact:
-        "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view shows the features turned on for a print start; otherwise, the features turned on for a print end.",
-      expanded: "Shows every feature, or collapses the card from the expanded view.",
-      cycle: "Steps from collapsed to compact to expanded, and back to collapsed.",
-      action: "Runs the Home Assistant action chosen below.",
-    }) as Record<string, string>
-  )[choice] ?? "";
-
-/** A gesture's menu, and Home Assistant's action picker for the gesture when the menu is Home Assistant action. */
-const gestureItems = (
-  action: string,
-  picker: Config | undefined,
-  menus: Record<string, string>,
-): Config[] => [
-  {
-    name: menuName(action),
-    label: GESTURE_LABELS[action][0],
-    helper: gestureHelp(menus[action]),
-    required: true,
-    selector: select(GESTURE_CHOICES),
-  },
-  ...(picker && menus[action] === "action" ? [{ ...picker, label: GESTURE_LABELS[action][1] }] : []),
-];
-
-/**
- * The tile card's Interactions with the card's menu for each gesture, in
- * place of the tile card's action menus: Tap behavior and Double tap
- * behavior shown, and the others under Add interaction, as the tile card
- * has them. Each gesture's Home Assistant action picker shows below its
- * menu only when the menu is Home Assistant action.
- */
-function withGestures(schema: Config[], menus: Record<string, string>): Config[] {
-  return schema.map((item) => {
-    if (!Array.isArray(item.schema)) return item;
-    if (item.name !== "interactions") return { ...item, schema: withGestures(item.schema, menus) };
-    // Home Assistant's action pickers, wherever Interactions has them (Add interaction's included)
-    const pickers = new Map<string, Config>();
-    const collect = (items: Config[]) =>
-      items.forEach((s) => (Array.isArray(s.schema) ? collect(s.schema) : s.name && pickers.set(s.name, s)));
-    collect(item.schema);
-    const ours = new Set(Object.keys(GESTURE_LABELS));
-    const others = item.schema.filter(
-      (s: Config) => s.name && !ours.has(s.name) && s.type !== "optional_actions",
-    );
-    const shown = SHOWN_GESTURES.flatMap((action, i) => [
-      ...(i ? [{ name: "", type: "divider" }] : []),
-      ...gestureItems(action, pickers.get(action), menus),
-    ]);
-    // Each under Add interaction is one item (named as the gesture's action, as Add interaction finds it): its menu and picker
-    const optional = {
-      name: "",
-      type: "optional_actions",
-      flatten: true,
-      schema: OPTIONAL_GESTURES.map((action) => ({
-        name: action,
-        label: GESTURE_LABELS[action][0],
-        type: "grid",
-        flatten: true,
-        column_min_width: "100%",
-        schema: gestureItems(action, pickers.get(action), menus),
-      })),
-    };
-    return { ...item, schema: [...shown, ...others, optional] };
-  });
-}
-
-// Tile card options this card sets itself, so they are left out of its editor:
-// the printer is chosen above it (as a device), and the icon is the state's
-const HIDDEN_TILE_OPTIONS = ["entity", "icon", "show_entity_picture"];
-
-function hideOptions(schema: Config[]): Config[] {
-  return schema
-    .filter((item) => !HIDDEN_TILE_OPTIONS.includes(item.name))
-    .map((item) => (Array.isArray(item.schema) ? { ...item, schema: hideOptions(item.schema) } : item));
-}
-
-type PatchedEditor = HTMLElement & {
-  _schema?: unknown;
-  _computeLabelCallback?: unknown;
-  _computeHelperCallback?: unknown;
-  _config?: Config;
-  setConfig(config: Config): void;
-  prusaMenus?: Record<string, string>;
-  prusaAdded?: string[];
-  prusaPatched?: boolean;
-};
-
-/**
- * The tile card's editor, with the options above left out and the card's
- * gesture menus in its Interactions (see withGestures). prusaMenus holds
- * each gesture's menu choice and prusaAdded the gestures under Add
- * interaction that the card's YAML sets: the editor's form shows them with
- * the tile card's options, while the tile card's own check sees only its
- * own (a gesture set to one of the card's actions is left out of them).
- * It is the tile card's own editor class, so it keeps every future change
- * to it.
- */
-function tileEditorType(): string | null {
-  if (customElements.get(TILE_EDITOR_TYPE)) return TILE_EDITOR_TYPE;
-  const Base = customElements.get("hui-tile-card-editor") as (new () => PatchedEditor) | undefined;
-  if (!Base) return null;
-  customElements.define(
-    TILE_EDITOR_TYPE,
-    class extends Base {
-      constructor() {
-        super();
-        const original = this._schema;
-        if (typeof original !== "function") return;
-        let lastIn: unknown, lastMenus: string | undefined, lastOut: unknown;
-        this._schema = (...args: unknown[]) => {
-          const schema = original.apply(this, args);
-          const menus = JSON.stringify(this.prusaMenus);
-          if (schema !== lastIn || menus !== lastMenus) {
-            lastIn = schema;
-            lastMenus = menus;
-            const shown = Array.isArray(schema) ? hideOptions(schema) : schema;
-            lastOut = Array.isArray(shown) && this.prusaMenus ? withGestures(shown, this.prusaMenus) : shown;
-          }
-          return lastOut;
-        };
-        // The card's fields carry their own label and help
-        for (const [name, key] of [
-          ["_computeLabelCallback", "label"],
-          ["_computeHelperCallback", "helper"],
-        ] as const) {
-          const callback = this[name];
-          if (typeof callback === "function")
-            this[name] = (item: Config, ...rest: unknown[]) => item?.[key] ?? callback(item, ...rest);
-        }
-        this.prusaPatched = true;
-      }
-
-      override setConfig(config: Config): void {
-        super.setConfig(config);
-        if (!this.prusaMenus) return;
-        const menus = Object.fromEntries(
-          Object.entries(this.prusaMenus).map(([action, menu]) => [menuName(action), menu]),
-        );
-        const added = Object.fromEntries(
-          (this.prusaAdded ?? [])
-            .filter((action) => !(action in config))
-            .map((action) => [action, undefined]),
-        );
-        this._config = { ...config, ...added, ...menus };
-      }
-    },
-  );
-  return TILE_EDITOR_TYPE;
-}
-
 /** hass with the card's entity carrying the printer's sensors as attributes, so State content can offer every one. */
 function withSensorAttributes(hass: HomeAssistant, entityId?: string): HomeAssistant {
   const stateObj = entityId ? hass.states[entityId] : undefined;
@@ -260,39 +74,6 @@ function withSensorAttributes(hass: HomeAssistant, entityId?: string): HomeAssis
   const attributes = { ...sensorAttributes(hass, entityId!, true), ...stateObj.attributes };
   return { ...hass, states: { ...hass.states, [entityId!]: { ...stateObj, attributes } } };
 }
-
-type TileEditor = HTMLElement & {
-  hass?: HomeAssistant;
-  lovelace?: unknown;
-  setConfig(config: Config): void;
-  prusaMenus?: Record<string, string>;
-  prusaAdded?: string[];
-  prusaPatched?: boolean;
-};
-
-/**
- * The card's gesture actions from the gesture menus' choices (see
- * gestureMenus): one of the card's actions, or under Home Assistant action
- * the action chosen below the menu (Home Assistant's default for a gesture
- * the card has its own default for, so that default is not taken). A menu
- * not shown leaves the card's action as it was.
- */
-function fromMenus(config: Config, values: Config, before: Config): Config {
-  const out = { ...config };
-  for (const g of GESTURES) {
-    const menu = values[menuName(g.action)];
-    delete out[menuName(g.action)];
-    if (menu === undefined) {
-      if (VIEW_ACTIONS[gestureAction(before, g.action)?.action]) out[g.action] = before[g.action];
-    } else if (menu !== "action") {
-      out[g.action] = { action: `view-${menu}` };
-    } else if (out[g.action] === undefined && HA_DEFAULTS[g.action]) {
-      out[g.action] = { action: HA_DEFAULTS[g.action] };
-    }
-  }
-  return out;
-}
-type TileCard = { getConfigElement(): Promise<TileEditor> };
 
 const label = (s: Config) => s.label ?? s.title ?? s.name;
 // The progress edge's fields (the shared progress bar's), with the card's own defaults, State color and text items
@@ -428,36 +209,27 @@ export class PrusaConnectCardEditor extends LitElement {
     this._configureTileEditor();
   }
 
-  /** The tile editor's options, without the gestures set to the card's actions, and the gesture menus for its Interactions (see withGestures). */
+  /** The tile editor's options: the tile card's, with the card's menus in its Interactions (the shared tile editor). */
   private _configureTileEditor(): void {
     const editor = this._tileEditor;
     const c = this._config;
     if (!editor || !c) return;
-    const menus = gestureMenus(c);
-    const tile = tileConfig(c);
-    for (const g of GESTURES) if (menus[g.action] !== "action") delete tile[g.action];
-    if (editor.prusaPatched) {
-      editor.prusaMenus = menus;
-      editor.prusaAdded = OPTIONAL_GESTURES.filter((action) => c[action] !== undefined);
-    }
-    editor.setConfig(tile);
+    editor.setConfig(tileConfig(c));
   }
 
   private async _loadTileEditor(): Promise<void> {
-    const helpers = await window.loadCardHelpers!();
-    helpers.createCardElement({ type: "tile", entity: this._config?.entity });
-    await customElements.whenDefined("hui-tile-card");
-    const original = await (customElements.get("hui-tile-card") as unknown as TileCard).getConfigElement();
-    const type = tileEditorType();
-    const editor = type ? (document.createElement(type) as TileEditor) : original;
+    const editor = await createTileEditor({
+      type: TILE_EDITOR_TYPE,
+      entity: this._config?.entity,
+      interactions: INTERACTIONS,
+    });
     editor.id = "tile";
     editor.addEventListener("config-changed", (ev) => {
       // The tile card's options changed: keep ours and pass the whole card on
       ev.stopPropagation();
       const c = this._config!;
       const own = Object.fromEntries(OWN_KEYS.filter((k) => k in c).map((k) => [k, c[k]]));
-      const detail = (ev as CustomEvent).detail.config;
-      const next: Config = { ...fromMenus(detail, detail, c), ...own, type: c.type };
+      const next: Config = { ...(ev as CustomEvent).detail.config, ...own, type: c.type };
       delete next.show_entity_picture;
       this._config = minimal(next, this._hass);
       this._fire();
@@ -487,7 +259,7 @@ export class PrusaConnectCardEditor extends LitElement {
       ${this._tileEditor ?? html`<div id="tile"></div>`}
       <ha-expansion-panel outlined expanded>
         <ha-domain-icon slot="leading-icon" .hass=${hass} domain=${DOMAIN} brand-fallback></ha-domain-icon>
-        <div slot="header" role="heading" aria-level="3">Prusa</div>
+        <div slot="header" role="heading" aria-level="3">Prusa Connect</div>
         <div class="content">
           <ha-expansion-panel id="style-panel" outlined>
             <div slot="header" role="heading" aria-level="3">Style</div>
@@ -738,10 +510,6 @@ export class PrusaConnectCardEditor extends LitElement {
               collapsed: collapsedHelp,
             },
           }),
-          // Without the tile editor's Interactions to hold them, the gesture menus are here
-          ...(this._tileEditor?.prusaPatched
-            ? []
-            : GESTURES.flatMap((g) => gestureItems(g.action, undefined, gestureMenus(c)))),
         ],
       },
     ];
@@ -751,7 +519,7 @@ export class PrusaConnectCardEditor extends LitElement {
     return {
       badges: toForm(badgeOptions(c), cardGroups().badges),
       features_options: featuresOptions(c),
-      views: { ...viewOptions(c), ...(this._tileEditor?.prusaPatched ? {} : menusData(c)) },
+      views: viewOptions(c),
     };
   }
 
@@ -781,7 +549,6 @@ export class PrusaConnectCardEditor extends LitElement {
       views: Object.fromEntries(
         ["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]]),
       ),
-      ...(this._tileEditor?.prusaPatched ? {} : fromMenus({}, v.views ?? {}, this._config!)),
     });
   }
 

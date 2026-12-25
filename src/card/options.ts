@@ -9,17 +9,23 @@ import {
   type ProgressOptions,
 } from "@gizmogoody/card-package";
 import {
+  checkInteractions,
   checkOptions,
+  doesAny,
   featuresStyleOption,
   connectionBadgeOption,
   groupOf,
   isGroup,
+  minimalInteractions,
   minimalOptions,
   minimalTile,
   optionsOf,
-  same,
+  VIEW_ACTIONS,
+  VIEW_DEFAULTS,
+  withCardActions,
   type Config,
   type HomeAssistant,
+  type Interactions,
   type OptionGroups,
 } from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
@@ -96,7 +102,7 @@ const VIEW_CHOICES: Record<string, [string, string][]> = {
   print_start: PRINT_STARTS,
   print_end: PRINT_ENDS,
 };
-export const VIEW_DEFAULTS: Record<string, string> = {
+export const VIEWS_DEFAULTS: Record<string, string> = {
   card_load: "collapsed",
   print_start: "expanded",
   print_end: "collapsed",
@@ -113,37 +119,29 @@ export const inCompact = (feature: Config | undefined, moment: Moment): boolean 
   feature?.views?.compact?.[moment] === true;
 
 /**
- * The card's own actions, for the tile card's tap_action and the other
- * gestures: show the compact view, show the expanded view, or step through
- * the views. Showing the view already shown collapses the card.
+ * The card's own actions for the interactions (the shared interactions):
+ * show the compact view, show the expanded view, or step through the views.
+ * Showing the view already shown collapses the card. Tap shows the compact
+ * view and double tap the expanded view by default.
  */
-export const VIEW_ACTIONS: Record<string, "compact" | "expanded" | "cycle"> = {
-  "view-compact": "compact",
-  "view-expanded": "expanded",
-  "view-cycle": "cycle",
-};
-// Each gesture's action key, as the tile card's, and the card's default for it (else the tile card's)
-export const GESTURES: { action: string; default?: string }[] = [
-  { action: "tap_action", default: "view-compact" },
-  { action: "double_tap_action", default: "view-expanded" },
-  { action: "hold_action" },
-  { action: "icon_tap_action" },
-  { action: "icon_double_tap_action" },
-  { action: "icon_hold_action" },
-];
-/** A gesture's action: as set, or the card's default for it. */
-export const gestureAction = (config: Config | undefined, action: string): Config | undefined => {
-  const fallback = GESTURES.find((g) => g.action === action)?.default;
-  return config?.[action] ?? (fallback ? { action: fallback } : undefined);
+export const INTERACTIONS: Interactions = {
+  actions: {
+    ...VIEW_ACTIONS,
+    "view-compact": {
+      ...VIEW_ACTIONS["view-compact"],
+      help: "Shows the compact view, or collapses the card from the compact view. While a print is under way, the compact view shows the features turned on for a print start; otherwise, the features turned on for a print end.",
+    },
+  },
+  defaults: VIEW_DEFAULTS,
 };
 
-/** Whether anything can change the card's view: a print's start or end, or a gesture. */
+/** Whether anything can change the card's view: a print's start or end, or an interaction. */
 export function viewChanges(config?: Config): boolean {
   const views = viewOptions(config);
   return (
     views.print_start !== "none" ||
     views.print_end !== "none" ||
-    GESTURES.some((g) => VIEW_ACTIONS[gestureAction(config, g.action)?.action] !== undefined)
+    doesAny(config, Object.keys(INTERACTIONS.actions), INTERACTIONS)
   );
 }
 
@@ -184,7 +182,7 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
       connection: connectionBadgeOption,
     },
     views: Object.fromEntries(
-      Object.entries(VIEW_CHOICES).map(([key, choices]) => [key, { choices, default: VIEW_DEFAULTS[key] }]),
+      Object.entries(VIEW_CHOICES).map(([key, choices]) => [key, { choices, default: VIEWS_DEFAULTS[key] }]),
     ),
   };
 }
@@ -194,6 +192,7 @@ export function checkConfig(config: Config): void {
   if (!config?.entity)
     throw new Error("Choose a printer: its State sensor from the Prusa Connect integration");
   checkOptions(config, cardGroups());
+  checkInteractions(config, INTERACTIONS);
   checkProgress(
     config.progress_edge,
     "progress_edge",
@@ -215,8 +214,8 @@ export function tileConfig(config: Config): Config {
 }
 
 /**
- * The tile card inside the card: a gesture set to one of the card's
- * actions (see VIEW_ACTIONS) is passed on as an action the card handles,
+ * The tile card inside the card: an interaction set to one of the card's
+ * actions (see INTERACTIONS) is passed on as an action the card handles,
  * and only the features of the view are passed on (see View), in their
  * order; printing says which compact view. With the features inline and
  * features_options.title_row on, the first of them sits beside the title when it fits there (fits: one row at
@@ -231,11 +230,7 @@ export function innerTileConfig(
   printing = false,
   fits: (feature: Config) => boolean = () => true,
 ): Config {
-  const tile = tileConfig(config);
-  for (const g of GESTURES) {
-    const action = VIEW_ACTIONS[gestureAction(config, g.action)?.action];
-    if (action) tile[g.action] = { action: "fire-dom-event", prusa_connect_card: action };
-  }
+  const tile = withCardActions(tileConfig(config), config, INTERACTIONS);
   const features: Config[] = Array.isArray(config.features) ? config.features : [];
   const moment: Moment = printing ? "print_start" : "print_end";
   const shown =
@@ -274,12 +269,11 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   );
   if (edge) out.progress_edge = edge;
   else delete out.progress_edge;
-  for (const g of GESTURES) if (g.default && same(out[g.action], { action: g.default })) delete out[g.action];
   if (hass && Array.isArray(out.features)) {
     const device = deviceOf(hass, out.entity);
     out.features = out.features.map((feature: Config) => minimalFeature(feature, device, out.entity));
   }
-  return minimalTile(out, {
+  return minimalTile(minimalInteractions(out, INTERACTIONS), {
     features_position: DEFAULT_FEATURES_POSITION,
     name: DEFAULT_NAME,
     state_content: DEFAULT_STATE_CONTENT,
