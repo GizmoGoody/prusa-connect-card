@@ -22,6 +22,11 @@ import {
   featuresStyleField,
   connectionBadgeField,
   createTileEditor,
+  deviceField,
+  editorStyles,
+  innerSection,
+  noteFeatures,
+  productSection,
   fire,
   fromForm,
   memo,
@@ -33,7 +38,6 @@ import {
   type TileEditor,
 } from "@gizmogoody/card-package";
 import { PREVIEW_OPEN } from "../card/card";
-import { noteFeatures } from "./features-sync";
 import {
   badgeOptions,
   CARD_LOADS,
@@ -106,49 +110,26 @@ const STATUS_BAR_SCHEMA = [
 const helper = (s: Config) => s.helper;
 
 export class PrusaConnectCardEditor extends LitElement {
-  static override styles = css`
-    #tile {
-      display: block;
-    }
-    #printer {
-      display: block;
-      margin-bottom: 24px;
-    }
-    ha-expansion-panel {
-      display: block;
-      margin-top: 24px;
-      --expansion-panel-content-padding: 0;
-      border-radius: var(--ha-border-radius-md, 8px);
-      --ha-card-border-radius: var(--ha-border-radius-md, 8px);
-    }
-    ha-expansion-panel > [slot="header"] {
-      margin: 0;
-      font-size: inherit;
-      font-weight: inherit;
-    }
-    .content {
-      padding: 12px;
-      display: grid;
-      gap: 16px;
-    }
-    .row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .group {
-      padding: 12px;
-      display: grid;
-      gap: 16px;
-    }
-    .visibility .heading {
-      font-weight: 500;
-    }
-    .visibility .help {
-      margin: 4px 0 12px;
-      color: var(--secondary-text-color);
-    }
-  `;
+  static override styles = [
+    editorStyles,
+    css`
+      #tile {
+        display: block;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .visibility .heading {
+        font-weight: 500;
+      }
+      .visibility .help {
+        margin: 4px 0 12px;
+        color: var(--secondary-text-color);
+      }
+    `,
+  ];
 
   private _hass?: HomeAssistant;
   private _config?: Config;
@@ -249,105 +230,93 @@ export class PrusaConnectCardEditor extends LitElement {
     const style = c ? styleOptions(c, hass) : undefined;
     const look = c && style && hass ? lookOf(style, hass) : undefined;
     const edge = c ? this._edgeForm(c, hass) : undefined;
-    return html` <ha-form
-        id="printer"
-        .hass=${hass}
-        .schema=${c ? memo(this._printerSchema()) : []}
-        .data=${{ device: c && hass?.entities?.[c.entity]?.device_id }}
-        .computeLabel=${label}
-        @value-changed=${this._printerChanged}
-      ></ha-form>
-      ${this._tileEditor ?? html`<div id="tile"></div>`}
-      <ha-expansion-panel outlined expanded>
-        <ha-domain-icon slot="leading-icon" .hass=${hass} domain=${DOMAIN} brand-fallback></ha-domain-icon>
-        <div slot="header" role="heading" aria-level="3">Prusa Connect</div>
-        <div class="content">
-          <ha-expansion-panel id="style-panel" outlined>
-            <div slot="header" role="heading" aria-level="3">Style</div>
-            <div class="group">
-              <ha-form
-                id="style"
-                .hass=${hass}
-                .schema=${style ? memo(this._styleSchema(style.family)) : []}
-                .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "" } : {}}
-                .computeLabel=${label}
-                .computeHelper=${helper}
-                @value-changed=${this._styleChanged}
-              ></ha-form>
-              <div class="row" id="row" style=${look?.door ? "" : "display: none"}>
-                <ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button>
-              </div>
-              <ha-form
-                id="status-bar"
-                .hass=${hass}
-                .schema=${look?.door ? STATUS_BAR_SCHEMA : []}
-                .data=${{ status_bar: style?.status_bar }}
-                .computeLabel=${label}
-                .computeHelper=${helper}
-                @value-changed=${this._styleChanged}
-              ></ha-form>
-            </div>
-          </ha-expansion-panel>
-          <ha-form
-            id="form"
-            .hass=${hass}
-            .schema=${c ? memo(this._schema(c, !!look)) : []}
-            .data=${c ? this._data(c) : {}}
-            .computeLabel=${label}
-            .computeHelper=${helper}
-            @value-changed=${this._changed}
-          ></ha-form>
-          <ha-expansion-panel id="progress-panel" outlined>
-            <div slot="header" role="heading" aria-level="3">Progress edge</div>
-            <div class="group">
-              <ha-form
-                id="progress"
-                .hass=${hass}
-                .schema=${edge ? memo(edge.schema) : []}
-                .data=${edge?.data ?? {}}
-                .computeLabel=${label}
-                .computeHelper=${helper}
-                @value-changed=${this._progressChanged}
-              ></ha-form>
-              <div class="visibility">
-                <div class="heading">Visibility</div>
-                <p class="help">
-                  The progress edge shows when all conditions below are met. With no conditions, the edge
-                  always shows. By default, the edge shows while the printer is printing or paused. While the
-                  dashboard is edited, and in this preview, the edge always shows, with a sample print at 75%
-                  when the printer has no print.
-                </p>
-                ${
-                  this._conditionsReady && c
-                    ? html`<ha-card-conditions-editor
-                        id="visibility"
-                        .hass=${hass}
-                        .conditions=${this._visibility(c, hass)}
-                        @value-changed=${this._visibilityChanged}
-                      ></ha-card-conditions-editor>`
-                    : ""
-                }
-              </div>
-            </div>
-          </ha-expansion-panel>
-        </div>
-      </ha-expansion-panel>`;
-  }
-
-  private _printerSchema(): Config[] {
-    return [
-      {
-        name: "device",
-        label: "Printer",
-        required: true,
-        selector: {
-          device: {
-            integration: DOMAIN,
-            entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }],
-          },
-        },
+    return html`${deviceField({
+      hass,
+      label: "Printer",
+      filter: {
+        integration: DOMAIN,
+        entity: [{ integration: DOMAIN, domain: "sensor", device_class: "enum" }],
       },
-    ];
+      entity: c?.entity,
+      entityOf: (device) => printerState(this._hass, device),
+      picked: (entity) => this._update({ entity }),
+    })}
+    ${this._tileEditor ?? html`<div id="tile"></div>`}
+    ${productSection(
+      hass,
+      DOMAIN,
+      "Prusa Connect",
+      html`${innerSection(
+          "Style",
+          html`
+            <ha-form
+              id="style"
+              .hass=${hass}
+              .schema=${style ? memo(this._styleSchema(style.family)) : []}
+              .data=${style ? { family: style.family, frame: style.frame ?? "", door: style.door ?? "" } : {}}
+              .computeLabel=${label}
+              .computeHelper=${helper}
+              @value-changed=${this._styleChanged}
+            ></ha-form>
+            <div class="row" id="row" style=${look?.door ? "" : "display: none"}>
+              <ha-button id="randomize" @click=${this._randomize}>Randomize reflections</ha-button>
+            </div>
+            <ha-form
+              id="status-bar"
+              .hass=${hass}
+              .schema=${look?.door ? STATUS_BAR_SCHEMA : []}
+              .data=${{ status_bar: style?.status_bar }}
+              .computeLabel=${label}
+              .computeHelper=${helper}
+              @value-changed=${this._styleChanged}
+            ></ha-form>
+          `,
+          { id: "style-panel" },
+        )}
+        <ha-form
+          id="form"
+          .hass=${hass}
+          .schema=${c ? memo(this._schema(c, !!look)) : []}
+          .data=${c ? this._data(c) : {}}
+          .computeLabel=${label}
+          .computeHelper=${helper}
+          @value-changed=${this._changed}
+        ></ha-form>
+        ${innerSection(
+          "Progress edge",
+          html`
+            <ha-form
+              id="progress"
+              .hass=${hass}
+              .schema=${edge ? memo(edge.schema) : []}
+              .data=${edge?.data ?? {}}
+              .computeLabel=${label}
+              .computeHelper=${helper}
+              @value-changed=${this._progressChanged}
+            ></ha-form>
+            <div class="visibility">
+              <div class="heading">Visibility</div>
+              <p class="help">
+                The progress edge shows when all conditions below are met. With no conditions, the edge always
+                shows. By default, the edge shows while the printer is printing or paused. While the dashboard
+                is edited, and in this preview, the edge always shows, with a sample print at 75% when the
+                printer has no print.
+              </p>
+              ${
+                this._conditionsReady && c
+                  ? html`<ha-card-conditions-editor
+                      id="visibility"
+                      .hass=${hass}
+                      .conditions=${this._visibility(c, hass)}
+                      @value-changed=${this._visibilityChanged}
+                    ></ha-card-conditions-editor>`
+                  : ""
+              }
+            </div>
+          `,
+          { id: "progress-panel" },
+        )}`,
+    )}`;
   }
 
   private _styleSchema(family: string): Config[] {
@@ -514,12 +483,6 @@ export class PrusaConnectCardEditor extends LitElement {
       features_options: featuresOptions(c),
       views: viewOptions(c),
     };
-  }
-
-  private _printerChanged(ev: CustomEvent): void {
-    ev.stopPropagation();
-    const state = printerState(this._hass, ev.detail.value?.device);
-    if (state && state !== this._config?.entity) this._update({ entity: state });
   }
 
   private _styleChanged(ev: CustomEvent): void {
