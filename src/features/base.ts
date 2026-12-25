@@ -199,9 +199,12 @@ export class PrusaElement extends LitElement {
 
   /**
    * The feature's settings: the values each takes, and its default for a
-   * printer. Without a printer, the controls any printer can have.
+   * printer (entityId: the card's entity). Without a printer, the controls
+   * any printer can have. The editor shows these defaults, and a Save leaves
+   * out the settings at them (see minimalFeature).
    */
-  static settings(device?: Device): OptionGroup {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Prusa history's default entities start with the card's entity
+  static settings(device?: Device, entityId?: string): OptionGroup {
     const { label, options = [] } = this.form;
     return {
       ...(label
@@ -209,7 +212,7 @@ export class PrusaElement extends LitElement {
             [this.controlsKey]: {
               choices: this.controlIds(device ?? ANY_PRINTER).map((id) => [id, id] as const),
               list: true,
-              ...(device ? { default: this.defaultsFor(device) } : {}),
+              ...(device ? { default: this.defaultControls(device) } : {}),
             },
           }
         : {}),
@@ -267,12 +270,25 @@ export class PrusaElement extends LitElement {
    * (they show once it does).
    */
   static offered(device: Device, hass: HomeAssistant): { value: string; label: string }[] {
-    return this.controlIds(device).flatMap((id) => {
+    return this.offeredIds(device).map((id) =>
+      present(this.controlFor(id, device).control!, device)
+        ? { value: id, label: this.nameOf(id, device, hass) }
+        : { value: id, label: `${this.controlFor(id, device).control!.option ?? id} (not offered yet)` },
+    );
+  }
+
+  /** The ids of the controls the feature offers for a printer (see offered). */
+  static offeredIds(device: Device): string[] {
+    return this.controlIds(device).filter((id) => {
       const { control } = this.controlFor(id, device);
-      if (!control) return [];
-      if (present(control, device)) return [{ value: id, label: this.nameOf(id, device, hass) }];
-      return PENDING.includes(id) ? [{ value: id, label: `${control.option ?? id} (not offered yet)` }] : [];
+      return !!control && (present(control, device) || PENDING.includes(id));
     });
+  }
+
+  /** The controls shown for a printer when none are chosen, of those it offers. */
+  static defaultControls(device: Device): string[] {
+    const offered = this.offeredIds(device);
+    return this.defaultsFor(device).filter((id) => offered.includes(id));
   }
 
   /** The controls of this feature that the integration does not offer yet, by name. */
@@ -292,7 +308,6 @@ export class PrusaElement extends LitElement {
     const { label, helper, options = [] } = this.form;
     const device = deviceOf(hass, entityId);
     const offered = this.offered(device, hass);
-    const values = offered.map((o) => o.value);
     return {
       pending: this.pendingOf(device),
       schema: [
@@ -319,7 +334,7 @@ export class PrusaElement extends LitElement {
           ? {
               [this.controlsKey]: Array.isArray(c[this.controlsKey])
                 ? c[this.controlsKey]
-                : this.defaultsFor(device).filter((value) => values.includes(value)),
+                : this.defaultControls(device),
             }
           : {}),
         ...(this.display ? { show: displayOf(c) } : {}),

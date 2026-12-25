@@ -410,6 +410,41 @@
       `turned off, nothing is saved (${JSON.stringify(featureFired)})`,
     );
 
+    // A feature's setting set to its default is not saved, in the feature's editor and in the card's (O-1)
+    change(featureForm, { ...featureForm.data, rows: 5, full_width: false });
+    check(
+      "feature editor",
+      !("rows" in featureFired) && !("full_width" in featureFired),
+      `the defaults are left out (${JSON.stringify(featureFired)})`,
+    );
+    let saved;
+    const cardEditor = document.createElement("prusa-connect-card-editor");
+    cardEditor.addEventListener("config-changed", (ev) => (saved = ev.detail.config));
+    cardEditor.hass = makeHass();
+    cardEditor.setConfig({
+      type: "custom:prusa-connect-card",
+      entity: "sensor.office_core_one_state",
+      features: [
+        { type: "custom:prusa-movement", show: "icons", only_z_while_printing: true, units: false },
+        { type: "custom:prusa-history", rows: 5, colors: {}, views: { compact: { print_start: false } } },
+        { type: "custom:prusa-cameras", camera_view: "auto", print_margin: 10, show_last_updated: false },
+      ],
+    });
+    document.getElementById("cards").append(cardEditor);
+    await wait(100);
+    const cardForm = cardEditor.shadowRoot.getElementById("form");
+    change(cardForm, { ...cardForm.data });
+    check(
+      "editor",
+      JSON.stringify(saved?.features) ===
+        JSON.stringify([
+          { type: "custom:prusa-movement" },
+          { type: "custom:prusa-history" },
+          { type: "custom:prusa-cameras", show_last_updated: false },
+        ]),
+      `a Save of the card leaves out the features' settings at their defaults (${JSON.stringify(saved?.features)})`,
+    );
+
     // Every option the card adds is checked by setConfig
     let error;
     try {

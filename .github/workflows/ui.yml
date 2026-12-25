@@ -1,7 +1,8 @@
 # The card in the real Home Assistant (the shared package's card-ui.yml):
 # the basic test on every push and once a week, which catches Home Assistant
 # updates; start the detailed test by hand when a change calls for it, and
-# before every stable release.
+# before every stable release, with a baseline to compare the gallery with
+# an earlier version.
 name: Real Home Assistant
 
 on:
@@ -14,6 +15,10 @@ on:
       level:
         type: choice
         options: [basic, detailed]
+      baseline:
+        description: A tag or commit of the card to compare the gallery with, such as v0.1.0-alpha.55
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -24,3 +29,4 @@ jobs:
     with:
       card: prusa-connect-card
       level: ${{ inputs.level || 'basic' }}
+      baseline-ref: ${{ inputs.baseline || '' }}

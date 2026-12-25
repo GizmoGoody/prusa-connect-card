@@ -1,4 +1,4 @@
-import type { Config } from "@gizmogoody/card-package";
+import { groupOf, isGroup, minimalGroup, type Config } from "@gizmogoody/card-package";
 import type { Device } from "../printer/device";
 import type { PrusaElement } from "./base";
 import { PrusaCameras } from "./cameras";
@@ -49,4 +49,24 @@ export function checkFeatures(features: unknown): void {
     const type = `${feature?.type ?? ""}`;
     if (type.startsWith("custom:")) FEATURES[type.slice("custom:".length)]?.check(feature, `features[${i}]`);
   });
+}
+
+/**
+ * A feature as a Save writes it: no setting at its default for the printer
+ * (entityId: the card's entity), no compact switch that is off, and no empty
+ * group. A feature that is not the card's stays as it is.
+ */
+export function minimalFeature(feature: Config, device: Device, entityId?: string): Config {
+  const type = isGroup(feature) ? FEATURES[`${feature.type ?? ""}`.replace(/^custom:/, "")] : undefined;
+  if (!type) return feature;
+  const out = minimalGroup(feature, type.settings(device, entityId));
+  const views: Config = { ...groupOf(out, "views") };
+  const compact = Object.fromEntries(
+    Object.entries(groupOf(views, "compact")).filter(([, on]) => on === true),
+  );
+  if (Object.keys(compact).length) views.compact = compact;
+  else delete views.compact;
+  if (Object.keys(views).length) out.views = views;
+  else delete out.views;
+  return out;
 }

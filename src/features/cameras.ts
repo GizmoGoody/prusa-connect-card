@@ -131,6 +131,7 @@ export class PrusaCameras extends PrusaFeature {
   }
 
   static override settings(device?: Device): OptionGroup {
+    // The editor's defaults (see editor): the printer's cameras, and the controls offered
     return {
       cameras: device ? { default: device.cameras.map((camera) => camera.entityId) } : {},
       camera_view: { choices: CAMERA_VIEWS, default: "auto" },

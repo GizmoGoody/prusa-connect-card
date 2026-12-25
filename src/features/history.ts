@@ -64,15 +64,15 @@ export class PrusaHistory extends PrusaElement {
     return heaterIds(device).flatMap((reading) => [reading, targetOf(reading)]);
   }
 
-  static override settings(): OptionGroup {
+  static override settings(device?: Device, entityId?: string): OptionGroup {
     return {
-      entities: {},
+      entities: device ? { default: entitiesOf({}, device, entityId) } : {},
       hours_to_show: { type: "number" },
       expand_legend: { type: "boolean", default: false },
       min_y_axis: { type: "number" },
       max_y_axis: { type: "number" },
       fit_y_data: { type: "boolean", default: false },
-      colors: {},
+      colors: { default: {} },
       rows: { type: "number", default: DEFAULT_ROWS },
       full_width: { type: "boolean", default: false },
       views: {},
