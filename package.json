@@ -1,6 +1,6 @@
 {
   "name": "prusa-connect-card",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.56",
   "description": "Prusa printers at a glance: job, temperatures, history and cameras.",
   "private": true,
   "type": "module",
