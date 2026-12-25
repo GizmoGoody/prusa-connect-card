@@ -34,7 +34,7 @@ import {
   type Config,
   type HassEntity,
   type HomeAssistant,
-} from "../ha";
+} from "@gizmogoody/card-package";
 import {
   changedFor,
   deviceOf,

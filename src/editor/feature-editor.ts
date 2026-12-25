@@ -1,7 +1,14 @@
 // The features' editor: one element; the form is the feature's (its static editor).
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
-import { fire, memo, same, type Config, type FeatureContext, type HomeAssistant } from "../ha";
+import {
+  fire,
+  memo,
+  same,
+  type Config,
+  type FeatureContext,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { inCompact, type Moment } from "../card/options";
 import { FEATURES } from "../features";
 import type { FeatureForm } from "../features/base";

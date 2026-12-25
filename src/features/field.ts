@@ -4,7 +4,14 @@
 // reading), and an arrow beside both while it heats or cools; a hold turns
 // that heater off, and another hold sets the target it had.
 import { html, LitElement, nothing } from "lit";
-import { darkMode, entityName, known, usable, type HassEntity, type HomeAssistant } from "../ha";
+import {
+  darkMode,
+  entityName,
+  known,
+  usable,
+  type HassEntity,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { heaterState } from "../printer/device";
 import { fieldColors, over } from "../printer/history";
 import { toHex } from "./base";

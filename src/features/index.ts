@@ -1,4 +1,4 @@
-import type { Config } from "../ha";
+import type { Config } from "@gizmogoody/card-package";
 import type { Device } from "../printer/device";
 import type { PrusaElement } from "./base";
 import { PrusaCameras } from "./cameras";

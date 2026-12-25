@@ -8,7 +8,7 @@
 // here too. Fires crops-changed with the feature's new `crops`, and
 // margin-changed with its `print_margin`.
 import { css, html, LitElement, nothing, svg, type TemplateResult } from "lit";
-import { entityName, fire, memo, select, type Config, type HomeAssistant } from "../ha";
+import { entityName, fire, memo, select, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import {
   boxOf,
   cameraCrops,

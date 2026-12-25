@@ -18,7 +18,7 @@ import {
   type Config,
   type FeatureContext,
   type HomeAssistant,
-} from "../ha";
+} from "@gizmogoody/card-package";
 import {
   controlOf,
   heaterIds,

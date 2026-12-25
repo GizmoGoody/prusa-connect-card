@@ -18,7 +18,7 @@
 // printer/controls.ts): they show once the integration adds their entities.
 import { printBadge } from "@gizmogoody/card-package";
 import { CARD_TYPE, EDITOR_TYPE, FEATURE_EDITOR_TYPE, VERSION } from "./const";
-import { define } from "./ha";
+import { define } from "@gizmogoody/card-package";
 import { PrusaConnectCard } from "./card/card";
 import { PrusaConnectCardEditor } from "./editor/card-editor";
 import { PrusaFeatureEditor } from "./editor/feature-editor";

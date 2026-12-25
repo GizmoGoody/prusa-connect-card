@@ -1,6 +1,6 @@
 // Every control a feature can show, and how each works.
 import { JOB_PHASES, PRINTER_STATES } from "../const";
-import type { Config, HomeAssistant } from "../ha";
+import type { Config, HomeAssistant } from "@gizmogoody/card-package";
 import type { Device } from "./device";
 
 /** What the controls' rules look at: hass, the printer, its phase and the feature's configuration. */
@@ -81,6 +81,7 @@ export const CONTROLS: Record<string, ControlSpec> = {
       title: "Stop the print?",
       text: "The print stops and cannot be resumed.",
       confirm_text: "Stop print",
+      dismiss_text: "Keep it",
     },
     confirmOption: "ask_before_stopping",
   },
@@ -150,6 +151,7 @@ export const CONTROLS: Record<string, ControlSpec> = {
       title: "Reset the printer?",
       text: "The printer restarts. A print under way stops.",
       confirm_text: "Reset printer",
+      dismiss_text: "Keep it",
     },
     confirmOption: "ask_before_resetting",
   },

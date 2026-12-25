@@ -1,6 +1,6 @@
 // The card's style: the printer family's frame behind the card, and the
 // door behind the title (the CORE One's).
-import { darkMode, type Config, type HomeAssistant } from "../ha";
+import { darkMode, type Config, type HomeAssistant } from "@gizmogoody/card-package";
 import { deviceOf } from "./device";
 import { FAMILIES, FAMILY_IDS } from "./families";
 import { over } from "./history";

@@ -3,7 +3,7 @@
 // feature's editor when the visual editor comes back, even after the
 // feature was changed in the card's YAML. The card's editor notes each
 // feature's change here, and the feature's editor takes the latest.
-import type { Config } from "../ha";
+import type { Config } from "@gizmogoody/card-package";
 
 // Each feature as it was, by its key, to what it became
 const changed = new Map<string, Config>();

@@ -12,7 +12,15 @@
 // the picture keep their shape, so a crop can neither collapse nor stretch them.
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { ENABLED, TIME_FORMATS } from "../const";
-import { entityName, findDeep, fire, moreInfo, select, type Config, type HomeAssistant } from "../ha";
+import {
+  entityName,
+  findDeep,
+  fire,
+  moreInfo,
+  select,
+  type Config,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { deviceOf, type Camera } from "../printer/device";
 import { zMovesOf } from "../printer/families";
 import { cardOf, displayField, displayOf, PrusaFeature, type FeatureForm } from "./base";

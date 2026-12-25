@@ -16,7 +16,14 @@ import {
 } from "@gizmogoody/card-package";
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
-import { fire, memo, select, StatesProvider, type Config, type HomeAssistant } from "../ha";
+import {
+  fire,
+  memo,
+  select,
+  StatesProvider,
+  type Config,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { PREVIEW_OPEN } from "../card/card";
 import { noteFeatures } from "./features-sync";
 import {
