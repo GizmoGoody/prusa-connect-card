@@ -16,20 +16,6 @@ const COMPACT_FIELDS: Record<string, Moment> = {
   compact_print_end: "print_end",
 };
 
-/** A form with each menu's help for the option chosen (an item's choices), after its own help. */
-function withChoiceHelp(schema: Config[], data: Config): Config[] {
-  return schema.map((item) => {
-    if (Array.isArray(item.schema))
-      return {
-        ...item,
-        schema: withChoiceHelp(item.schema, item.name && !item.flatten ? (data?.[item.name] ?? {}) : data),
-      };
-    if (!item.choices) return item;
-    const { choices, ...rest } = item;
-    return { ...rest, helper: [item.helper, choices[data?.[item.name]]].filter(Boolean).join(" ") };
-  });
-}
-
 /** The feature's options with the compact view's switches saved as views.compact, each left out when off. */
 function withCompactViews(value: Config): Config {
   const out = { ...value };
@@ -89,6 +75,7 @@ export class PrusaFeatureEditor extends LitElement {
         ? FEATURES[`${this._config.type ?? ""}`.replace(/^custom:/, "")]?.editor(
             this._hass,
             this._context?.entity_id,
+            this._config,
           )
         : undefined;
     if (!form) return undefined;
@@ -143,7 +130,7 @@ export class PrusaFeatureEditor extends LitElement {
       }
       <ha-form
         .hass=${this._hass}
-        .schema=${memo(withChoiceHelp(form.schema, form.data(this._config!)))}
+        .schema=${memo(form.schema)}
         .data=${form.data(this._config!)}
         .computeLabel=${label}
         .computeHelper=${helper}

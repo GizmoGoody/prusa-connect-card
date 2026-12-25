@@ -475,6 +475,29 @@
       ),
       "Tap behavior uses Home Assistant's action selector, more info by default",
     );
+    // Each menu: a lead sentence, then only the chosen option's help (the shared menus)
+    const helpOf = (form, name) => form.schema.find((f) => f.name === name)?.helper;
+    const liveForm = customElements
+      .get("prusa-cameras")
+      .editor(makeHass(), "sensor.office_core_one_state", { camera_view: "live", show: "names" });
+    check(
+      "menus",
+      helpOf(liveForm, "show") === "What each key shows. Names: each key shows its name.",
+      `Show: its lead, then Names (${helpOf(liveForm, "show")})`,
+    );
+    check(
+      "menus",
+      /^How the picture follows the camera\. Live: /.test(helpOf(liveForm, "camera_view") ?? ""),
+      `Camera view: its lead, then Live (${helpOf(liveForm, "camera_view")})`,
+    );
+    const printForm = customElements
+      .get("prusa-print")
+      .editor(makeHass(), "sensor.office_core_one_state", {});
+    check(
+      "menus",
+      helpOf(printForm, "show") === "What each key shows. Icons: each key shows its icon.",
+      `Show by default: Icons (${helpOf(printForm, "show")})`,
+    );
 
     // Custom, in the Crop selector: two opposite corners tapped make a crop, kept until something else is chosen
     const menuIn = (feature) => keyNamed(feature, "crop")?.querySelector("ha-control-select-menu");

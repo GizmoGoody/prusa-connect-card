@@ -13,10 +13,13 @@ import { CARD_TYPE, cssColor, ENABLED, HEAT_TINTS } from "../const";
 import {
   checkGroup,
   darkMode,
+  faceOf,
   entityName,
   isGroup,
   orList,
-  select,
+  showField,
+  showOption,
+  SHOWS,
   usable,
   type Config,
   type FeatureContext,
@@ -38,34 +41,9 @@ import { itemsOf, type Item } from "./keys";
 import { ITEM_MIN, RowFitter } from "./rows";
 import { featureStyles } from "./styles";
 
-// What a feature's keys show: their icons, their names, or both
-export const DISPLAYS: [string, string][] = [
-  ["icons", "Icons"],
-  ["names", "Names"],
-  ["both", "Icons and names"],
-];
+// What a feature's keys show (the shared Show option): their icons, their names, or both
 export const displayOf = (config?: Config, fallback = "icons"): string =>
-  DISPLAYS.some(([value]) => value === config?.show) ? config!.show : fallback;
-// choices: the help for each option, which the feature editor shows for the option chosen
-export const displayField = () => ({
-  name: "show",
-  label: "Show",
-  selector: select(DISPLAYS),
-  choices: {
-    icons: "Each control shows its icon.",
-    names: "Each control shows its name.",
-    both: "Each control shows its icon and its name.",
-  },
-});
-
-/** What a key shows with Show: its icon, its text, or both. */
-function faceOf(b: Item, display: string) {
-  const icon = !!(b.entity || b.icon),
-    text = !!b.text;
-  const showIcon = icon && (display !== "names" || !text);
-  const showText = text && (display !== "icons" || !showIcon || !!b.alwaysText);
-  return { showIcon, showText };
-}
+  SHOWS.some(([value]) => value === config?.show) ? config!.show : fallback;
 
 /** The Prusa Connect card a feature is in, if any. */
 export function cardOf(el: Element): (HTMLElement & { config?: Config }) | undefined {
@@ -216,7 +194,7 @@ export class PrusaElement extends LitElement {
             },
           }
         : {}),
-      ...(this.display ? { show: { choices: DISPLAYS, default: "icons" } } : {}),
+      ...(this.display ? { show: showOption("icons") } : {}),
       ...Object.fromEntries(
         options.map((option) => [
           option.name,
@@ -303,8 +281,8 @@ export class PrusaElement extends LitElement {
     return this.offered(device, hass).length > 0;
   }
 
-  /** The feature's editor form: its controls, display and options. */
-  static editor(hass: HomeAssistant, entityId?: string): FeatureForm {
+  /** The feature's editor form for its settings now (config): its controls, Show and options. */
+  static editor(hass: HomeAssistant, entityId?: string, config: Config = {}): FeatureForm {
     const { label, helper, options = [] } = this.form;
     const device = deviceOf(hass, entityId);
     const offered = this.offered(device, hass);
@@ -321,7 +299,7 @@ export class PrusaElement extends LitElement {
               },
             ]
           : []),
-        ...(this.display ? [displayField()] : []),
+        ...(this.display ? [showField(displayOf(config))] : []),
         ...options.map((option) => ({
           name: option.name,
           label: option.label,
@@ -554,7 +532,12 @@ export class PrusaFeature extends PrusaElement {
     if (b.select) return this._select(b);
     const display = this._type.display ? displayOf(this._config) : "icons";
     const color = b.color ? cssColor(b.color) : ENABLED;
-    const { showIcon, showText } = faceOf(b, b.readout ? "both" : display);
+    const face = faceOf(b.readout ? "both" : display, b.icon ?? b.entity, {
+      named: !!b.text,
+      alwaysNamed: !!b.alwaysText,
+    });
+    const showIcon = face.icon,
+      showText = face.name;
     const icon = b.entity
       ? html`<ha-state-icon
           class=${b.spin ? "spin" : ""}

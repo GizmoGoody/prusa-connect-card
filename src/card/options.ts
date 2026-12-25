@@ -10,6 +10,7 @@ import {
 } from "@gizmogoody/card-package";
 import {
   checkOptions,
+  featuresStyleOption,
   groupOf,
   isGroup,
   minimalOptions,
@@ -25,14 +26,6 @@ import { minimalFeature } from "../features";
 import { deviceOf } from "../printer/device";
 import { FAMILY_OPTIONS } from "../printer/families";
 import { DEFAULT_REFLECTIONS, lookOf, styleOptions } from "../printer/look";
-
-// The same keys and values as the xTool, SVS and Lampster cards
-export const FEATURES_STYLES: [string, string][] = [
-  ["match", "Match style"],
-  ["flat", "Flat"],
-  ["console", "Console"],
-];
-export const DEFAULT_FEATURES_STYLE = "console";
 
 // How far a features style's patch or channel reaches around each control (px)
 export const CHANNEL_PAD: Record<string, number> = { match: 0, flat: 2, console: 3 };
@@ -182,7 +175,7 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
     features_options: {
       title_row: { type: "boolean", default: false, needs: inline },
       last_full_width: { type: "boolean", default: true, needs: inline },
-      style: { choices: FEATURES_STYLES, default: DEFAULT_FEATURES_STYLE, needs: (c) => !hass || !!look(c) },
+      style: { ...featuresStyleOption, needs: (c) => !hass || !!look(c) },
       enabled_color: { type: "text", default: ENABLED_COLOR },
     },
     badges: {
