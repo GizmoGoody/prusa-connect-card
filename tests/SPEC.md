@@ -7,8 +7,9 @@ Every behavior has an ID. Each check is named by that ID, or by the subject it s
 The tests are in two places:
 
 - **Browser pages, `tests/browser/*.html`:**
-  - They load the built card, with stand-ins for the parts of the Home Assistant frontend that it uses.
-  - To run them, build the card, then run `python tests/browser/run.py [card.js]`.
+  - They load the built card, with the shared package's stand-ins for the parts of the Home Assistant frontend that it uses, and the card's printers (`devices.js`).
+  - `standard.html` runs the shared checks every card takes (STD-1 to STD-11); it leaves out STD-4 and STD-8 until the changes that bring them.
+  - To run them, build the card, then run `npm run test:browser`.
 - **Unit tests, `tests/unit/*.test.ts`:**
   - They check the parts of the card that need no page.
   - To run them: `npm test`.
