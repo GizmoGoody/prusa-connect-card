@@ -1,16 +1,10 @@
 // The features' editor: one element; the form is the feature's (its static editor).
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { PENDING_URL } from "../const";
-import {
-  fire,
-  memo,
-  same,
-  type Config,
-  type FeatureContext,
-  type HomeAssistant,
-} from "@gizmogoody/card-package";
+import { fire, memo, type Config, type FeatureContext, type HomeAssistant } from "@gizmogoody/card-package";
 import { inCompact, type Moment } from "../card/options";
-import { FEATURES } from "../features";
+import { FEATURES, minimalFeature } from "../features";
+import { deviceOf } from "../printer/device";
 import type { FeatureForm } from "../features/base";
 import { latestOf } from "./features-sync";
 
@@ -158,7 +152,7 @@ export class PrusaFeatureEditor extends LitElement {
       >${form.extra?.({ config: this._config!, change: this._patch }) ?? nothing}`;
   }
 
-  /** Only what differs from the feature's defaults is written. */
+  /** Only what differs from the feature's defaults is written (see minimalFeature, which the card's Save uses too). */
   private _changed(ev: CustomEvent): void {
     ev.stopPropagation();
     const form = this._form();
@@ -169,13 +163,14 @@ export class PrusaFeatureEditor extends LitElement {
       Object.entries(this._config!).filter(([key]) => key !== "type" && !(key in shown)),
     );
     const value: Config = { ...outside, ...ev.detail.value };
-    const defaults = form.data({ type: this._config!.type });
-    for (const [key, option] of Object.entries(value)) {
-      if ((key in defaults && same(option, defaults[key])) || option === undefined || option === "")
-        delete value[key];
-    }
+    for (const [key, option] of Object.entries(value)) if (option === "") delete value[key];
     for (const field of Object.keys(COMPACT_FIELDS)) if (!(field in value)) value[field] = false;
-    this._config = { type: this._config!.type, ...withCompactViews(value) };
+    const entityId = this._context?.entity_id;
+    this._config = minimalFeature(
+      { type: this._config!.type, ...withCompactViews(value) },
+      deviceOf(this._hass, entityId),
+      entityId,
+    );
     fire(this, "config-changed", { config: this._config });
     this.requestUpdate();
   }

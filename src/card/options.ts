@@ -21,6 +21,7 @@ import {
   type OptionGroups,
 } from "@gizmogoody/card-package";
 import { ENABLED_COLOR } from "../const";
+import { minimalFeature } from "../features";
 import { deviceOf } from "../printer/device";
 import { FAMILY_OPTIONS } from "../printer/families";
 import { DEFAULT_REFLECTIONS, lookOf, styleOptions } from "../printer/look";
@@ -258,8 +259,8 @@ export function innerTileConfig(
 
 /**
  * The configuration as the editor saves it: every option at its default
- * left out (the card applies the default), and the options that matter only
- * with a style or a door left out without one.
+ * left out (the card applies the default), the features' settings too, and
+ * the options that matter only with a style or a door left out without one.
  */
 export function minimal(config: Config, hass?: HomeAssistant): Config {
   const c: Config = { ...config };
@@ -280,6 +281,10 @@ export function minimal(config: Config, hass?: HomeAssistant): Config {
   if (edge) out.progress_edge = edge;
   else delete out.progress_edge;
   for (const g of GESTURES) if (g.default && same(out[g.action], { action: g.default })) delete out[g.action];
+  if (hass && Array.isArray(out.features)) {
+    const device = deviceOf(hass, out.entity);
+    out.features = out.features.map((feature: Config) => minimalFeature(feature, device, out.entity));
+  }
   return minimalTile(out, {
     features_position: DEFAULT_FEATURES_POSITION,
     name: DEFAULT_NAME,

@@ -115,8 +115,8 @@ export class PrusaNozzles extends PrusaFeature {
   }
 
   /** Active only for a printer with more than one tool. */
-  static override offered(device: Device, hass: HomeAssistant) {
-    return super.offered(device, hass).filter((o) => o.value !== "active" || device.tools.length > 1);
+  static override offeredIds(device: Device): string[] {
+    return super.offeredIds(device).filter((id) => id !== "active" || device.tools.length > 1);
   }
 
   protected override _lines(): Item[][] {
