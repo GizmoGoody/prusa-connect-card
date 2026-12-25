@@ -257,13 +257,22 @@
       `red while heating, blue while cooling (${arrows.map(([p, c]) => `${p.dataset.key}: ${c}`).join(", ") || "no heater heating or cooling"})`,
     );
 
-    // A heater's colors: the history's (Prusa Connect's palette by default; the target dimmed)
+    // A heater's colors: the history's hue (Prusa Connect's palette by default), readable on the field (H-10)
+    const hueOf = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b),
+        d = max - Math.min(r, g, b);
+      if (!d) return 0;
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    const sameHue = (a, b) => !!a && !!b && Math.abs(hueOf(a) - hueOf(b)) < 6;
     const nozzlePair = keyNamed(temps, "tool_1_nozzle_temperature_and_target");
+    const nozzleReading = nozzlePair.style.getPropertyValue("--prusa-reading");
     check(
       "H-7 colors",
-      nozzlePair.style.getPropertyValue("--prusa-reading") === "#fd5000" &&
-        nozzlePair.style.getPropertyValue("--prusa-target") === "#873109",
-      `the nozzle in the history's colors (${nozzlePair.style.getPropertyValue("--prusa-reading")}, ${nozzlePair.style.getPropertyValue("--prusa-target")})`,
+      sameHue(nozzleReading, "#fd5000"),
+      `the nozzle in the history's hue (${nozzleReading}, the history's #fd5000)`,
     );
     const deep = (root, selector) => {
       const found = root.querySelector(selector);
@@ -289,9 +298,51 @@
     const coloredGraph = window.cardHelperCalls.filter((c) => c.type === "history-graph").pop();
     check(
       "H-7 colors",
-      coloredPair?.style.getPropertyValue("--prusa-reading") === "#4caf50" &&
+      sameHue(coloredPair?.style.getPropertyValue("--prusa-reading"), "#4caf50") &&
         coloredGraph?.entities.find((e) => e.color)?.color === "#4caf50",
       `a color given in the history is the field's too (${coloredPair?.style.getPropertyValue("--prusa-reading")}, ${coloredGraph?.entities.find((e) => e.color)?.color})`,
+    );
+    // On a style's dark frame, in the light theme: the light palette's dark colors are made readable (H-10)
+    const lightHass = makeHass();
+    lightHass.themes = { darkMode: false };
+    const glazed = addCard(
+      "XL style (no door), light theme",
+      {
+        entity: "sensor.garage_xl_state",
+        style: { family: "xl" },
+        features: [{ type: "custom:prusa-temperatures" }],
+      },
+      { height: 300, hass: lightHass },
+    );
+    await wait(300);
+    const glassPairs = [
+      ...(deep(glazed.shadowRoot, "prusa-temperatures")?.shadowRoot?.querySelectorAll("prusa-field.pair") ??
+        []),
+    ];
+    // Behind a field: the glass where the style has a door, or else the field's tint (20 %) over the frame (the XL has no door)
+    const mix = (top, opacity, base) =>
+      `#${[1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(top.slice(i, i + 2), 16) * opacity + parseInt(base.slice(i, i + 2), 16) * (1 - opacity),
+          ),
+        )
+        .map((c) => c.toString(16).padStart(2, "0"))
+        .join("")}`;
+    const own = (name) =>
+      glassPairs[0] ? getComputedStyle(glassPairs[0]).getPropertyValue(name).trim() : "";
+    const pane =
+      own("--prusa-field-pane") ||
+      (own("--prusa-field-base") && mix("#03a9f4", 0.2, own("--prusa-field-base")));
+    const unread = glassPairs.filter((p) => {
+      const reading = p.style.getPropertyValue("--prusa-reading");
+      const target = p.style.getPropertyValue("--prusa-target");
+      return !reading || contrast(reading, pane) < 4.5 || contrast(target, pane) < 4.5;
+    });
+    check(
+      "H-10 readable",
+      !!pane && glassPairs.length > 0 && unread.length === 0,
+      `every heater's numbers read on the field ${pane} (${glassPairs.length} heaters${unread.length ? `; hard to read: ${unread.map((p) => p.dataset.key).join(", ")}` : ""})`,
     );
 
     // The history's editor: Home Assistant's own fields; Hours to show takes any number, and can be left empty

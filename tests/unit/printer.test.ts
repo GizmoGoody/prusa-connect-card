@@ -1,8 +1,17 @@
+import { contrastOf } from "@gizmogoody/card-package";
 import { describe, expect, it } from "vitest";
 import { controlOf, heaterIds, pairOf, targetOf } from "../../src/printer/controls";
 import { heaterState, type Device } from "../../src/printer/device";
 import { familyOf } from "../../src/printer/families";
-import { dim, heaterColors, historyColors, historyName } from "../../src/printer/history";
+import {
+  dim,
+  fieldColors,
+  heaterColors,
+  historyColors,
+  historyName,
+  over,
+  READING_OVER_TARGET,
+} from "../../src/printer/history";
 import { lookOf, styleOptions } from "../../src/printer/look";
 
 const device = (tools: number[]): Device => ({
@@ -101,4 +110,40 @@ describe("styles (Y-1: one per family; only the CORE family has a door)", () => 
   });
   it("has the status bar on by default", () =>
     expect(styleOptions({ style: { family: "core" } }).status_bar).toBe(true));
+});
+
+describe("heater fields (H-10: readable on what is behind them)", () => {
+  const glass = "#2b2b2b"; // a dark door, as on the XL
+  it("mixes a color over another", () => {
+    expect(over("#ffffff", 0.2, "#000000")).toBe("#333333");
+    expect(over("#03a9f4", 0, "#1c1c1c")).toBe("#1c1c1c");
+  });
+  it("keeps a heater's color where it can already be read", () => {
+    expect(fieldColors("#fd5000", "#000000", false).reading).toBe("#fd5000");
+  });
+  it("lightens a dark color on dark glass only as far as it needs", () => {
+    const { reading } = fieldColors("#1c1c1e", glass, false);
+    expect(contrastOf(reading, glass)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOf(reading, glass)).toBeLessThan(5);
+  });
+  it("gives the reading more contrast while a target shows under it, and dims the target, never below 4.5:1", () => {
+    for (const color of ["#fd5000", "#547aeb", "#443c21", "#71c7a2"]) {
+      const { reading, target } = fieldColors(color, glass, true);
+      expect(contrastOf(reading, glass)).toBeGreaterThanOrEqual(READING_OVER_TARGET);
+      expect(contrastOf(target, glass)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastOf(target, glass)).toBeLessThan(contrastOf(reading, glass));
+    }
+  });
+  it("does not dim a number shown alone", () => {
+    const { reading, target } = fieldColors("#547aeb", "#ffffff", false);
+    expect(target).toBe(reading);
+  });
+  it("reads a field's text against the glass where it is hardest to read", () => {
+    expect(lookOf(styleOptions({ style: { family: "mk", door: "#202020" } }))?.door?.pane).toBe(
+      over("#ffffff", 0.12, "#202020"),
+    );
+    expect(lookOf(styleOptions({ style: { family: "mk", door: "#e0e0e0" } }))?.door?.pane).toBe(
+      over("#000000", 0.25, "#e0e0e0"),
+    );
+  });
 });

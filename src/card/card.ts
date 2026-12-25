@@ -11,7 +11,13 @@
 // - views: the card collapsed to its title row, expanded, or compact,
 //   chosen by a print's start and end and by a tap, double tap or hold,
 // - every sensor of the printer as an attribute for State content.
-import { barColor, ProgressBorder, progressStyles, type ProgressDraw } from "@gizmogoody/card-package";
+import {
+  barColor,
+  ProgressBorder,
+  progressStyles,
+  readableOn,
+  type ProgressDraw,
+} from "@gizmogoody/card-package";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { cssColor, EDITOR_TYPE, ENABLED, JOB_PHASES, PLACED, PRINTER_STATES, STATUS_BAR } from "../const";
@@ -41,6 +47,7 @@ import { glassReflections, lookOf, styleOptions, type Door, type Look } from "..
 import { FEATURE_TAGS, fitsBesideTitle, PrusaPrint, PrusaTemperatures, TALL_FEATURES } from "../features";
 import { featurePlaces, featureRadius } from "./layout";
 import { fitRow, linesOf } from "../features/rows";
+import { toHex } from "../features/base";
 import {
   badgeOptions,
   CHANNEL_PAD,
@@ -574,13 +581,19 @@ export class PrusaConnectCard extends LitElement {
       : { icon: "mdi:link-variant-off", color: "#616161", label: "Printer disconnected from Prusa Connect" };
   }
 
+  /** A badge's number in black where white is hard to read on the badge's color. */
+  private _badgeText(badge?: Badge): string | undefined {
+    const color = badge?.text && badge.color ? toHex(this, badge.color) : undefined;
+    return color ? readableOn(color) : undefined;
+  }
+
   private _badge(kind: string, badge?: Badge): TemplateResult {
     return html`<span
       class="badge ${kind} ${badge ? "on" : ""}"
       role="img"
       title=${badge?.label ?? ""}
       aria-label=${badge?.label ?? nothing}
-      style=${styleMap({ background: badge?.color })}
+      style=${styleMap({ background: badge?.color, color: this._badgeText(badge) })}
       ><ha-state-icon
         aria-hidden="true"
         ?hidden=${!badge?.icon}
@@ -651,6 +664,9 @@ export class PrusaConnectCard extends LitElement {
       "--prusa-field-opacity": door && "1",
       "--prusa-field-text": door?.ink,
       "--prusa-field-edge": door && "var(--prusa-edge)",
+      // What a number field's text is read against: the glass, or else the style's frame (see the field's colors)
+      "--prusa-field-pane": door?.pane,
+      "--prusa-field-base": door ? undefined : look?.flat,
     };
     return html`<div
       class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
