@@ -1067,5 +1067,46 @@
       options.some((o) => /not offered yet/.test(o.label)),
       `lists them as not offered yet (${options.map((o) => o.label).join(" | ")})`,
     );
+
+    // The text on a filled key reaches 4.5:1 on its color, whatever the color (named, in another color space, or one that is hard to read on)
+    const keyed = addFeature({ type: "custom:prusa-print" }, {});
+    await wait(50);
+    const firstKey = keyed.shadowRoot.querySelector(".key[data-color]");
+    const keyColors = [
+      "#ff33ff",
+      "#00ff11",
+      "#808080",
+      "#767676",
+      "#2196f3",
+      "#ff9800",
+      "#ffeb3b",
+      "#f44336",
+      "#000000",
+      "#ffffff",
+      "rebeccapurple",
+      "color(display-p3 0 1 0)",
+    ];
+    // The color as the page paints it, in sRGB
+    const painted = (color) => {
+      const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+      pen.fillStyle = color;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const unreadable = [];
+    for (const color of keyColors) {
+      firstKey.dataset.color = color;
+      keyed.requestUpdate();
+      await keyed.updateComplete;
+      const text = keyed._onColors.get(color);
+      const ratio = text ? contrast(text, painted(color)) : 0;
+      if (ratio < 4.5) unreadable.push(`${color}: ${text ?? "none"} ${ratio.toFixed(2)}:1`);
+    }
+    check(
+      "key text",
+      !!firstKey && unreadable.length === 0,
+      `4.5:1 on ${keyColors.length} colors${unreadable.length ? `; below: ${unreadable.join(", ")}` : ""}`,
+    );
   });
 </script>

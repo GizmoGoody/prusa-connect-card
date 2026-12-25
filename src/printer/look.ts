@@ -1,6 +1,13 @@
 // The card's style: the printer family's frame behind the card, and the
 // door behind the title (the CORE One's).
-import { darkMode, type Config, type HomeAssistant } from "@gizmogoody/card-package";
+import {
+  contrastOf,
+  darkMode,
+  readableColor,
+  READABLE,
+  type Config,
+  type HomeAssistant,
+} from "@gizmogoody/card-package";
 import { deviceOf } from "./device";
 import { FAMILIES, FAMILY_IDS } from "./families";
 import { over } from "./history";
@@ -32,20 +39,102 @@ export function styleOptions(config: Config | undefined, hass?: HomeAssistant): 
   };
 }
 
-/** Whether a color reads as light (dark text on it); a color that is not #rrggbb reads as dark. */
-export function isLight(hex?: string): boolean {
-  if (!/^#[0-9a-f]{6}$/i.test(`${hex}`)) return false;
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex!.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45;
-}
-
 // A color made lighter (amount above 0) or darker, as the frames' own shades are
 const shade = (color: string, amount: number) =>
   `color-mix(in srgb, ${color} ${100 - Math.abs(amount)}%, ${amount < 0 ? "#000" : "#fff"})`;
 
-const LIGHT_TEXT =
-  "--primary-text-color: rgba(255, 255, 255, .95); --secondary-text-color: rgba(235, 235, 240, .76)";
-const DARK_TEXT = "--primary-text-color: rgba(0, 0, 0, .85); --secondary-text-color: rgba(40, 40, 48, .7)";
+const HEX = /^#[0-9a-f]{6}$/i;
+const WHITE = "#ffffff",
+  BLACK = "#000000";
+
+/** The same shade as #rrggbb, for the contrast helpers. */
+const shadeHex = (hex: string, amount: number) =>
+  over(amount < 0 ? BLACK : WHITE, Math.abs(amount) / 100, hex);
+
+/** A gradient's colors (stops: [#rrggbb, at]) at the points given, from 0 to 1. */
+function along(stops: [string, number][], points: number[]): string[] {
+  return points.map((t) => {
+    const i = Math.max(0, stops.findIndex(([, at], j) => j > 0 && t <= at) - 1);
+    const [[from, a], [to, b]] = [stops[i], stops[i + 1]];
+    return over(to, (t - a) / (b - a), from);
+  });
+}
+
+// Where the title's text sits on the gradients (measured on cards from compact to tall: card.html "readable on the
+// style"): on the frame's from 5% to 55%, and on the door's glass from 10% to 75%. Each part between two stops
+// only grows lighter or darker, so its ends and the stops within are where text is hardest to read.
+const FRAME_TEXT = [0.05, 0.55];
+const DOOR_TEXT = [0.1, 0.6, 0.75];
+
+/** The tone of the text that reads best on every color given: light text (a dark tone) or dark text. */
+function toneOn(backs: string[]): Look["tone"] {
+  const worst = (text: string) => Math.min(...backs.map((back) => contrastOf(text, back) ?? 0));
+  return worst(WHITE) >= worst(BLACK) ? "dark" : "light";
+}
+
+/**
+ * A custom color's gradient: its lighter shade at 0, the color at `at`, its
+ * darker shade at 1 (amounts as shade takes them), and its colors at the
+ * points where text sits. The shades are as given, unless neither white nor
+ * black text would reach 4.5:1 on them (a middle color, such as a middle
+ * blue, whose lighter shade is too light for white): then softer, only as far
+ * as one of them reaches it. At the color itself, one always does.
+ */
+function gradientOf(color: string, light: number, dark: number, at: number, points: number[]) {
+  const worst = (text: string, backs: string[]) =>
+    Math.min(...backs.map((back) => contrastOf(text, back) ?? 0));
+  let shades = { light, dark, backs: [] as string[] };
+  for (let k = 100; k >= 0; k -= 5) {
+    const [l, d] = [(light * k) / 100, (dark * k) / 100];
+    const backs = along(
+      [
+        [shadeHex(color, l), 0],
+        [color, at],
+        [shadeHex(color, d), 1],
+      ],
+      points,
+    );
+    shades = { light: l, dark: d, backs };
+    if (Math.max(worst(WHITE, backs), worst(BLACK, backs)) >= READABLE) break;
+  }
+  return shades;
+}
+
+/**
+ * A text color (rgba) that reaches 4.5:1 on every color given: as given
+ * where it does, or else made lighter or darker as far as it needs to be
+ * (solid), and at most white or black, as the tone has it.
+ */
+function readableText(text: string, backs: string[], tone: Look["tone"]): string {
+  const [r, g, b, a = 1] = (text.match(/[\d.]+/g) ?? []).map(Number);
+  const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const shown = (back: string) => over(hex, a, back);
+  if (backs.every((back) => (contrastOf(shown(back), back) ?? 0) >= READABLE)) return text;
+  const worst = backs.reduce((x, y) =>
+    (contrastOf(shown(x), x) ?? 0) <= (contrastOf(shown(y), y) ?? 0) ? x : y,
+  );
+  let solid = shown(worst);
+  for (const back of [worst, ...backs]) solid = readableColor(solid, back);
+  return backs.every((back) => (contrastOf(solid, back) ?? 0) >= READABLE)
+    ? solid
+    : tone === "dark"
+      ? WHITE
+      : BLACK;
+}
+
+// The text in each tone, before it is made readable on the style's colors
+const FRAME_TONES = {
+  dark: { primary: "rgba(255, 255, 255, 0.95)", secondary: "rgba(235, 235, 240, 0.7)" },
+  light: { primary: "rgba(0, 0, 0, 0.85)", secondary: "rgba(40, 40, 48, 0.62)" },
+};
+const DOOR_TONES = {
+  dark: {
+    primary: "rgba(255, 255, 255, .95)",
+    secondary: "rgba(235, 235, 240, .76)",
+    ink: "rgba(255, 255, 255, .95)",
+  },
+  light: { primary: "rgba(0, 0, 0, .85)", secondary: "rgba(40, 40, 48, .7)", ink: "rgba(0, 0, 0, .85)" },
+};
 const DARK_EDGE =
   "inset 0 1px 0 rgba(255, 255, 255, .18), inset 0 0 0 1px rgba(255, 255, 255, .06), inset 0 3px 8px rgba(0, 0, 0, .6)";
 
@@ -59,58 +148,104 @@ export interface Door {
   glare: number;
 }
 
+/** The title's text on a style: its primary and secondary colors. */
+export interface Text {
+  primary: string;
+  secondary: string;
+}
+
 export interface Look {
   body: string;
   tone: "light" | "dark";
   flat: string;
+  // The text on the frame, readable where it sits; undefined where the frame's colors cannot be read (the theme's, or not #rrggbb)
+  text?: Text;
   door?: Door;
 }
 
+/** The text on a frame or a door with these colors under it: its tone, and each color made readable. */
+function textOn<T extends Record<string, string>>(
+  backs: string[],
+  tones: Record<Look["tone"], T>,
+): { tone: Look["tone"]; text: T } {
+  const tone = toneOn(backs);
+  const text = Object.fromEntries(
+    Object.entries(tones[tone]).map(([name, color]) => [name, readableText(color, backs, tone)]),
+  ) as T;
+  return { tone, text };
+}
+
 /**
- * The look of a style: its frame (body, tone of the text on it and its base
- * color for Flat) and its door (glass, edge, the title's text on it, and a
- * number field's ink), or undefined for None. A door given adds a door to
- * any family; Custom has a door only when one is given.
+ * The look of a style: its frame (body, tone and colors of the text on it,
+ * and its base color for Flat) and its door (glass, edge, the title's text
+ * on it, and a number field's ink), or undefined for None. A door given adds
+ * a door to any family; Custom has a door only when one is given. The text
+ * reaches 4.5:1 where it sits.
  */
 export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefined {
   if (style.family === "none") return undefined;
   const family = FAMILIES.find((f) => f.id === style.family);
-  let body: string, tone: Look["tone"], flat: string;
+  let body: string, flat: string;
+  // The colors where the title's text sits on the frame, when they can be read
+  let backs: string[] | undefined;
   if (style.frame) {
-    body = `linear-gradient(160deg, ${shade(style.frame, 25)} 0%, ${style.frame} 55%, ${shade(style.frame, -30)} 100%)`;
-    tone = isLight(style.frame) ? "light" : "dark";
+    const shades = HEX.test(style.frame) ? gradientOf(style.frame, 25, -30, 0.55, FRAME_TEXT) : undefined;
+    const [light, dark] = shades ? [shades.light, shades.dark] : [25, -30];
+    body = `linear-gradient(160deg, ${shade(style.frame, light)} 0%, ${style.frame} 55%, ${shade(style.frame, dark)} 100%)`;
     flat = style.frame;
+    backs = shades?.backs;
   } else if (family) {
     const [hi, mid, lo] = family.frame;
     body = `linear-gradient(160deg, ${hi} 0%, ${mid} 55%, ${lo} 100%)`;
-    tone = isLight(mid) ? "light" : "dark";
     flat = mid;
+    backs = along(
+      [
+        [hi, 0],
+        [mid, 0.55],
+        [lo, 1],
+      ],
+      FRAME_TEXT,
+    );
   } else {
     // Custom without a frame: the theme's own card
     body = "var(--ha-card-background, var(--card-background-color, #fff))";
-    tone = darkMode(hass) ? "dark" : "light";
     flat = body;
   }
+  let tone: Look["tone"], text: Text | undefined;
+  if (backs) ({ tone, text } = textOn(backs, FRAME_TONES));
+  else tone = style.frame ? "dark" : darkMode(hass) ? "dark" : "light";
   const doorColor = style.door ?? family?.door;
-  const door = doorColor
-    ? {
-        glass: `linear-gradient(175deg, ${shade(doorColor, 12)} 0%, ${doorColor} 60%, ${shade(doorColor, -25)} 100%)`,
+  let door: Door | undefined;
+  if (doorColor) {
+    const glassOf = (light: number, dark: number) =>
+      `linear-gradient(175deg, ${shade(doorColor, light)} 0%, ${doorColor} 60%, ${shade(doorColor, dark)} 100%)`;
+    const css = (t: { primary: string; secondary: string }, tone: Look["tone"]) =>
+      `--primary-text-color: ${t.primary}; --secondary-text-color: ${t.secondary}; text-shadow: ${tone === "dark" ? "0 1px 2px rgba(0, 0, 0, .8)" : "none"}`;
+    if (HEX.test(doorColor)) {
+      const shades = gradientOf(doorColor, 12, -25, 0.6, DOOR_TEXT);
+      const { tone: doorTone, text: doorText } = textOn(shades.backs, DOOR_TONES);
+      const pane = doorTone === "light" ? over(BLACK, 0.25, doorColor) : over(WHITE, 0.12, doorColor);
+      door = {
+        glass: glassOf(shades.light, shades.dark),
         edge: DARK_EDGE,
-        text: isLight(doorColor)
-          ? `${DARK_TEXT}; text-shadow: none`
-          : `${LIGHT_TEXT}; text-shadow: 0 1px 2px rgba(0, 0, 0, .8)`,
-        ink: isLight(doorColor) ? "rgba(0, 0, 0, .85)" : "rgba(255, 255, 255, .95)",
-        pane: /^#[0-9a-f]{6}$/i.test(doorColor)
-          ? isLight(doorColor)
-            ? over("#000000", 0.25, doorColor)
-            : over("#ffffff", 0.12, doorColor)
-          : isLight(doorColor)
-            ? shade(doorColor, -25)
-            : shade(doorColor, 12),
+        text: css(doorText, doorTone),
+        ink: readableText(DOOR_TONES[doorTone].ink, [pane], doorTone),
+        pane,
         glare: 0.5,
-      }
-    : undefined;
-  return { body, tone, flat, door };
+      };
+    } else {
+      // A door color the contrast helpers cannot read (not #rrggbb): light text, as on a dark glass
+      door = {
+        glass: glassOf(12, -25),
+        edge: DARK_EDGE,
+        text: css(DOOR_TONES.dark, "dark"),
+        ink: DOOR_TONES.dark.ink,
+        pane: shade(doorColor, 12),
+        glare: 0.5,
+      };
+    }
+  }
+  return { body, tone, flat, text, door };
 }
 
 /** A seeded random number generator: the same seed, the same numbers. */

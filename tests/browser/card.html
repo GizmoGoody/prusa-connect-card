@@ -865,5 +865,121 @@
         stub.features?.map((f) => f.type).join() === "custom:prusa-print,custom:prusa-temperatures",
       `a printer (${JSON.stringify(stub)})`,
     );
+
+    // The title's text and a number field's ink reach 4.5:1 on the frame and the door, measured where the text sits on their gradients
+    const toward = (from, to, share) => from.map((v, i) => Math.round(v + (to[i] - v) * share));
+    // A color as the page paints it: its sRGB channels
+    const paintedRgb = (color) => {
+      const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+      pen.fillStyle = rgb(color);
+      pen.fillRect(0, 0, 1, 1);
+      return [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    // A linear gradient as the card gives it: its angle and its stops [channels, at]
+    const gradientParts = (css) => {
+      const inner = css.slice(css.indexOf("(") + 1, css.lastIndexOf(")"));
+      const parts = [];
+      let depth = 0,
+        from = 0;
+      [...inner].forEach((c, i) => {
+        if (c === "(") depth++;
+        else if (c === ")") depth--;
+        else if (c === "," && !depth) (parts.push(inner.slice(from, i).trim()), (from = i + 1));
+      });
+      parts.push(inner.slice(from).trim());
+      const [angle, ...stops] = parts;
+      return {
+        angle: parseFloat(angle),
+        stops: stops.map((stop) => {
+          const at = stop.match(/\s([\d.]+)%$/);
+          return [paintedRgb(stop.slice(0, at.index)), Number(at[1]) / 100];
+        }),
+      };
+    };
+    // The colors of a gradient across the part of its box that a rectangle covers: its ends and the stops within
+    const under = ({ angle, stops }, box, rect) => {
+      const a = (angle * Math.PI) / 180,
+        [dx, dy] = [Math.sin(a), -Math.cos(a)];
+      const length = Math.abs(box.width * dx) + Math.abs(box.height * dy);
+      const at = (x, y) =>
+        ((x - box.left - box.width / 2) * dx + (y - box.top - box.height / 2) * dy) / length + 0.5;
+      const ts = [
+        [rect.left, rect.top],
+        [rect.right, rect.top],
+        [rect.left, rect.bottom],
+        [rect.right, rect.bottom],
+      ].map(([x, y]) => at(x, y));
+      const [lo, hi] = [Math.max(0, Math.min(...ts)), Math.min(1, Math.max(...ts))];
+      const colorAt = (t) => {
+        const i = Math.max(0, stops.findIndex(([, p], j) => j > 0 && t <= p) - 1);
+        const [[c0, p0], [c1, p1]] = [stops[i], stops[i + 1]];
+        return toward(c0, c1, (t - p0) / (p1 - p0));
+      };
+      return [lo, hi, ...stops.map(([, p]) => p).filter((p) => p > lo && p < hi)].map(
+        (t) => `rgb(${colorAt(t).join(", ")})`,
+      );
+    };
+    const looks = [
+      { frame: "#ff33ff" },
+      { frame: "#00ff11" },
+      { frame: "#808080" },
+      { frame: "#767676" },
+      { frame: "#1565c0" },
+      { frame: "#ffeb3b" },
+      { frame: "#c5c6c6", door: "#ff33ff" },
+      { frame: "#2b2a29", door: "#00ff11" },
+      { frame: "#434242", door: "#808080" },
+      { frame: "#303030", door: "#e0e0e0" },
+      { frame: "#202020", door: "#1565c0" },
+      // The built-in families
+      { family: "core" },
+      { family: "mini" },
+      { family: "mk" },
+      { family: "ht90" },
+      { family: "xl" },
+    ];
+    const below = [];
+    for (const { family, frame, door } of looks) {
+      const name = family ?? `${frame}${door ? ` with door ${door}` : ""}`;
+      const card = addDefaultCard(
+        family ? `The ${family} style` : `Custom frame ${name}`,
+        { style: family ? { family } : { family: "custom", frame, door }, views: { card_load: "expanded" } },
+        { height: "auto" },
+      );
+      await wait(150);
+      const root = card.shadowRoot;
+      const info = deep(card, "ha-tile-info")[0];
+      const style = root.querySelector(".frame").style;
+      if (!info) {
+        below.push(`${name}: no title`);
+        continue;
+      }
+      const glazed = root.querySelector(".frame").classList.contains("glazed");
+      const backs = under(
+        gradientParts(style.getPropertyValue(glazed ? "--prusa-glass" : "--prusa-body")),
+        root.querySelector(glazed ? "#door" : "#body").getBoundingClientRect(),
+        info.getBoundingClientRect(),
+      );
+      const own = getComputedStyle(info);
+      for (const kind of ["primary", "secondary"]) {
+        const text = own.getPropertyValue(`--${kind}-text-color`).trim();
+        for (const back of backs) {
+          const ratio = contrast(text, back);
+          if (ratio < 4.5) below.push(`${name} ${kind} ${text} on ${back}: ${ratio.toFixed(2)}:1`);
+        }
+      }
+      if (glazed) {
+        const [ink, pane] = ["--prusa-field-text", "--prusa-field-pane"].map((n) =>
+          style.getPropertyValue(n).trim(),
+        );
+        const ratio = contrast(ink, pane);
+        if (ratio < 4.5) below.push(`${name} ink ${ink} on ${pane}: ${ratio.toFixed(2)}:1`);
+      }
+    }
+    check(
+      "readable on the style",
+      below.length === 0,
+      `${looks.length} frames and doors${below.length ? `; below 4.5:1: ${below.join("; ")}` : ""}`,
+    );
   });
 </script>

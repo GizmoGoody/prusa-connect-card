@@ -14,6 +14,7 @@ import {
   checkGroup,
   darkMode,
   faceOf,
+  readableOn,
   entityName,
   showField,
   showOption,
@@ -99,28 +100,28 @@ export interface FeatureForm {
 }
 
 /**
- * Text that reads on a filled key: dark on a light color, white on a dark
- * one; null when the color cannot be read yet.
+ * Text that reads on a filled key, from the package's readableOn: white, or
+ * black where white does not reach 4.5:1; null when the color cannot be read
+ * yet. The probe resolves the color as the page has it (a theme's variable or
+ * a named color); one pixel painted in it gives its sRGB channels, so any
+ * color the page can paint (another color space too) reaches readableOn as
+ * rgb(...), which it reads.
  */
-let colorCanvas: CanvasRenderingContext2D | null | undefined;
+let pen: CanvasRenderingContext2D | null | undefined;
 function textOn(probe: HTMLElement, cssValue: string): string | null {
   probe.style.color = "";
   probe.style.color = cssValue;
   const resolved = getComputedStyle(probe).color;
   if (!resolved) return null;
-  colorCanvas ??= document.createElement("canvas").getContext("2d");
-  if (!colorCanvas) return null;
-  colorCanvas.fillStyle = "#000";
-  colorCanvas.fillStyle = resolved;
-  const value = String(colorCanvas.fillStyle);
-  const rgb = value.startsWith("#")
-    ? value
-        .slice(1)
-        .match(/../g)!
-        .map((h) => parseInt(h, 16))
-    : (value.match(/[\d.]+/g) ?? ["0", "0", "0"]).map(Number);
-  const luma = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
-  return luma > 0.6 ? "rgba(0, 0, 0, .85)" : "#fff";
+  pen ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", {
+    willReadFrequently: true,
+  });
+  if (!pen) return null;
+  pen.clearRect(0, 0, 1, 1);
+  pen.fillStyle = resolved;
+  pen.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+  return a ? readableOn(`rgb(${r}, ${g}, ${b})`) : null;
 }
 
 /**
