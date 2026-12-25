@@ -17,8 +17,11 @@ import {
 import { css, html, LitElement, type TemplateResult } from "lit";
 import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const";
 import {
+  choiceHelp,
+  featuresStyleField,
   fire,
   memo,
+  menuField,
   select,
   StatesProvider,
   type Config,
@@ -30,7 +33,6 @@ import {
   badgeOptions,
   CARD_LOADS,
   DEFAULT_FEATURES_POSITION,
-  FEATURES_STYLES,
   featuresOptions,
   gestureAction,
   GESTURES,
@@ -51,10 +53,6 @@ import {
 import { printerState, sensorAttributes } from "../printer/device";
 import { FAMILY_OPTIONS } from "../printer/families";
 import { lookOf, styleOptions } from "../printer/look";
-
-/** Help for a menu: what it is for, then what the option chosen does. */
-const choiceHelp = (lead: string, chosen: string | undefined, help: Record<string, string>): string =>
-  [lead, chosen !== undefined ? help[chosen] : undefined].filter(Boolean).join(" ");
 
 /** What the compact view shows for a print's start or end, and whether any feature is in it yet. */
 function compactHelp(c: Config, moment: Moment): string {
@@ -578,18 +576,27 @@ export class PrusaConnectCardEditor extends LitElement {
   private _styleSchema(family: string): Config[] {
     return [
       {
-        name: "family",
-        label: "Style",
-        helper: choiceHelp(
-          "The frame and door drawn behind the card. Defaults to the printer's family.",
-          family === "none" || family === "custom" ? family : "family",
-          {
+        ...menuField({
+          name: "family",
+          label: "Style",
+          choices: FAMILY_OPTIONS,
+          chosen: family,
+          lead: "The frame and door drawn behind the card. Defaults to the printer's family.",
+          help: {
             none: "None: the card follows the theme.",
             custom: "Custom: the card uses the Frame color and Door color below.",
-            family: "The family's frame and door colors, unless the colors below are set.",
           },
-        ),
-        selector: select(FAMILY_OPTIONS),
+        }),
+        // A family's own help: one sentence for every family
+        ...(family === "none" || family === "custom"
+          ? {}
+          : {
+              helper: choiceHelp(
+                "The frame and door drawn behind the card. Defaults to the printer's family.",
+                "family",
+                { family: "The family's frame and door colors, unless the colors below are set." },
+              ),
+            }),
       },
       ...(family !== "none"
         ? [
@@ -677,20 +684,7 @@ export class PrusaConnectCardEditor extends LitElement {
                 },
               ]
             : []),
-          ...(styled
-            ? [
-                {
-                  name: "style",
-                  label: "Features style",
-                  helper: choiceHelp("", features.style, {
-                    match: "Match style: the controls sit directly on the frame.",
-                    flat: "Flat: each control sits on a plain patch in the frame's color.",
-                    console: "Console: each control sits in a channel pressed into the frame.",
-                  }),
-                  selector: select(FEATURES_STYLES),
-                },
-              ]
-            : []),
+          ...(styled ? [featuresStyleField(features.style, "frame")] : []),
           {
             name: "enabled_color",
             label: "Enabled color",
@@ -705,44 +699,43 @@ export class PrusaConnectCardEditor extends LitElement {
         name: "views",
         title: "Views",
         schema: [
-          {
+          menuField({
             name: "card_load",
             label: "When the card loads",
-            required: true,
-            selector: select(CARD_LOADS),
-            helper: choiceHelp(
-              "The view the first time the card loads in this browser; after that, the card loads in the view it was left in.",
-              views.card_load,
-              {
-                collapsed: collapsedHelp,
-                compact:
-                  "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
-                expanded: "Expanded: shows every feature.",
-              },
-            ),
-          },
-          {
+            choices: CARD_LOADS,
+            chosen: views.card_load,
+            lead: "The view the first time the card loads in this browser; after that, the card loads in the view it was left in.",
+            help: {
+              collapsed: collapsedHelp,
+              compact:
+                "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
+              expanded: "Expanded: shows every feature.",
+            },
+          }),
+          menuField({
             name: "print_start",
             label: "When a print starts",
-            required: true,
-            selector: select(PRINT_STARTS),
-            helper: choiceHelp("", views.print_start, {
-              none: "The view stays as it is.",
+            choices: PRINT_STARTS,
+            chosen: views.print_start,
+            lead: "The view the card changes to when a print starts.",
+            help: {
+              none: "Do nothing: the view stays as it is.",
               compact: compactHelp(c, "print_start"),
               expanded: "Expanded: shows every feature.",
-            }),
-          },
-          {
+            },
+          }),
+          menuField({
             name: "print_end",
             label: "When a print ends",
-            required: true,
-            selector: select(PRINT_ENDS),
-            helper: choiceHelp("A print ends when it finishes or is stopped.", views.print_end, {
-              none: "The view stays as it is.",
+            choices: PRINT_ENDS,
+            chosen: views.print_end,
+            lead: "The view the card changes to when a print ends: when it finishes or is stopped.",
+            help: {
+              none: "Do nothing: the view stays as it is.",
               compact: compactHelp(c, "print_end"),
               collapsed: collapsedHelp,
-            }),
-          },
+            },
+          }),
           // Without the tile editor's Interactions to hold them, the gesture menus are here
           ...(this._tileEditor?.prusaPatched
             ? []

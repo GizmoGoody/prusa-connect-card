@@ -1,10 +1,10 @@
 // The features made only of rows of keys: Prusa print, temperatures,
 // nozzles, movement and utilities.
 import { JOB_PHASES } from "../const";
-import type { Config, HomeAssistant, OptionGroup } from "@gizmogoody/card-package";
+import { showOption, type Config, type HomeAssistant, type OptionGroup } from "@gizmogoody/card-package";
 import { controlOf, heaterIds, pairOf, targetOf } from "../printer/controls";
 import type { Device } from "../printer/device";
-import { DISPLAYS, PrusaFeature } from "./base";
+import { PrusaFeature } from "./base";
 import { itemsOf, type Item } from "./keys";
 
 // The print: Pause print or Resume print (one key), the keys on their own,
@@ -98,7 +98,7 @@ export class PrusaNozzles extends PrusaFeature {
 
   /** Show is taken, as on the other features, but does nothing: each tool's row shows its icons. */
   static override settings(device?: Device): OptionGroup {
-    return { ...super.settings(device), show: { choices: DISPLAYS, default: "icons", needs: () => false } };
+    return { ...super.settings(device), show: { ...showOption("icons"), needs: () => false } };
   }
 
   /** A control as the first tool that has it has it. */

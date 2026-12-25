@@ -16,15 +16,17 @@ import {
   entityName,
   findDeep,
   fire,
+  menuField,
   moreInfo,
-  select,
+  showField,
+  showOption,
   type Config,
   type HomeAssistant,
   type OptionGroup,
 } from "@gizmogoody/card-package";
 import { deviceOf, type Camera, type Device } from "../printer/device";
 import { zMovesOf } from "../printer/families";
-import { cardOf, displayField, displayOf, DISPLAYS, PrusaFeature, type FeatureForm } from "./base";
+import { cardOf, displayOf, PrusaFeature, type FeatureForm } from "./base";
 import {
   boxOf,
   cropShape,
@@ -141,7 +143,7 @@ export class PrusaCameras extends PrusaFeature {
         list: true,
         default: this.defaults,
       },
-      show: { choices: DISPLAYS, default: "icons" },
+      show: showOption("icons"),
       keep_aspect_ratio: { type: "boolean", default: true },
       show_last_updated: { type: "boolean", default: true },
       full_width: { type: "boolean", default: true },
@@ -151,7 +153,7 @@ export class PrusaCameras extends PrusaFeature {
     };
   }
 
-  static override editor(hass: HomeAssistant, entityId?: string): FeatureForm {
+  static override editor(hass: HomeAssistant, entityId?: string, config: Config = {}): FeatureForm {
     const device = deviceOf(hass, entityId);
     const offered = this.offered();
     const own = device.cameras.map((camera) => camera.entityId);
@@ -165,15 +167,17 @@ export class PrusaCameras extends PrusaFeature {
             "The printer's cameras from Prusa Connect, or any other camera entities, such as a camera with a better view of the printer. The first camera in the list shows when the card loads; the camera buttons switch between the cameras.",
           selector: { entity: { domain: "camera", multiple: true, reorder: true } },
         },
-        {
+        menuField({
           name: "camera_view",
           label: "Camera view",
-          selector: select(CAMERA_VIEWS),
-          choices: {
+          choices: CAMERA_VIEWS,
+          chosen: config.camera_view === "live" ? "live" : "auto",
+          lead: "How the picture follows the camera.",
+          help: {
             auto: "Auto: a still picture that Home Assistant refreshes about every 10 seconds.",
             live: "Live: the camera's video stream, or, for a camera without a video stream, the camera's pictures as often as Home Assistant can fetch them.",
           },
-        },
+        }),
         {
           name: "tap_action",
           label: "Tap behavior",
@@ -188,7 +192,7 @@ export class PrusaCameras extends PrusaFeature {
             "Camera buttons: a button for each camera. Camera toggle: one button that switches to the next camera. Both appear only with two or more cameras. Crop: choose a crop preset (set up under Crop presets, below), or Custom, then tap two opposite corners of the crop area on the picture. The chosen crop, and the custom crop, are kept in this browser, also through page reloads.",
           selector: { select: { multiple: true, reorder: true, mode: "dropdown", options: offered } },
         },
-        displayField(),
+        showField(displayOf(config)),
         {
           name: "keep_aspect_ratio",
           label: "Keep camera aspect ratio",
