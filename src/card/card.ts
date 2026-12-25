@@ -14,6 +14,7 @@
 import {
   amongFeatures,
   barColor,
+  InnerTile,
   cardActionFrom,
   CardMemory,
   nextView,
@@ -26,6 +27,7 @@ import {
   type BadgeSurface,
   type IconBadge,
   type ProgressDraw,
+  type TileCard,
 } from "@gizmogoody/card-package";
 import { html, LitElement, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -103,16 +105,6 @@ export const PREVIEW_OPEN = new Map<string, View>();
 
 let stateSheet: CSSStyleSheet | undefined, plainSheet: CSSStyleSheet | undefined;
 
-type Tile = HTMLElement & {
-  setConfig(config: Config): void;
-  hass?: HomeAssistant;
-  preview?: boolean;
-  layout?: string;
-  config?: Config;
-  updateComplete?: Promise<unknown>;
-  getGridOptions?(): Config;
-};
-
 // A print is under way from its start (printing, or paused) until it ends (see _followJob)
 const JOB_STARTS = ["printing", "paused"];
 const JOB_ENDS = ["finished", "stopped", "idle", "ready"];
@@ -141,7 +133,15 @@ export class PrusaConnectCard extends LitElement {
 
   private _config?: Config;
   private _hass?: HomeAssistant;
-  private _tile?: Tile;
+  // The tile card inside the card (the shared InnerTile): once it is there, it gets the card's class and hass
+  private _innerTile = new InnerTile(() => {
+    this._innerTile.element!.classList.add("tile");
+    if (this._hass) this._setTileHass(this._hass);
+    this.requestUpdate();
+  });
+  private get _tile(): TileCard | undefined {
+    return this._innerTile.element;
+  }
   private _view: View = "collapsed";
   // Whether a print was under way when last seen, and its elapsed print time then (see _followJob), and the phase shown
   private _job?: boolean;
@@ -177,7 +177,6 @@ export class PrusaConnectCard extends LitElement {
   private _badgeRetry = false;
   // The tile card's features and their position, as last given (see _configureTile)
   private _tileFeatures?: string;
-  private _tileToken = 0;
 
   static getConfigElement(): HTMLElement {
     return document.createElement(EDITOR_TYPE);
@@ -209,19 +208,7 @@ export class PrusaConnectCard extends LitElement {
     const stored = this._stored();
     this._job = stored.job;
     this._elapsed = this._storedElapsed = stored.elapsed;
-    const tile = this._innerConfig();
-    if (this._tile) {
-      this._configureTile(tile);
-    } else if (customElements.get("hui-tile-card")) {
-      this._createTile(tile);
-    } else {
-      // The tile card is loaded on demand; the card helpers load it
-      window.loadCardHelpers?.().then(async (helpers) => {
-        helpers.createCardElement({ type: "tile", entity: tile.entity });
-        await customElements.whenDefined("hui-tile-card");
-        if (!this._tile && this._config) this._createTile(this._innerConfig());
-      });
-    }
+    this._configureTile(this._innerConfig());
     const hass = this._hass;
     this._hass = undefined;
     if (hass) this.hass = hass;
@@ -245,47 +232,16 @@ export class PrusaConnectCard extends LitElement {
     );
   }
 
-  /**
-   * Configure the tile card. Home Assistant's hui-card-features reuses its
-   * hui-card-feature elements by place, and each keeps the feature element
-   * it made first, whatever feature it is given later. So when the
-   * features or their position change (another view, an edit), the tile
-   * card is first given none, which removes those elements, and then the
-   * features, which makes them anew. Both happen before the page is drawn
-   * again (Lit updates in microtasks), so nothing flickers.
-   */
+  /** Configure the tile card (see InnerTile.configure); its features are noted, so an update gives them again only when they change. */
   private _configureTile(config: Config): void {
-    const tile = this._tile;
-    if (!tile) return;
-    const key = featuresKey(config);
-    const token = ++this._tileToken;
-    if (key === this._tileFeatures) {
-      tile.setConfig(config);
-      return;
-    }
-    this._tileFeatures = key;
-    tile.setConfig({ ...config, features: [] });
-    Promise.resolve(tile.updateComplete).then(() => {
-      if (token === this._tileToken) tile.setConfig(config);
-    });
-  }
-
-  private _createTile(config: Config): void {
-    const tile = document.createElement("hui-tile-card") as Tile;
-    tile.classList.add("tile");
-    tile.setConfig(config);
     this._tileFeatures = featuresKey(config);
-    if (this._preview !== undefined) tile.preview = this._preview;
-    if (this._layoutValue !== undefined) tile.layout = this._layoutValue;
-    this._tile = tile;
-    if (this._hass) this._setTileHass(this._hass);
-    this.requestUpdate();
+    this._innerTile.configure(config);
   }
 
   private _setTileHass(hass: HomeAssistant): void {
     const inner = this._innerHass(hass);
     this._statesProvider.states = inner.states;
-    this._tile!.hass = inner;
+    this._innerTile.hass = inner;
     this._styleState();
   }
 
@@ -318,7 +274,7 @@ export class PrusaConnectCard extends LitElement {
   set preview(value: boolean) {
     const was = this._preview;
     this._preview = value;
-    if (this._tile) this._tile.preview = value;
+    this._innerTile.preview = value;
     if (!this._config || !value === !was) return;
     this.requestUpdate();
     this._setView(value ? (PREVIEW_OPEN.get(this._config.entity) ?? "expanded") : this._loadView(), false);
@@ -330,7 +286,7 @@ export class PrusaConnectCard extends LitElement {
 
   set layout(value: string) {
     this._layoutValue = value;
-    if (this._tile) this._tile.layout = value;
+    this._innerTile.layout = value;
   }
 
   get layout(): string | undefined {
