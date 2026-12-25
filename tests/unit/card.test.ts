@@ -274,7 +274,7 @@ describe("wrong options (O-2)", () => {
   });
   it("names the allowed values in every group", () => {
     expect(() => checkConfig({ entity: "sensor.a", badges: { connection: "yes" } })).toThrow(
-      "Unknown badges.connection: yes. Use true or false",
+      "Unknown badges.connection: yes. Use true, disconnected or false",
     );
     expect(() => checkConfig({ entity: "sensor.a", views: { print_end: "expanded" } })).toThrow(
       "Unknown views.print_end: expanded. Use none, compact or collapsed",

@@ -19,11 +19,14 @@ import { DOMAIN, ENABLED_COLOR, STATE_COLORS, TILE_EDITOR_TYPE } from "../const"
 import {
   choiceHelp,
   featuresStyleField,
+  connectionBadgeField,
   fire,
+  fromForm,
   memo,
   menuField,
   select,
   StatesProvider,
+  toForm,
   type Config,
   type HomeAssistant,
 } from "@gizmogoody/card-package";
@@ -32,6 +35,7 @@ import { noteFeatures } from "./features-sync";
 import {
   badgeOptions,
   CARD_LOADS,
+  cardGroups,
   DEFAULT_FEATURES_POSITION,
   featuresOptions,
   gestureAction,
@@ -652,13 +656,11 @@ export class PrusaConnectCardEditor extends LitElement {
               },
             },
           },
-          {
-            name: "connection",
-            label: "Connection badge",
-            helper:
-              "Shown at the bottom right of the card's icon: whether Prusa Connect reaches the printer. When the printer is unavailable, the badge shows Unavailable even with this off.",
-            selector: { boolean: {} },
-          },
+          connectionBadgeField(badgeOptions(c).connection, "printer", {
+            true: "Show: whether Prusa Connect reaches the printer, or Unavailable while the printer is unavailable.",
+            disconnected:
+              "Show only when not connected: only while Prusa Connect does not reach the printer, or the printer is unavailable.",
+          }),
         ],
       },
       {
@@ -747,7 +749,7 @@ export class PrusaConnectCardEditor extends LitElement {
 
   private _data(c: Config): Config {
     return {
-      badges: badgeOptions(c),
+      badges: toForm(badgeOptions(c), cardGroups().badges),
       features_options: featuresOptions(c),
       views: { ...viewOptions(c), ...(this._tileEditor?.prusaPatched ? {} : menusData(c)) },
     };
@@ -774,7 +776,7 @@ export class PrusaConnectCardEditor extends LitElement {
     ev.stopPropagation();
     const v = ev.detail.value;
     this._update({
-      badges: { ...v.badges, status: v.badges?.status ?? [] },
+      badges: fromForm({ ...v.badges, status: v.badges?.status ?? [] }, cardGroups().badges),
       features_options: v.features_options,
       views: Object.fromEntries(
         ["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]]),

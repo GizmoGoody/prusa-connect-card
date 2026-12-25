@@ -11,6 +11,7 @@ import {
 import {
   checkOptions,
   featuresStyleOption,
+  connectionBadgeOption,
   groupOf,
   isGroup,
   minimalOptions,
@@ -180,7 +181,7 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
     },
     badges: {
       status: { choices: STATUS_BADGES, list: true, default: STATUS_BADGES.map(([id]) => id) },
-      connection: { type: "boolean", default: true },
+      connection: connectionBadgeOption,
     },
     views: Object.fromEntries(
       Object.entries(VIEW_CHOICES).map(([key, choices]) => [key, { choices, default: VIEW_DEFAULTS[key] }]),

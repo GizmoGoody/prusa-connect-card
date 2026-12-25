@@ -153,51 +153,6 @@ export const cardStyles = css`
       inset 0 -1px 0 rgba(255, 255, 255, 0.14),
       0 1px 0 rgba(255, 255, 255, 0.18);
   }
-
-  /* The badges on the icon: the status badge at the top right, the connection badge at the bottom right */
-  .badge {
-    position: absolute;
-    z-index: 3;
-    width: 18px;
-    height: 18px;
-    margin: -9px 0 0 -9px;
-    box-sizing: border-box;
-    display: none;
-    place-items: center;
-    border-radius: 50%;
-    pointer-events: none;
-    overflow: hidden;
-    line-height: 0;
-    border: 2px solid var(--prusa-badge-ring, var(--ha-card-background, var(--card-background-color, #fff)));
-    color: #fff;
-    font: 700 10px/1 var(--ha-font-family-body, inherit);
-    text-shadow: none;
-  }
-  .badge.on {
-    display: grid;
-  }
-  .badge ha-state-icon {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    --mdc-icon-size: 12px;
-    --ha-icon-display: flex;
-  }
-  .badge ha-state-icon[hidden] {
-    display: none;
-  }
-  .badge .text {
-    position: relative;
-    line-height: 1;
-  }
-  .badge .text:empty {
-    display: none;
-  }
-  .styled .badge {
-    --prusa-badge-ring: rgba(0, 0, 0, 0.55);
-  }
 `;
 
 // The state's icon in its color, from inside the tile card: its icon moves

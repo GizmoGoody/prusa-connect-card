@@ -507,17 +507,23 @@
       );
     }
 
-    // Badges: the xTool card's size
+    // Badges: the active tool's number in an 18 px circle; the other badges are 16 px icons without a circle
     const card = addCard("XL, paused", { entity: "sensor.garage_xl_state" });
     await wait(150);
-    const badge = card.shadowRoot.querySelector(".badge.status.on");
+    const tool = card.shadowRoot.querySelector('.icon-badge[data-badge="attention"]');
     check(
-      "B-2 badge size",
-      !!badge &&
-        getComputedStyle(badge).width === "18px" &&
-        getComputedStyle(badge.querySelector("ha-state-icon")).getPropertyValue("--mdc-icon-size").trim() ===
-          "12px",
-      `an 18 px circle, a 12 px icon (${badge && getComputedStyle(badge).width})`,
+      "B-2 badge look",
+      !!tool &&
+        tool.classList.contains("text") &&
+        getComputedStyle(tool).width === "18px" &&
+        getComputedStyle(tool).borderRadius === "50%",
+      `the tool's number in an 18 px circle (${tool && getComputedStyle(tool).width})`,
+    );
+    const link = card.shadowRoot.querySelector('.icon-badge[data-badge="connection"]');
+    check(
+      "B-2 badge look",
+      !!link && link.classList.contains("icon") && getComputedStyle(link).borderRadius === "0px",
+      `the connection, an icon without a circle (${link && getComputedStyle(link).borderRadius})`,
     );
   });
 </script>
