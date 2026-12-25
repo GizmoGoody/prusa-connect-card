@@ -20,7 +20,7 @@
     "test:browser": "python node_modules/@gizmogoody/card-package/testing/browser/run.py"
   },
   "dependencies": {
-    "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.8",
+    "@gizmogoody/card-package": "github:GizmoGoody/gizmogoody-card-package#v0.1.0-alpha.9",
     "lit": "3.3.1"
   },
   "devDependencies": {

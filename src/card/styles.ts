@@ -113,18 +113,18 @@ export const cardStyles = css`
     --ha-card-backdrop-filter: none;
   }
   .tile.dark {
-    --primary-text-color: rgba(255, 255, 255, 0.95);
-    --secondary-text-color: rgba(235, 235, 240, 0.7);
+    --primary-text-color: var(--prusa-frame-text, rgba(255, 255, 255, 0.95));
+    --secondary-text-color: var(--prusa-frame-quiet, rgba(235, 235, 240, 0.7));
     --disabled-text-color: rgba(255, 255, 255, 0.38);
-    --prusa-text: rgba(255, 255, 255, 0.95);
+    --prusa-text: var(--prusa-frame-text, rgba(255, 255, 255, 0.95));
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
     --prusa-feature-scrim: rgba(0, 0, 0, 0.45);
   }
   .tile.light {
-    --primary-text-color: rgba(0, 0, 0, 0.85);
-    --secondary-text-color: rgba(40, 40, 48, 0.62);
+    --primary-text-color: var(--prusa-frame-text, rgba(0, 0, 0, 0.85));
+    --secondary-text-color: var(--prusa-frame-quiet, rgba(40, 40, 48, 0.62));
     --disabled-text-color: rgba(0, 0, 0, 0.38);
-    --prusa-text: rgba(0, 0, 0, 0.85);
+    --prusa-text: var(--prusa-frame-text, rgba(0, 0, 0, 0.85));
     --prusa-feature-scrim: rgba(255, 255, 255, 0.45);
   }
   .tile.dark.solid {

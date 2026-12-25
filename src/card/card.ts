@@ -593,6 +593,9 @@ export class PrusaConnectCard extends LitElement {
       "--prusa-field-base": door ? undefined : look?.flat,
       // The ring around an icon badge is the frame's color behind the icon (see iconBadgeStyles)
       "--icon-badge-ring": look?.flat,
+      // The title's text on the frame, readable where it sits (see lookOf)
+      "--prusa-frame-text": look?.text?.primary,
+      "--prusa-frame-quiet": look?.text?.secondary,
     };
     return html`<div
       class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
