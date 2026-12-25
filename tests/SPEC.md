@@ -10,6 +10,9 @@ The tests are in two places:
   - They load the built card, with the shared package's stand-ins for the parts of the Home Assistant frontend that it uses, and the card's printers (`devices.js`).
   - `standard.html` runs the shared checks every card takes (STD-1 to STD-11); it leaves out STD-4 and STD-8 until the changes that bring them.
   - To run them, build the card, then run `npm run test:browser`.
+- **Real Home Assistant, `tests/ui/`:**
+  - They run the built card in the newest Home Assistant, with a stand-in for the Prusa Connect integration that adds the printers in `tests/ui/devices.json`, and take a picture of each style.
+  - They run on GitHub Actions (`.github/workflows/ui.yml`): the basic test on every push and once a week; the detailed test by hand.
 - **Unit tests, `tests/unit/*.test.ts`:**
   - They check the parts of the card that need no page.
   - To run them: `npm test`.

@@ -1,0 +1,868 @@
+{
+  "integration": "prusa_connect",
+  "devices": [
+    {
+      "name": "Prusa Connect",
+      "identifier": "dev_hub",
+      "model": "Prusa Connect",
+      "entities": {
+        "update.prusa_connect_server": {
+          "state": "off",
+          "key": "server",
+          "attributes": {
+            "installed_version": "1.4.0",
+            "latest_version": "1.4.0"
+          }
+        }
+      }
+    },
+    {
+      "name": "Office CORE One",
+      "identifier": "dev_core",
+      "model": "CoreOne",
+      "via": "dev_hub",
+      "entities": {
+        "sensor.office_core_one_state": {
+          "state": "printing",
+          "key": "state",
+          "attributes": {
+            "device_class": "enum",
+            "options": [
+              "idle",
+              "busy",
+              "ready",
+              "printing",
+              "paused",
+              "finished",
+              "stopped",
+              "attention",
+              "error"
+            ]
+          }
+        },
+        "sensor.office_core_one_progress": {
+          "state": "42",
+          "key": "progress",
+          "attributes": {
+            "unit_of_measurement": "%"
+          }
+        },
+        "sensor.office_core_one_time_remaining": {
+          "state": "62",
+          "key": "time_remaining",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.office_core_one_print_time": {
+          "state": "40",
+          "key": "time_printing",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.office_core_one_finish_time": {
+          "state": "2026-11-19T18:20:00+00:00",
+          "key": "finish_time",
+          "attributes": {
+            "device_class": "timestamp"
+          }
+        },
+        "sensor.office_core_one_job_name": {
+          "state": "Fan_duct_0.4n_0.2mm_ASA_COREONE_2h05m.bgcode",
+          "key": "job_name"
+        },
+        "sensor.office_core_one_bed_temperature": {
+          "state": "104.6",
+          "key": "bed_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.office_core_one_bed_target_temperature": {
+          "state": "105",
+          "key": "bed_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 120,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.office_core_one_x_position": {
+          "state": "125.0",
+          "key": "axis_x",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.office_core_one_y_position": {
+          "state": "105.0",
+          "key": "axis_y",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.office_core_one_z_position": {
+          "state": "20.2",
+          "key": "axis_z",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.office_core_one_print_speed": {
+          "state": "100",
+          "key": "speed",
+          "attributes": {
+            "unit_of_measurement": "%",
+            "min": 20,
+            "max": 999,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "button.office_core_one_pause_print": {
+          "state": "unknown",
+          "key": "pause"
+        },
+        "button.office_core_one_resume_print": {
+          "state": "unknown",
+          "key": "resume"
+        },
+        "button.office_core_one_stop_print": {
+          "state": "unknown",
+          "key": "stop"
+        },
+        "binary_sensor.office_core_one_connectivity": {
+          "state": "on",
+          "category": "diagnostic",
+          "attributes": {
+            "device_class": "connectivity"
+          }
+        },
+        "sensor.office_core_one_tool_1_nozzle_temperature": {
+          "state": "259.8",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.office_core_one_tool_1_nozzle_target_temperature": {
+          "state": "260",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.office_core_one_tool_1_material": {
+          "state": "ASA",
+          "key": "material"
+        },
+        "sensor.office_core_one_tool_1_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.office_core_one_tool_1_print_fan_speed": {
+          "state": "4200",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.office_core_one_tool_1_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.office_core_one_tool_1_active": {
+          "state": "on",
+          "key": "active"
+        },
+        "binary_sensor.office_core_one_tool_1_high_flow_nozzle": {
+          "state": "on",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.office_core_one_tool_1_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "camera.office_core_one_camera_chamber": {
+          "state": "idle",
+          "key": "camera"
+        }
+      }
+    },
+    {
+      "name": "Workshop MK4S",
+      "identifier": "dev_mk4",
+      "model": "MK4S",
+      "via": "dev_hub",
+      "entities": {
+        "sensor.workshop_mk4s_state": {
+          "state": "idle",
+          "key": "state",
+          "attributes": {
+            "device_class": "enum",
+            "options": [
+              "idle",
+              "busy",
+              "ready",
+              "printing",
+              "paused",
+              "finished",
+              "stopped",
+              "attention",
+              "error"
+            ]
+          }
+        },
+        "sensor.workshop_mk4s_progress": {
+          "state": "unknown",
+          "key": "progress",
+          "attributes": {
+            "unit_of_measurement": "%"
+          }
+        },
+        "sensor.workshop_mk4s_time_remaining": {
+          "state": "unknown",
+          "key": "time_remaining",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.workshop_mk4s_print_time": {
+          "state": "unknown",
+          "key": "time_printing",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.workshop_mk4s_finish_time": {
+          "state": "unknown",
+          "key": "finish_time",
+          "attributes": {
+            "device_class": "timestamp"
+          }
+        },
+        "sensor.workshop_mk4s_job_name": {
+          "state": "unknown",
+          "key": "job_name"
+        },
+        "sensor.workshop_mk4s_bed_temperature": {
+          "state": "23.4",
+          "key": "bed_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.workshop_mk4s_bed_target_temperature": {
+          "state": "0",
+          "key": "bed_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 120,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.workshop_mk4s_x_position": {
+          "state": "125.0",
+          "key": "axis_x",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.workshop_mk4s_y_position": {
+          "state": "105.0",
+          "key": "axis_y",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.workshop_mk4s_z_position": {
+          "state": "20.2",
+          "key": "axis_z",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.workshop_mk4s_print_speed": {
+          "state": "100",
+          "key": "speed",
+          "attributes": {
+            "unit_of_measurement": "%",
+            "min": 20,
+            "max": 999,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "button.workshop_mk4s_pause_print": {
+          "state": "unknown",
+          "key": "pause"
+        },
+        "button.workshop_mk4s_resume_print": {
+          "state": "unknown",
+          "key": "resume"
+        },
+        "button.workshop_mk4s_stop_print": {
+          "state": "unknown",
+          "key": "stop"
+        },
+        "binary_sensor.workshop_mk4s_connectivity": {
+          "state": "on",
+          "category": "diagnostic",
+          "attributes": {
+            "device_class": "connectivity"
+          }
+        },
+        "sensor.workshop_mk4s_tool_1_nozzle_temperature": {
+          "state": "24.1",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.workshop_mk4s_tool_1_nozzle_target_temperature": {
+          "state": "0",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.workshop_mk4s_tool_1_material": {
+          "state": "PLA",
+          "key": "material"
+        },
+        "sensor.workshop_mk4s_tool_1_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.workshop_mk4s_tool_1_print_fan_speed": {
+          "state": "4200",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.workshop_mk4s_tool_1_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.workshop_mk4s_tool_1_active": {
+          "state": "off",
+          "key": "active"
+        },
+        "binary_sensor.workshop_mk4s_tool_1_high_flow_nozzle": {
+          "state": "on",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.workshop_mk4s_tool_1_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        }
+      }
+    },
+    {
+      "name": "Garage XL",
+      "identifier": "dev_xl",
+      "model": "XL",
+      "via": "dev_hub",
+      "entities": {
+        "sensor.garage_xl_state": {
+          "state": "paused",
+          "key": "state",
+          "attributes": {
+            "device_class": "enum",
+            "options": [
+              "idle",
+              "busy",
+              "ready",
+              "printing",
+              "paused",
+              "finished",
+              "stopped",
+              "attention",
+              "error"
+            ]
+          }
+        },
+        "sensor.garage_xl_progress": {
+          "state": "57",
+          "key": "progress",
+          "attributes": {
+            "unit_of_measurement": "%"
+          }
+        },
+        "sensor.garage_xl_time_remaining": {
+          "state": "62",
+          "key": "time_remaining",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.garage_xl_print_time": {
+          "state": "40",
+          "key": "time_printing",
+          "attributes": {
+            "unit_of_measurement": "min",
+            "device_class": "duration"
+          }
+        },
+        "sensor.garage_xl_finish_time": {
+          "state": "2026-11-19T18:20:00+00:00",
+          "key": "finish_time",
+          "attributes": {
+            "device_class": "timestamp"
+          }
+        },
+        "sensor.garage_xl_job_name": {
+          "state": "Fan_duct_0.4n_0.2mm_ASA_COREONE_2h05m.bgcode",
+          "key": "job_name"
+        },
+        "sensor.garage_xl_bed_temperature": {
+          "state": "60.2",
+          "key": "bed_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_bed_target_temperature": {
+          "state": "60",
+          "key": "bed_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 120,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_x_position": {
+          "state": "125.0",
+          "key": "axis_x",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_y_position": {
+          "state": "105.0",
+          "key": "axis_y",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_z_position": {
+          "state": "20.2",
+          "key": "axis_z",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "number.garage_xl_print_speed": {
+          "state": "100",
+          "key": "speed",
+          "attributes": {
+            "unit_of_measurement": "%",
+            "min": 20,
+            "max": 999,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "button.garage_xl_pause_print": {
+          "state": "unknown",
+          "key": "pause"
+        },
+        "button.garage_xl_resume_print": {
+          "state": "unknown",
+          "key": "resume"
+        },
+        "button.garage_xl_stop_print": {
+          "state": "unknown",
+          "key": "stop"
+        },
+        "binary_sensor.garage_xl_connectivity": {
+          "state": "on",
+          "category": "diagnostic",
+          "attributes": {
+            "device_class": "connectivity"
+          }
+        },
+        "sensor.garage_xl_tool_1_nozzle_temperature": {
+          "state": "215.1",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_tool_1_nozzle_target_temperature": {
+          "state": "215",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_tool_1_material": {
+          "state": "PLA",
+          "key": "material"
+        },
+        "sensor.garage_xl_tool_1_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_tool_1_print_fan_speed": {
+          "state": "4200",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.garage_xl_tool_1_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.garage_xl_tool_1_active": {
+          "state": "off",
+          "key": "active"
+        },
+        "binary_sensor.garage_xl_tool_1_high_flow_nozzle": {
+          "state": "on",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.garage_xl_tool_1_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "sensor.garage_xl_tool_2_nozzle_temperature": {
+          "state": "170.0",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_tool_2_nozzle_target_temperature": {
+          "state": "170",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_tool_2_material": {
+          "state": "PLA",
+          "key": "material"
+        },
+        "sensor.garage_xl_tool_2_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_tool_2_print_fan_speed": {
+          "state": "0",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.garage_xl_tool_2_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.garage_xl_tool_2_active": {
+          "state": "on",
+          "key": "active"
+        },
+        "binary_sensor.garage_xl_tool_2_high_flow_nozzle": {
+          "state": "off",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.garage_xl_tool_2_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "sensor.garage_xl_tool_3_nozzle_temperature": {
+          "state": "150.2",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_tool_3_nozzle_target_temperature": {
+          "state": "170",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_tool_3_material": {
+          "state": "PETG",
+          "key": "material"
+        },
+        "sensor.garage_xl_tool_3_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_tool_3_print_fan_speed": {
+          "state": "0",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.garage_xl_tool_3_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.garage_xl_tool_3_active": {
+          "state": "off",
+          "key": "active"
+        },
+        "binary_sensor.garage_xl_tool_3_high_flow_nozzle": {
+          "state": "off",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.garage_xl_tool_3_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "sensor.garage_xl_tool_4_nozzle_temperature": {
+          "state": "24.0",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_tool_4_nozzle_target_temperature": {
+          "state": "0",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_tool_4_material": {
+          "state": "PETG",
+          "key": "material"
+        },
+        "sensor.garage_xl_tool_4_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_tool_4_print_fan_speed": {
+          "state": "0",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.garage_xl_tool_4_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.garage_xl_tool_4_active": {
+          "state": "off",
+          "key": "active"
+        },
+        "binary_sensor.garage_xl_tool_4_high_flow_nozzle": {
+          "state": "off",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.garage_xl_tool_4_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "sensor.garage_xl_tool_5_nozzle_temperature": {
+          "state": "24.3",
+          "key": "nozzle_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature"
+          }
+        },
+        "number.garage_xl_tool_5_nozzle_target_temperature": {
+          "state": "0",
+          "key": "nozzle_target_temperature",
+          "attributes": {
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+            "min": 0,
+            "max": 300,
+            "step": 1,
+            "mode": "box"
+          }
+        },
+        "sensor.garage_xl_tool_5_material": {
+          "state": "PLA",
+          "key": "material"
+        },
+        "sensor.garage_xl_tool_5_nozzle_diameter": {
+          "state": "0.4",
+          "key": "nozzle_diameter",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "mm"
+          }
+        },
+        "sensor.garage_xl_tool_5_print_fan_speed": {
+          "state": "0",
+          "key": "print_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "sensor.garage_xl_tool_5_heatbreak_fan_speed": {
+          "state": "6100",
+          "key": "heatbreak_fan_speed",
+          "category": "diagnostic",
+          "attributes": {
+            "unit_of_measurement": "rpm"
+          }
+        },
+        "binary_sensor.garage_xl_tool_5_active": {
+          "state": "off",
+          "key": "active"
+        },
+        "binary_sensor.garage_xl_tool_5_high_flow_nozzle": {
+          "state": "off",
+          "key": "nozzle_high_flow",
+          "category": "diagnostic"
+        },
+        "binary_sensor.garage_xl_tool_5_hardened_nozzle": {
+          "state": "off",
+          "key": "nozzle_hardened",
+          "category": "diagnostic"
+        },
+        "camera.garage_xl_camera_front": {
+          "state": "idle",
+          "key": "camera"
+        },
+        "camera.garage_xl_camera_top": {
+          "state": "idle",
+          "key": "camera"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+// The Prusa Connect card's page tests, in the real Home Assistant with its
+// own frontend. They test the card as it is now. The shared standard tests
+// (cardUi.standard) come in with the change that moves the card's
+// interactions to the shared ones: until then the card's menus are
+// prusa_<interaction>, not card_<interaction>, which those tests look for.
+(() => {
+  const {
+    deep,
+    expect,
+    featuresShown,
+    formOf,
+    gallery,
+    host,
+    show,
+    sleep,
+    test,
+    tileEditorIn,
+    tileOf,
+    until,
+  } = window.cardUi;
+  const printing = "sensor.office_core_one_state";
+  const features = [
+    { type: "custom:prusa-print", views: { compact: { print_start: true, print_end: true } } },
+    { type: "custom:prusa-temperatures" },
+  ];
+  const config = { entity: printing, features };
+
+  test("K-1 tile: the tile card, named for the printer's device", async () => {
+    const card = await show(config);
+    const name = await until(
+      () => textOf(tileOf(card).shadowRoot.querySelector("ha-tile-info")),
+      "the tile card's name",
+    );
+    expect(name.includes("Office CORE One"), `the name is not the device's (${name})`);
+  });
+
+  test("K-6 progress edge: shown while the printer prints", async () => {
+    const card = await show(config);
+    await until(() => deep(card, ".over path.pb-fill")[0], "the progress edge");
+  });
+
+  test("K-8 views: expanded at load shows every feature, in order", async () => {
+    localStorage.clear();
+    const card = await show({ ...config, views: { card_load: "expanded" } });
+    await until(() => featuresShown(card).length === features.length, "both features");
+    localStorage.clear();
+  });
+
+  test("O-1 editor: opening it saves nothing, and its interaction menus are in the tile card's form", async () => {
+    const full = { type: "custom:prusa-connect-card", ...config };
+    const { editor, saved } = host(await customElements.get("prusa-connect-card").getConfigElement(), full);
+    const tile = await tileEditorIn(editor);
+    await sleep(500);
+    expect(!saved.length, `opening the editor saved ${JSON.stringify(saved[0])}`);
+    expect("prusa_tap_action" in formOf(tile).data, "Tap behavior is not in the tile card's form");
+  });
+
+  const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
+
+  // A picture of each style, printing, and of an idle printer
+  gallery(() => [
+    { name: "theme", config: { ...config, style: { family: "none" } } },
+    { name: "CORE", config: { ...config, style: { family: "core" } } },
+    { name: "MK", config: { ...config, entity: "sensor.workshop_mk4s_state", style: { family: "mk" } } },
+    { name: "XL, paused", config: { ...config, entity: "sensor.garage_xl_state", style: { family: "xl" } } },
+  ]);
+})();

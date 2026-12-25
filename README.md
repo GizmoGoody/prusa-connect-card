@@ -206,6 +206,8 @@ npm run test:browser # browser tests (tests/browser), on the built card
 
 The browser tests load the card in a headless browser, with stand-ins for the parts of Home Assistant's frontend it uses (a CORE One, an MK4S, a five-tool XL and a CORE One with the controls the integration does not offer yet). They need Python and Chrome, Chromium or Edge. [tests/SPEC.md](tests/SPEC.md) lists the behaviors they check.
 
+The real Home Assistant tests (tests/ui) run on GitHub Actions only: the newest Home Assistant, with a stand-in for the Prusa Connect integration and its printers. The basic test runs on every push and once a week; start the detailed one from the Actions tab (Real Home Assistant, Run workflow).
+
 GitHub Actions runs every check on each push. Pushing a tag such as `v0.1.0-alpha.21` publishes that alpha pre-release, with every commit since the alpha before as its notes.
 
 ## License

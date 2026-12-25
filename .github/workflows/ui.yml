@@ -1,0 +1,26 @@
+# The card in the real Home Assistant (the shared package's card-ui.yml):
+# the basic test on every push and once a week, which catches Home Assistant
+# updates; start the detailed test by hand when a change calls for it, and
+# before every stable release.
+name: Real Home Assistant
+
+on:
+  push:
+    branches: ["**"]
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      level:
+        type: choice
+        options: [basic, detailed]
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    uses: GizmoGoody/gizmogoody-card-package/.github/workflows/card-ui.yml@v0.1.0-alpha.4
+    with:
+      card: prusa-connect-card
+      level: ${{ inputs.level || 'basic' }}
