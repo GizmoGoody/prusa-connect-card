@@ -1199,6 +1199,49 @@
       `${looks.length} styles, Flat and Console, every Show, both themes${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
     );
 
+    // A read-out's icon has its text's color, on every style, in both themes; the quiet ones too
+    wrong.length = 0;
+    const kinds = { on: 0, quiet: 0 };
+    for (const dark of [true, false]) {
+      setTheme(dark);
+      for (const family of looks) {
+        const card = addDefaultCard(
+          `Read-outs, ${family}`,
+          {
+            entity: xl,
+            style: { family },
+            views: { card_load: "expanded" },
+            features: [
+              { type: "custom:prusa-nozzles", controls: ["material", "active", "nozzle_hardened"] },
+              { type: "custom:prusa-movement", controls: ["axis_x", "axis_z", "home"] },
+            ],
+          },
+          { height: "auto", hass: themedHass(dark) },
+        );
+        await wait(150);
+        const theme = `${dark ? "dark" : "light"} theme, ${family}`;
+        for (const el of deep(card, ".readout")) {
+          const quiet = el.matches(".dim, .disabled");
+          kinds[quiet ? "quiet" : "on"] += 1;
+          const colors = [el, ...el.querySelectorAll("ha-state-icon, ha-icon, span")].map(
+            (part) => getComputedStyle(part).color,
+          );
+          const rowText = getComputedStyle(card.shadowRoot.querySelector(".tile")).getPropertyValue(
+            "--prusa-text",
+          );
+          const expected = rgb(quiet ? colors[0] : rowText.trim() || "var(--primary-text-color)");
+          if (colors.some((color) => color !== expected))
+            wrong.push(`${theme}, ${el.dataset.key}: ${[...new Set(colors)].join(", ")}, not ${expected}`);
+        }
+        card.closest("figure").remove();
+      }
+    }
+    check(
+      "read-outs",
+      kinds.on > 0 && kinds.quiet > 0 && wrong.length === 0,
+      `the icon in the text's color (${kinds.on} on, ${kinds.quiet} quiet)${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
+    );
+
     // The text color changes with the card's style, while the features stay as they are
     wrong.length = 0;
     setTheme(true);

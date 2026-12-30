@@ -28,7 +28,7 @@
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>
-  // The checks every card takes (STD-1 to STD-11), from the shared package
+  // The checks every card takes (STD-1 to STD-12), from the shared package
   runChecks(async () => {
     await standardChecks({
       product: "Prusa Connect",
@@ -36,13 +36,20 @@
       device: "Printer",
       domain: "prusa_connect",
       config: {
-        entity: "sensor.office_core_one_state",
+        // The XL: several tools and two cameras, so every kind of key and read-out shows
+        entity: "sensor.garage_xl_state",
         features: [
           { type: "custom:prusa-print", views: { compact: { print_start: true, print_end: true } } },
           { type: "custom:prusa-temperatures" },
+          { type: "custom:prusa-movement" },
+          { type: "custom:prusa-nozzles" },
+          // Without Crop, which is Home Assistant's own select menu
+          { type: "custom:prusa-cameras", controls: ["camera_buttons", "camera_toggle"], show: "both" },
         ],
       },
       hass: makeHass(),
+      // A heater in its colors of the history, a flag that is off in the quiet tone, and the words on a camera's photo
+      ownColors: ".heater, .dim, .shot",
       options: {
         style: ["family"],
         features_options: ["style"],
