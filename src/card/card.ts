@@ -73,6 +73,7 @@ import {
   TALL_FEATURES,
 } from "../features";
 import { featurePlaces, featureRadius } from "./layout";
+import type { PrusaFeature } from "../features/base";
 import { fitRow, linesOf } from "../features/rows";
 import {
   badgeOptions,
@@ -869,10 +870,12 @@ export class PrusaConnectCard extends LitElement {
     }
   }
 
-  // Console: this card's buttons become keys
+  // Console: this card's buttons become keys. The selected keys are filled for the style's text color
   private _styleControls(keys: boolean): void {
-    for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", ")))
+    for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", "))) {
       el.toggleAttribute("prusa-console", keys);
+      (el as Partial<PrusaFeature>).fillKeys?.();
+    }
   }
 
   // Draw again when elements are added in the tile card (features render late)

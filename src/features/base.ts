@@ -14,7 +14,7 @@ import {
   checkGroup,
   darkMode,
   faceOf,
-  readableOn,
+  readableColor,
   entityName,
   showField,
   showOption,
@@ -34,7 +34,7 @@ import {
   type Control,
   type Moment,
 } from "../printer/controls";
-import { dim, heaterColors } from "../printer/history";
+import { dim, heaterColors, over } from "../printer/history";
 import { changedFor, deviceOf, NO_DEVICE, phaseNow, type Device } from "../printer/device";
 import { itemsOf, type Item } from "./keys";
 import { ITEM_MIN, RowFitter } from "./rows";
@@ -100,28 +100,44 @@ export interface FeatureForm {
 }
 
 /**
- * Text that reads on a filled key, from the package's readableOn: white, or
- * black where white does not reach 4.5:1; null when the color cannot be read
- * yet. The probe resolves the color as the page has it (a theme's variable or
- * a named color); one pixel painted in it gives its sRGB channels, so any
- * color the page can paint (another color space too) reaches readableOn as
- * rgb(...), which it reads.
+ * A computed color as the page paints it: #rrggbb in sRGB and its opacity,
+ * read from one pixel, so any color (another color space too) can be given
+ * to the contrast helpers. Undefined for one that paints nothing.
  */
 let pen: CanvasRenderingContext2D | null | undefined;
-function textOn(probe: HTMLElement, cssValue: string): string | null {
-  probe.style.color = "";
-  probe.style.color = cssValue;
-  const resolved = getComputedStyle(probe).color;
-  if (!resolved) return null;
+function painted(color: string): { hex: string; opacity: number } | undefined {
   pen ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", {
     willReadFrequently: true,
   });
-  if (!pen) return null;
+  if (!pen || !color) return undefined;
   pen.clearRect(0, 0, 1, 1);
-  pen.fillStyle = resolved;
+  pen.fillStyle = color;
   pen.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
-  return a ? readableOn(`rgb(${r}, ${g}, ${b})`) : null;
+  const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  return a ? { hex, opacity: a / 255 } : undefined;
+}
+
+/**
+ * Fill a selected key so its text, in the color of the feature's other keys,
+ * reaches 4.5:1: the key's own color where the text can be read on it, or
+ * else that color made darker or lighter only as far as the text needs. A
+ * text color that is partly transparent takes on some of the fill, so it is
+ * worked out on each fill tried.
+ */
+function fillSelected(key: HTMLElement): void {
+  // The key's own color, without the fill set before
+  key.style.removeProperty("--prusa-fill");
+  const text = painted(getComputedStyle(key).color);
+  const own = painted(getComputedStyle(key, "::before").backgroundColor);
+  if (!text || !own) return;
+  let fill = own.hex;
+  for (let i = 0; i < 10; i++) {
+    const next = readableColor(own.hex, over(text.hex, text.opacity, fill));
+    if (next === fill) break;
+    fill = next;
+  }
+  if (fill !== own.hex) key.style.setProperty("--prusa-fill", fill);
 }
 
 /**
@@ -442,8 +458,6 @@ export class PrusaFeature extends PrusaElement {
   static override styles: CSSResultGroup = featureStyles;
 
   private _fitter = new RowFitter();
-  // The text color on each filled color (see textOn)
-  private _onColors = new Map<string, string>();
 
   /** The rows: one, of the chosen controls' keys. */
   protected _lines(): Item[][] {
@@ -472,35 +486,30 @@ export class PrusaFeature extends PrusaElement {
     const lines = this._lines().filter((line) => line.length);
     this._showNothing(lines.length === 0);
     const { wraps, sections } = this.constructor as typeof PrusaFeature;
-    return html`<span class="color-probe" hidden></span>
-      <div class="rows ${sections ? "sections" : ""}" role="group" aria-label=${this._type.label}>
-        ${lines.map(
-          (line) =>
-            html` <div class="row ${wraps ? "wraps" : ""}">
-              ${repeat(
-                line,
-                (b) => b.key,
-                (b) => this._item(b),
-              )}
-            </div>`,
-        )}
-      </div>`;
+    return html`<div class="rows ${sections ? "sections" : ""}" role="group" aria-label=${this._type.label}>
+      ${lines.map(
+        (line) =>
+          html` <div class="row ${wraps ? "wraps" : ""}">
+            ${repeat(
+              line,
+              (b) => b.key,
+              (b) => this._item(b),
+            )}
+          </div>`,
+      )}
+    </div>`;
   }
 
   protected override updated(): void {
     this._fitter.fit(this.renderRoot.querySelectorAll<HTMLElement>(".row"));
-    // The text on filled keys, once their colors can be read
-    const probe = this.renderRoot.querySelector<HTMLElement>(".color-probe");
-    let changed = false;
-    for (const key of this.renderRoot.querySelectorAll<HTMLElement>(".key[data-color]")) {
-      const color = key.dataset.color!;
-      const text = probe && textOn(probe, color);
-      if (text && this._onColors.get(color) !== text) {
-        this._onColors.set(color, text);
-        changed = true;
-      }
-    }
-    if (changed) this.requestUpdate();
+    this.fillKeys();
+  }
+
+  /** Fill the selected keys (see fillSelected); the card calls it too, as its style changes the text color. */
+  fillKeys(): void {
+    this.renderRoot
+      .querySelectorAll<HTMLElement>('.key[aria-pressed="true"]:not(:disabled)')
+      .forEach(fillSelected);
   }
 
   protected _usable(entityId?: string): boolean {
@@ -569,17 +578,13 @@ export class PrusaFeature extends PrusaElement {
         ${showIcon ? icon : nothing}${text}
       </div>`;
     }
-    const style = styleMap({
-      ...(b.color ? { "--c": color } : {}),
-      ...(this._onColors.has(color) ? { "--prusa-on-color": this._onColors.get(color)! } : {}),
-    });
+    const style = styleMap(b.color ? { "--c": color } : {});
     if (b.menu) {
       // A key with a list is a label around the browser's own select (a button cannot hold one)
       return html`<label
         class="key${b.disabled ? " disabled" : ""}"
         data-key=${b.key}
         data-min=${ITEM_MIN.key}
-        data-color=${color}
         title=${b.label ?? ""}
         aria-label=${b.label ?? ""}
         style=${style}
@@ -603,7 +608,6 @@ export class PrusaFeature extends PrusaElement {
       class="key"
       data-key=${b.key}
       data-min=${ITEM_MIN.key}
-      data-color=${color}
       title=${b.label ?? ""}
       aria-label=${b.label ?? ""}
       aria-pressed=${b.pressed === undefined ? nothing : String(!!b.pressed)}
