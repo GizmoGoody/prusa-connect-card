@@ -14,7 +14,7 @@ import {
   checkGroup,
   darkMode,
   faceOf,
-  readableColor,
+  fillKeys,
   entityName,
   showField,
   showOption,
@@ -34,7 +34,7 @@ import {
   type Control,
   type Moment,
 } from "../printer/controls";
-import { dim, heaterColors, over } from "../printer/history";
+import { dim, heaterColors } from "../printer/history";
 import { changedFor, deviceOf, NO_DEVICE, phaseNow, type Device } from "../printer/device";
 import { itemsOf, type Item } from "./keys";
 import { ITEM_MIN, RowFitter } from "./rows";
@@ -97,47 +97,6 @@ export interface FeatureForm {
   data: (config: Config) => Config;
   // Set up below the form, where a form will not do (the cameras' crop presets): change merges its keys into the configuration
   extra?: (editor: { config: Config; change: (patch: Config) => void }) => TemplateResult;
-}
-
-/**
- * A computed color as the page paints it: #rrggbb in sRGB and its opacity,
- * read from one pixel, so any color (another color space too) can be given
- * to the contrast helpers. Undefined for one that paints nothing.
- */
-let pen: CanvasRenderingContext2D | null | undefined;
-function painted(color: string): { hex: string; opacity: number } | undefined {
-  pen ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", {
-    willReadFrequently: true,
-  });
-  if (!pen || !color) return undefined;
-  pen.clearRect(0, 0, 1, 1);
-  pen.fillStyle = color;
-  pen.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
-  const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
-  return a ? { hex, opacity: a / 255 } : undefined;
-}
-
-/**
- * Fill a selected key so its text, in the color of the feature's other keys,
- * reaches 4.5:1: the key's own color where the text can be read on it, or
- * else that color made darker or lighter only as far as the text needs. A
- * text color that is partly transparent takes on some of the fill, so it is
- * worked out on each fill tried.
- */
-function fillSelected(key: HTMLElement): void {
-  // The key's own color, without the fill set before
-  key.style.removeProperty("--prusa-fill");
-  const text = painted(getComputedStyle(key).color);
-  const own = painted(getComputedStyle(key, "::before").backgroundColor);
-  if (!text || !own) return;
-  let fill = own.hex;
-  for (let i = 0; i < 10; i++) {
-    const next = readableColor(own.hex, over(text.hex, text.opacity, fill));
-    if (next === fill) break;
-    fill = next;
-  }
-  if (fill !== own.hex) key.style.setProperty("--prusa-fill", fill);
 }
 
 /**
@@ -505,11 +464,9 @@ export class PrusaFeature extends PrusaElement {
     this.fillKeys();
   }
 
-  /** Fill the selected keys (see fillSelected); the card calls it too, as its style changes the text color. */
+  /** Fill the selected keys so their text can be read; the card calls it too, as its style changes the text color. */
   fillKeys(): void {
-    this.renderRoot
-      .querySelectorAll<HTMLElement>('.key[aria-pressed="true"]:not(:disabled)')
-      .forEach(fillSelected);
+    fillKeys(this.renderRoot, "::before");
   }
 
   protected _usable(entityId?: string): boolean {

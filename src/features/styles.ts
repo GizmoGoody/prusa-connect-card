@@ -159,9 +159,6 @@ export const featureStyles = [
     .field.readout.dim {
       color: var(--secondary-text-color);
     }
-    .field.readout.dim ha-state-icon {
-      color: var(--secondary-text-color);
-    }
     .field.readout.dim::before {
       background: var(--disabled-color, #bdbdbd);
     }
