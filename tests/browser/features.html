@@ -1068,16 +1068,61 @@
       `lists them as not offered yet (${options.map((o) => o.label).join(" | ")})`,
     );
 
-    // The text on a filled key reaches 4.5:1 on its color, whatever the color (named, in another color space, or one that is hard to read on)
-    const keyed = addFeature({ type: "custom:prusa-print" }, {});
-    await wait(50);
-    const firstKey = keyed.shadowRoot.querySelector(".key[data-color]");
+    // A selected key's icon and text keep the color of the other keys, and its fill is adjusted only as far as they need
+    const root = document.documentElement;
+    const darkTheme = root.style.cssText;
+    // Home Assistant's light theme, or the stand-ins' dark one
+    const setTheme = (dark) => {
+      root.style.cssText = darkTheme;
+      if (dark) return;
+      root.style.setProperty("--primary-text-color", "#141414");
+      root.style.setProperty("--secondary-text-color", "#5e5e5e");
+      root.style.setProperty("--card-background-color", "#ffffff");
+    };
+    const themedHass = (dark) => Object.assign(makeHass(), { themes: { darkMode: dark } });
+    // A color as the page paints it, in sRGB
+    const painted = (color) => {
+      const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
+      pen.fillStyle = color;
+      pen.fillRect(0, 0, 1, 1);
+      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    // What is wrong with a feature's selected key, whose own color is given
+    const wrongWith = (feature, own) => {
+      const keys = [...feature.shadowRoot.querySelectorAll(".key")];
+      const selected = keys.find((key) => key.getAttribute("aria-pressed") === "true");
+      const other = keys.find((key) => key.getAttribute("aria-pressed") === "false");
+      if (!selected || !other) return ["no selected key beside another"];
+      const colorsOf = (key) =>
+        [key, ...key.querySelectorAll("ha-state-icon, ha-icon, span")].map(
+          (el) => getComputedStyle(el).color,
+        );
+      const text = getComputedStyle(other).color;
+      const drawn = getComputedStyle(selected, "::before");
+      const [fill, exact] = [painted(drawn.backgroundColor), painted(own)];
+      const [ratio, before] = [contrast(text, fill), contrast(text, exact)];
+      const wrong = [];
+      if (new Set([...colorsOf(selected), ...colorsOf(other)]).size > 1)
+        wrong.push(`text ${getComputedStyle(selected).color}, not ${text}`);
+      // The fill covers the key, and with it Console's gradient
+      if (drawn.opacity !== "1" || drawn.position !== "absolute" || drawn.inset !== "0px")
+        wrong.push("the fill does not cover the key");
+      if (ratio < 4.5) wrong.push(`${text} on ${fill} ${ratio.toFixed(2)}:1`);
+      if (before >= 4.5 && fill !== exact) wrong.push(`${fill}, not its own ${exact}`);
+      if (before < 4.5 && ratio > 4.8) wrong.push(`${fill} changed too far, ${ratio.toFixed(2)}:1`);
+      return wrong;
+    };
+    const wrong = [];
+    const note = (name, feature, own) =>
+      wrong.push(...wrongWith(feature, own).map((problem) => `${name}: ${problem}`));
     const keyColors = [
+      "#039be5", // Home Assistant's default info color
+      "#3b99e5",
       "#ff33ff",
       "#00ff11",
       "#808080",
       "#767676",
-      "#2196f3",
       "#ff9800",
       "#ffeb3b",
       "#f44336",
@@ -1086,27 +1131,89 @@
       "rebeccapurple",
       "color(display-p3 0 1 0)",
     ];
-    // The color as the page paints it, in sRGB
-    const painted = (color) => {
-      const pen = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
-      pen.fillStyle = color;
-      pen.fillRect(0, 0, 1, 1);
-      const [r, g, b] = pen.getImageData(0, 0, 1, 1).data;
-      return `rgb(${r}, ${g}, ${b})`;
-    };
-    const unreadable = [];
-    for (const color of keyColors) {
-      firstKey.dataset.color = color;
-      keyed.requestUpdate();
-      await keyed.updateComplete;
-      const text = keyed._onColors.get(color);
-      const ratio = text ? contrast(text, painted(color)) : 0;
-      if (ratio < 4.5) unreadable.push(`${color}: ${text ?? "none"} ${ratio.toFixed(2)}:1`);
+    const xl = "sensor.garage_xl_state";
+    for (const dark of [true, false]) {
+      setTheme(dark);
+      const alone = addFeature({ type: "custom:prusa-cameras" }, { hass: themedHass(dark), entityId: xl });
+      await alone.updateComplete;
+      for (const color of keyColors) {
+        alone.style.setProperty("--prusa-enabled-color", color);
+        alone.requestUpdate();
+        await alone.updateComplete;
+        note(`${dark ? "dark" : "light"} theme, ${color}`, alone, color);
+      }
+      alone.parentElement.remove();
     }
     check(
       "key text",
-      !!firstKey && unreadable.length === 0,
-      `4.5:1 on ${keyColors.length} colors${unreadable.length ? `; below: ${unreadable.join(", ")}` : ""}`,
+      wrong.length === 0,
+      `the other keys' color, and 4.5:1, on ${keyColors.length} colors in both themes${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
     );
+
+    // The same on the card's styles, in Flat and Console, for every Show
+    wrong.length = 0;
+    const shows = ["icons", "names", "both"];
+    const looks = ["none", "core", "mini", "mk", "ht90", "xl"];
+    const blues = keyColors.slice(0, 2);
+    const cameraCard = (dark, family, features_style) =>
+      addDefaultCard(
+        `Selected keys, ${family}, ${features_style}`,
+        {
+          entity: xl,
+          style: { family },
+          features_options: { style: features_style },
+          views: { card_load: "expanded" },
+          features: shows.map((show) => ({ type: "custom:prusa-cameras", show })),
+        },
+        { height: "auto", hass: themedHass(dark) },
+      );
+    const camerasOf = (card) => deep(card, "prusa-cameras");
+    const noteCard = (name, card, own) => {
+      const features = camerasOf(card);
+      if (features.length !== shows.length) wrong.push(`${name}: ${features.length} features`);
+      features.forEach((feature, i) => note(`${name}, ${shows[i]}`, feature, own));
+    };
+    for (const dark of [true, false]) {
+      setTheme(dark);
+      const cards = looks.flatMap((family) =>
+        ["flat", "console"].map((style) => [
+          `${dark ? "dark" : "light"} theme, ${family}, ${style}`,
+          cameraCard(dark, family, style),
+        ]),
+      );
+      await wait(200);
+      for (const blue of blues) {
+        root.style.setProperty("--info-color", blue);
+        for (const [name, card] of cards) {
+          card.hass = themedHass(dark);
+          await card.updateComplete;
+        }
+        await wait(50);
+        for (const [name, card] of cards) noteCard(`${name}, ${blue}`, card, blue);
+      }
+      for (const [, card] of cards) card.closest("figure").remove();
+    }
+    check(
+      "key text, styles",
+      wrong.length === 0,
+      `${looks.length} styles, Flat and Console, every Show, both themes${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
+    );
+
+    // The text color changes with the card's style, while the features stay as they are
+    wrong.length = 0;
+    setTheme(true);
+    const restyled = cameraCard(true, "mk", "console");
+    await wait(200);
+    for (const family of ["mini", "xl"]) {
+      restyled.setConfig({ ...restyled.config, style: { family } });
+      await wait(200);
+      noteCard(`to ${family}`, restyled, blues[0]);
+    }
+    check(
+      "key text, style changed",
+      wrong.length === 0,
+      `the fill follows the text's color${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
+    );
+    setTheme(true);
   });
 </script>

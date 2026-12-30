@@ -352,11 +352,10 @@ export const featureStyles = [
     .key:hover::before {
       opacity: 0.35;
     }
+    /* The selected key: filled in its color, adjusted where its text needs it (see fillSelected), its text as the other keys' */
     .key[aria-pressed="true"]::before {
+      background: var(--prusa-fill, var(--c, ${enabled}));
       opacity: 1;
-    }
-    .key[aria-pressed="true"] {
-      color: var(--prusa-on-color, #fff);
     }
     .key:focus-visible {
       outline: 2px solid var(--c, ${enabled});
