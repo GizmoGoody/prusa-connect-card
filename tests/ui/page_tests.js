@@ -58,11 +58,34 @@
 
   const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
+  const cameras = {
+    entity: "sensor.garage_xl_state",
+    features: [
+      { type: "custom:prusa-cameras", controls: ["camera_buttons"], show: "both" },
+      { type: "custom:prusa-movement" },
+      { type: "custom:prusa-nozzles" },
+    ],
+  };
+  test("S-2 selected key: a camera button is selected, in the other button's text color", async () => {
+    const card = await show({ ...cameras, views: { card_load: "expanded" } });
+    const keys = await until(() => {
+      const found = deep(card, "prusa-cameras").flatMap((el) => deep(el, ".key"));
+      return found.length === 2 && found;
+    }, "both camera buttons");
+    const selected = keys.filter((key) => key.getAttribute("aria-pressed") === "true");
+    expect(selected.length === 1, `${selected.length} buttons are selected`);
+    const [a, b] = keys.map((key) => getComputedStyle(key).color);
+    expect(a === b, `the buttons' text differs (${a}, ${b})`);
+  });
+
   // A picture of each style, printing, and of an idle printer
   gallery(() => [
     { name: "theme", config: { ...config, style: { family: "none" } } },
     { name: "CORE", config: { ...config, style: { family: "core" } } },
     { name: "MK", config: { ...config, entity: "sensor.workshop_mk4s_state", style: { family: "mk" } } },
     { name: "XL, paused", config: { ...config, entity: "sensor.garage_xl_state", style: { family: "xl" } } },
+    // A selected camera button, and read-outs
+    { name: "theme, cameras", config: { ...cameras, style: { family: "none" } } },
+    { name: "XL, cameras", config: { ...cameras, style: { family: "xl" } } },
   ]);
 })();

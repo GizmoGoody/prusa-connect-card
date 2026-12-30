@@ -117,7 +117,7 @@ function valueKey(host: HTMLElement, control: Control, entityId: string, moment:
   };
 }
 
-/** A read-out of a binary sensor: by its name, in its color while on and dimmed while off. */
+/** A read-out of a binary sensor: by its name, tinted in its color while on and in the quiet tone while off. */
 function flagKey(host: HTMLElement, control: Control, entityId: string, moment: Moment): Item | undefined {
   const hass = moment.hass,
     stateObj = hass.states[entityId];

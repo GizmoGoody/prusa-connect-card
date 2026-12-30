@@ -131,7 +131,7 @@ export const featureStyles = [
     .field.sliding::before {
       opacity: 0.45;
     }
-    /* A read-out: a field that is only shown, its icon in its color; a tap opens it */
+    /* A read-out: a field that is only shown, tinted in its color, its icon in the text's color as the keys' are; a tap opens it */
     .field.readout {
       cursor: pointer;
       gap: 6px;
@@ -150,7 +150,6 @@ export const featureStyles = [
     .field.readout ha-icon {
       flex: none;
       --mdc-icon-size: 22px;
-      color: var(--c, ${enabled});
     }
     .field.readout span {
       font-variant-numeric: tabular-nums;
@@ -349,9 +348,9 @@ export const featureStyles = [
     .key:hover::before {
       opacity: 0.35;
     }
-    /* The selected key: filled in its color, adjusted where its text needs it (see fillSelected), its text as the other keys' */
+    /* The selected key: filled in its color, adjusted where its text needs it (see fillKeys), its text as the other keys' */
     .key[aria-pressed="true"]::before {
-      background: var(--prusa-fill, var(--c, ${enabled}));
+      background: var(--key-fill, var(--c, ${enabled}));
       opacity: 1;
     }
     .key:focus-visible {
