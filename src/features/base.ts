@@ -464,7 +464,7 @@ export class PrusaFeature extends PrusaElement {
     this.fillKeys();
   }
 
-  /** Fill the selected keys so their text can be read; the card calls it too, as its style changes the text color. */
+  /** Color the selected keys so their icons and text can be read; the card calls it too, as its options change their color. */
   fillKeys(): void {
     fillKeys(this.renderRoot, "::before");
   }

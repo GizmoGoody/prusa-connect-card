@@ -1068,7 +1068,7 @@
       `lists them as not offered yet (${options.map((o) => o.label).join(" | ")})`,
     );
 
-    // A selected key's icon and text keep the color of the other keys, and its fill is adjusted only as far as they need
+    // A selected key's icon and text are white, on its color made darker only as far as they need, or dark on a light color as it is
     const root = document.documentElement;
     const darkTheme = root.style.cssText;
     // Home Assistant's light theme, or the stand-ins' dark one
@@ -1098,13 +1098,19 @@
         [key, ...key.querySelectorAll("ha-state-icon, ha-icon, span")].map(
           (el) => getComputedStyle(el).color,
         );
-      const text = getComputedStyle(other).color;
       const drawn = getComputedStyle(selected, "::before");
       const [fill, exact] = [painted(drawn.backgroundColor), painted(own)];
+      // The shared rule: white where it has at least 2.5:1 on the key's own color
+      const light = contrast("#fff", exact) >= 2.5;
+      const text = light ? "rgb(255, 255, 255)" : "rgb(20, 20, 20)";
       const [ratio, before] = [contrast(text, fill), contrast(text, exact)];
       const wrong = [];
-      if (new Set([...colorsOf(selected), ...colorsOf(other)]).size > 1)
-        wrong.push(`text ${getComputedStyle(selected).color}, not ${text}`);
+      if (colorsOf(selected).some((color) => color !== text))
+        wrong.push(`selected ${[...new Set(colorsOf(selected))].join(" and ")}, not ${text}`);
+      const plain = getComputedStyle(feature).getPropertyValue("--prusa-text").trim();
+      const cardText = rgb(plain || "var(--primary-text-color)");
+      if (colorsOf(other).some((color) => color !== cardText))
+        wrong.push(`not selected ${[...new Set(colorsOf(other))].join(" and ")}, not ${cardText}`);
       // The fill covers the key, and with it Console's gradient
       if (drawn.opacity !== "1" || drawn.position !== "absolute" || drawn.inset !== "0px")
         wrong.push("the fill does not cover the key");
@@ -1147,7 +1153,7 @@
     check(
       "key text",
       wrong.length === 0,
-      `the other keys' color, and 4.5:1, on ${keyColors.length} colors in both themes${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
+      `white, or dark on a light color, at 4.5:1 on ${keyColors.length} colors in both themes${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
     );
 
     // The same on the card's styles, in Flat and Console, for every Show
@@ -1242,20 +1248,21 @@
       `the icon in the text's color (${kinds.on} on, ${kinds.quiet} quiet)${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
     );
 
-    // The text color changes with the card's style, while the features stay as they are
+    // The color of the selected keys changes with the card's options, while the features stay as they are
     wrong.length = 0;
     setTheme(true);
-    const restyled = cameraCard(true, "mk", "console");
+    const recolored = cameraCard(true, "mk", "console");
     await wait(200);
-    for (const family of ["mini", "xl"]) {
-      restyled.setConfig({ ...restyled.config, style: { family } });
+    for (const enabled_color of ["#ffeb3b", "#3b99e5"]) {
+      const { features_options, ...others } = recolored.config;
+      recolored.setConfig({ ...others, features_options: { ...features_options, enabled_color } });
       await wait(200);
-      noteCard(`to ${family}`, restyled, blues[0]);
+      noteCard(`to ${enabled_color}`, recolored, enabled_color);
     }
     check(
-      "key text, style changed",
+      "key text, color changed",
       wrong.length === 0,
-      `the fill follows the text's color${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
+      `the fill and the text follow the card's color${wrong.length ? `; ${wrong.join("; ")}` : ""}`,
     );
     setTheme(true);
   });
