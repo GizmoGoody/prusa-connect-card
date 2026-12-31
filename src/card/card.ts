@@ -870,7 +870,7 @@ export class PrusaConnectCard extends LitElement {
     }
   }
 
-  // Console: this card's buttons become keys. The selected keys are filled for the style's text color
+  // Console: this card's buttons become keys. The selected keys are colored again, as the card's color for them can change
   private _styleControls(keys: boolean): void {
     for (const el of findAllDeep(this._tile?.shadowRoot, FEATURE_TAGS.join(", "))) {
       el.toggleAttribute("prusa-console", keys);

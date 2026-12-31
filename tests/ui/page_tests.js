@@ -66,7 +66,7 @@
       { type: "custom:prusa-nozzles" },
     ],
   };
-  test("S-2 selected key: a camera button is selected, in the other button's text color", async () => {
+  test("S-2 selected key: a camera button is selected, white on its blue; the other has the card's text color", async () => {
     const card = await show({ ...cameras, views: { card_load: "expanded" } });
     const keys = await until(() => {
       const found = deep(card, "prusa-cameras").flatMap((el) => deep(el, ".key"));
@@ -74,8 +74,19 @@
     }, "both camera buttons");
     const selected = keys.filter((key) => key.getAttribute("aria-pressed") === "true");
     expect(selected.length === 1, `${selected.length} buttons are selected`);
-    const [a, b] = keys.map((key) => getComputedStyle(key).color);
-    expect(a === b, `the buttons' text differs (${a}, ${b})`);
+    const other = keys.find((key) => key !== selected[0]);
+    const colorsOf = (key) =>
+      [key, ...deep(key, "ha-state-icon, span")].map((el) => getComputedStyle(el).color);
+    const white = colorsOf(selected[0]);
+    expect(
+      white.length > 2 && white.every((color) => color === "rgb(255, 255, 255)"),
+      `the selected button has ${white}`,
+    );
+    const text = getComputedStyle(deep(card, "prusa-movement .readout, .readout")[0]).color;
+    expect(
+      colorsOf(other).every((color) => color === text),
+      `the other button has ${colorsOf(other)}, not ${text}`,
+    );
   });
 
   // A picture of each style, printing, and of an idle printer
@@ -87,5 +98,6 @@
     // A selected camera button, and read-outs
     { name: "theme, cameras", config: { ...cameras, style: { family: "none" } } },
     { name: "XL, cameras", config: { ...cameras, style: { family: "xl" } } },
+    { name: "MINI, cameras", config: { ...cameras, style: { family: "mini" } } },
   ]);
 })();

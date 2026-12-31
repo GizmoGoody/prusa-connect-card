@@ -348,7 +348,10 @@ export const featureStyles = [
     .key:hover::before {
       opacity: 0.35;
     }
-    /* The selected key: filled in its color, adjusted where its text needs it (see fillKeys), its text as the other keys' */
+    /* The selected key: filled in its color, with white icons and text, or dark ones on a light color (see fillKeys) */
+    .key[aria-pressed="true"] {
+      color: var(--key-text, #fff);
+    }
     .key[aria-pressed="true"]::before {
       background: var(--key-fill, var(--c, ${enabled}));
       opacity: 1;
