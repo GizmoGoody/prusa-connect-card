@@ -111,9 +111,6 @@ export const cardStyles = css`
     --ha-card-border-color: transparent;
     --ha-card-backdrop-filter: none;
   }
-  .styled .icon-badge {
-    --secondary-text-color: var(--prusa-badge-quiet);
-  }
   .tile.dark {
     --primary-text-color: var(--prusa-frame-text, rgba(255, 255, 255, 0.95));
     --secondary-text-color: var(--prusa-frame-quiet, rgba(235, 235, 240, 0.7));

@@ -770,7 +770,7 @@
       "not connected while unavailable",
     );
 
-    // Not connected: the gray of the style, which the theme's own can disappear on; the theme's without a style
+    // Not connected: a gray that suits the style, where the theme's own can disappear; the theme's without a style
     const grayOn = async (family) => {
       const card = addCard(`XL, not connected, ${family}`, {}, { hass: makeHass() });
       card.setConfig({
@@ -784,12 +784,16 @@
       return {
         gray: getComputedStyle(host).getPropertyValue("--secondary-text-color").trim(),
         theme: getComputedStyle(card).getPropertyValue("--secondary-text-color").trim(),
-        frame: card.shadowRoot.querySelector(".frame").style.getPropertyValue("--prusa-frame-quiet").trim(),
+        frame: card.shadowRoot.querySelector(".frame").style.getPropertyValue("--icon-badge-ring").trim(),
       };
     };
-    for (const family of ["mini", "mk"]) {
+    for (const family of ["core", "mini", "mk", "ht90", "xl"]) {
       const { gray, frame } = await grayOn(family);
-      check("connection badge", gray !== "" && gray === frame, `${family}: the gray of the style (${gray})`);
+      check(
+        "connection badge",
+        gray !== "" && contrast(gray, frame) >= 4.5,
+        `${family}: a gray that reads on the style (${gray} on ${frame})`,
+      );
     }
     const plainGray = await grayOn("none");
     check(
