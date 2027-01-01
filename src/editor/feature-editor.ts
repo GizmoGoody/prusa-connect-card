@@ -9,37 +9,12 @@ import {
   type FeatureContext,
   type HomeAssistant,
 } from "@gizmogoody/card-package";
-import { inCompact, type Moment } from "../card/options";
 import { FEATURES, minimalFeature } from "../features";
 import { deviceOf } from "../printer/device";
 import type { FeatureForm } from "../features/base";
 
 const label = (s: Config) => s.label ?? s.name;
 
-// The compact view's switches, by their names in the form (saved as views.compact.print_start and print_end)
-const COMPACT_FIELDS: Record<string, Moment> = {
-  compact_print_start: "print_start",
-  compact_print_end: "print_end",
-};
-
-/** The feature's options with the compact view's switches saved as views.compact, each left out when off. */
-function withCompactViews(value: Config): Config {
-  const out = { ...value };
-  const views: Config = { ...(out.views ?? {}) };
-  const compact: Config = { ...(views.compact ?? {}) };
-  for (const [field, moment] of Object.entries(COMPACT_FIELDS)) {
-    if (field in out) {
-      if (out[field] === true) compact[moment] = true;
-      else delete compact[moment];
-    }
-    delete out[field];
-  }
-  if (Object.keys(compact).length) views.compact = compact;
-  else delete views.compact;
-  if (Object.keys(views).length) out.views = views;
-  else delete out.views;
-  return out;
-}
 const helper = (s: Config) => s.helper;
 
 export class PrusaFeatureEditor extends LitElement {
@@ -74,50 +49,15 @@ export class PrusaFeatureEditor extends LitElement {
     if (latest) this.updateComplete.then(() => fire(this, "config-changed", { config: latest }));
   }
 
-  /** The feature's own form, with the compact view's switches after it (see COMPACT_FIELDS). */
+  /** The feature's own form. */
   private _form(): FeatureForm | undefined {
-    const form =
-      this._hass && this._config
-        ? FEATURES[`${this._config.type ?? ""}`.replace(/^custom:/, "")]?.editor(
-            this._hass,
-            this._context?.entity_id,
-            this._config,
-          )
-        : undefined;
-    if (!form) return undefined;
-    return {
-      ...form,
-      schema: [
-        ...form.schema,
-        {
-          type: "expandable",
-          name: "",
-          flatten: true,
-          title: "Compact view",
-          schema: [
-            {
-              name: "compact_print_start",
-              label: "Show when a print starts",
-              helper:
-                "Includes this feature in the compact view while a print is under way, from when the print starts.",
-              selector: { boolean: {} },
-            },
-            {
-              name: "compact_print_end",
-              label: "Show when a print ends",
-              helper:
-                "Includes this feature in the compact view while no print is under way, from when a print ends.",
-              selector: { boolean: {} },
-            },
-          ],
-        },
-      ],
-      data: (c) => ({
-        ...form.data(c),
-        compact_print_start: inCompact(c, "print_start"),
-        compact_print_end: inCompact(c, "print_end"),
-      }),
-    };
+    return this._hass && this._config
+      ? FEATURES[`${this._config.type ?? ""}`.replace(/^custom:/, "")]?.editor(
+          this._hass,
+          this._context?.entity_id,
+          this._config,
+        )
+      : undefined;
   }
 
   protected override render(): TemplateResult | typeof nothing {
@@ -157,10 +97,9 @@ export class PrusaFeatureEditor extends LitElement {
     );
     const value: Config = { ...outside, ...ev.detail.value };
     for (const [key, option] of Object.entries(value)) if (option === "") delete value[key];
-    for (const field of Object.keys(COMPACT_FIELDS)) if (!(field in value)) value[field] = false;
     const entityId = this._context?.entity_id;
     this._config = minimalFeature(
-      { type: this._config!.type, ...withCompactViews(value) },
+      { type: this._config!.type, ...value },
       deviceOf(this._hass, entityId),
       entityId,
     );

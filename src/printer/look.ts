@@ -158,6 +158,8 @@ export interface Look {
   body: string;
   tone: "light" | "dark";
   flat: string;
+  // The darkest color of a frame with dark text (#rrggbb), where a number is hardest to read; undefined for the others
+  low?: string;
   // The text on the frame, readable where it sits; undefined where the frame's colors cannot be read (the theme's, or not #rrggbb)
   text?: Text;
   door?: Door;
@@ -185,7 +187,7 @@ function textOn<T extends Record<string, string>>(
 export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefined {
   if (style.family === "none") return undefined;
   const family = FAMILIES.find((f) => f.id === style.family);
-  let body: string, flat: string;
+  let body: string, flat: string, low: string | undefined;
   // The colors where the title's text sits on the frame, when they can be read
   let backs: string[] | undefined;
   if (style.frame) {
@@ -194,10 +196,12 @@ export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefi
     body = `linear-gradient(160deg, ${shade(style.frame, light)} 0%, ${style.frame} 55%, ${shade(style.frame, dark)} 100%)`;
     flat = style.frame;
     backs = shades?.backs;
+    if (shades) low = shadeHex(style.frame, dark);
   } else if (family) {
     const [hi, mid, lo] = family.frame;
     body = `linear-gradient(160deg, ${hi} 0%, ${mid} 55%, ${lo} 100%)`;
     flat = mid;
+    low = lo;
     backs = along(
       [
         [hi, 0],
@@ -245,7 +249,21 @@ export function lookOf(style: StyleOptions, hass?: HomeAssistant): Look | undefi
       };
     }
   }
-  return { body, tone, flat, text, door };
+  return { body, tone, flat, low: tone === "light" ? low : undefined, text, door };
+}
+
+// How dark the Console channel is behind a number (black, at this opacity): see .area.console in the card's styles
+const CHANNEL_SHADE = 0.2;
+
+/**
+ * What a heater's numbers are read against, before the field's own tint:
+ * the style's flat color, except on a frame with dark text. There its
+ * darkest part is the hardest to read on, and the Console channel darkens
+ * it further.
+ */
+export function fieldBase(look: Look, featuresStyle: string): string {
+  if (!look.low || featuresStyle === "flat") return look.flat;
+  return featuresStyle === "console" ? over(BLACK, CHANNEL_SHADE, look.low) : look.low;
 }
 
 /** A seeded random number generator: the same seed, the same numbers. */

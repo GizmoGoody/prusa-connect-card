@@ -12,7 +12,7 @@ import {
   over,
   READING_OVER_TARGET,
 } from "../../src/printer/history";
-import { lookOf, styleOptions } from "../../src/printer/look";
+import { fieldBase, lookOf, styleOptions } from "../../src/printer/look";
 
 const device = (tools: number[]): Device => ({
   entities: [],
@@ -133,6 +133,20 @@ describe("heater fields (H-10: readable on what is behind them)", () => {
       expect(contrastOf(target, glass)).toBeGreaterThanOrEqual(4.5);
       expect(contrastOf(target, glass)).toBeLessThan(contrastOf(reading, glass));
     }
+  });
+  it("keeps the hue on a middle background, where there is no room to dim the target", () => {
+    const shaded = "#a29170";
+    const { reading, target } = fieldColors("#fd5000", shaded, true);
+    expect(contrastOf(reading, shaded)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOf(reading, shaded)).toBeLessThan(5);
+    expect(contrastOf(target, shaded)).toBeGreaterThanOrEqual(4.5);
+  });
+  it("reads a field's text against the frame's darkest part on a light style, with Console's shading", () => {
+    const look = (family: string) => lookOf(styleOptions({ style: { family } }))!;
+    expect(fieldBase(look("mini"), "flat")).toBe("#c5c6c6");
+    expect(fieldBase(look("mini"), "match")).toBe("#b2b3b3");
+    expect(fieldBase(look("mini"), "console")).toBe(over("#000000", 0.2, "#b2b3b3"));
+    for (const style of ["flat", "match", "console"]) expect(fieldBase(look("xl"), style)).toBe("#303030");
   });
   it("does not dim a number shown alone", () => {
     const { reading, target } = fieldColors("#547aeb", "#ffffff", false);

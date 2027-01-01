@@ -17,13 +17,22 @@ import {
   InnerTile,
   cardActionFrom,
   CardMemory,
+  cardNotice,
+  clampCorners,
+  compactNote,
+  connectionLook,
+  disabledText,
+  evenColumns,
+  fullWidth,
   nextView,
   ProgressBorder,
   iconBadge,
   iconBadgeStyles,
+  noticeStyles,
   placeIconBadges,
   progressStyles,
   showsConnection,
+  sizeOptions,
   type BadgeSurface,
   type IconBadge,
   type ProgressDraw,
@@ -63,7 +72,7 @@ import {
   sensorAttributes,
   shortState,
 } from "../printer/device";
-import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
+import { fieldBase, glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
 import {
   checkFeatures,
   FEATURE_TAGS,
@@ -82,20 +91,23 @@ import {
   checkConfig,
   DEFAULT_FEATURES_POSITION,
   featuresOptions,
+  inCompact,
   innerTileConfig,
   minimal,
   PROGRESS_STATES,
   progressEntities,
   progressOf,
   progressVisibility,
+  showsCompact,
   viewChanges,
   viewOptions,
   type View,
 } from "./options";
-import { cardStyles, PLAIN_SHEET, STATE_SHEET } from "./styles";
+import { cardStyles, STATE_SHEET } from "./styles";
 
 // The door's edge inside the title row (px)
 const WINDOW_MARGIN = 4;
+const CONNECTION_ICONS = { icon: "mdi:link-variant", off: "mdi:link-variant-off" };
 // Where the badges sit, as a share of the icon's radius (the xTool card's spacing)
 const BADGE_RING = 16.7 / 20;
 
@@ -104,7 +116,7 @@ const PREVIEW_PRINT = { percent: 75, remaining: 25 };
 // Each printer's card's view in the editor's preview, while the editor is open
 export const PREVIEW_OPEN = new Map<string, View>();
 
-let stateSheet: CSSStyleSheet | undefined, plainSheet: CSSStyleSheet | undefined;
+let stateSheet: CSSStyleSheet | undefined;
 
 // A print is under way from its start (printing, or paused) until it ends (see _followJob)
 const JOB_STARTS = ["printing", "paused"];
@@ -130,7 +142,7 @@ function statesWith(
 }
 
 export class PrusaConnectCard extends LitElement {
-  static override styles = [cardStyles, progressStyles, iconBadgeStyles];
+  static override styles = [cardStyles, progressStyles, iconBadgeStyles, noticeStyles];
 
   private _config?: Config;
   private _hass?: HomeAssistant;
@@ -216,9 +228,17 @@ export class PrusaConnectCard extends LitElement {
     this.requestUpdate();
   }
 
-  /** The view shown: collapsed while the printer is unavailable or unknown, whatever the view. */
+  /** Whether the printer is unavailable, or its state unknown. */
+  private get _away(): boolean {
+    return this._phaseNow === "off";
+  }
+
+  /**
+   * The view shown: collapsed while the printer is away, whatever the view, so that view is back when the
+   * printer returns (as the package's shownView, which does not count an unknown state).
+   */
   private get _shown(): View {
-    return this._phaseNow === "off" ? "collapsed" : this._view;
+    return this._away ? "collapsed" : this._view;
   }
 
   /** The tile card's configuration for the view shown (see innerTileConfig). */
@@ -301,11 +321,12 @@ export class PrusaConnectCard extends LitElement {
   }
 
   /**
-   * The tile card's options, with the full section width (the camera, the history and the
-   * features' two columns need it) and a height that follows the content (rows: auto).
+   * The tile card's options, with a height that follows the content (rows: auto). While the features are
+   * inline, the card takes the section's full width and cannot be made narrower, in any view.
    */
   getGridOptions(): Config {
-    const options: Config = { ...this._tile?.getGridOptions?.(), columns: 12, rows: "auto" };
+    const full = fullWidth(this._config, DEFAULT_FEATURES_POSITION);
+    const options: Config = { ...sizeOptions(this._tile?.getGridOptions?.(), full), rows: "auto" };
     delete options.min_rows;
     return options;
   }
@@ -436,8 +457,8 @@ export class PrusaConnectCard extends LitElement {
     ev.stopPropagation();
     const at = this._tapAt;
     this._tapAt = undefined;
-    // Collapsed while the printer is unavailable or unknown: no interaction changes that
-    if (this._shown !== this._view) return;
+    // Collapsed while the printer is away: no interaction changes that, nor the view it returns to
+    if (this._away) return;
     if (this._view !== "collapsed" && at && amongFeatures(this._tile, at)) return;
     const to = nextView(this._view, action);
     if (to) this._setView(to);
@@ -504,24 +525,21 @@ export class PrusaConnectCard extends LitElement {
   }
 
   /**
-   * What the connection badge shows, unless badges.connection hides it:
-   * Unavailable while the State sensor is, disconnected while Prusa Connect
-   * does not reach the printer, otherwise connected, in the enabled color.
+   * What the connection badge shows, unless badges.connection hides it: connected, or not connected while
+   * Prusa Connect does not reach the printer or the State sensor is unavailable (the shared look).
    */
   private _connectionBadge(): IconBadge | undefined {
     const hass = this._hass!,
       c = this._config!;
     const device = deviceOf(hass, c.entity);
     const state = hass.states[device.roles.state];
-    const option = badgeOptions(c).connection;
-    if (option === false) return undefined;
-    if (!state || state.state === "unavailable")
-      return { icon: "mdi:close-thick", color: "#616161", label: "Unavailable" };
-    const connected = hass.states[device.roles.connected];
-    if (!known(connected) || !showsConnection(option, isOn(connected))) return undefined;
-    return isOn(connected)
-      ? { icon: "mdi:link-variant", color: ENABLED, label: "Connected to Prusa Connect" }
-      : { icon: "mdi:link-variant-off", color: "#616161", label: "Printer disconnected from Prusa Connect" };
+    const sensor = hass.states[device.roles.connected];
+    const unavailable = !state || state.state === "unavailable";
+    if (!unavailable && !known(sensor)) return undefined;
+    const connected = !unavailable && isOn(sensor);
+    return showsConnection(badgeOptions(c).connection, connected)
+      ? connectionLook(connected, CONNECTION_ICONS, "Connected to Prusa Connect")
+      : undefined;
   }
 
   /** What is behind the icon, for the badges' halo: the theme, or the style's dark or light frame. */
@@ -591,33 +609,44 @@ export class PrusaConnectCard extends LitElement {
       "--prusa-field-edge": door && "var(--prusa-edge)",
       // What a number field's text is read against: the glass, or else the style's frame (see the field's colors)
       "--prusa-field-pane": door?.pane,
-      "--prusa-field-base": door ? undefined : look?.flat,
+      "--prusa-field-base": look && !door ? fieldBase(look, this._featuresStyle()) : undefined,
       // The ring around an icon badge is the frame's color behind the icon (see iconBadgeStyles)
       "--icon-badge-ring": look?.flat,
       // The title's text on the frame, readable where it sits (see lookOf)
       "--prusa-frame-text": look?.text?.primary,
       "--prusa-frame-quiet": look?.text?.secondary,
     };
-    return html`<div
-      class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
-      style=${styleMap(frame)}
-      @pointerdown=${this._pointerDown}
-      @ll-custom=${this._interaction}
-    >
-      <div class="clip under">
-        <div id="body"></div>
-        <div
-          id="door"
-          data-bar=${bar?.[1] ?? nothing}
-          style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}
-        ></div>
-        <div id="areas"></div>
-      </div>
-      ${this._tile ?? nothing}
-      <div class="over">${this._progress.render(edge)}</div>
-      ${iconBadge("attention", ready ? this._statusBadge() : undefined, this._badgeSurface())}
-      ${iconBadge("connection", ready ? this._connectionBadge() : undefined, this._badgeSurface())}
-    </div>`;
+    // While the dashboard is edited: a compact view that can be shown, but has no feature for either moment
+    const note = this._preview
+      ? compactNote(
+          c,
+          showsCompact(c),
+          "Prusa Connect",
+          (feature) => inCompact(feature, "print_start") || inCompact(feature, "print_end"),
+        )
+      : "";
+    this.toggleAttribute("noted", !!note);
+    return html`${cardNotice([note])}
+      <div
+        class="frame ${look ? "styled" : ""} ${door ? "glazed" : ""}"
+        style=${styleMap(frame)}
+        @pointerdown=${this._pointerDown}
+        @ll-custom=${this._interaction}
+      >
+        <div class="clip under">
+          <div id="body"></div>
+          <div
+            id="door"
+            data-bar=${bar?.[1] ?? nothing}
+            style=${styleMap({ "--prusa-gloss": door ? glassReflections(door.glare, style.reflections) : "none", "--prusa-bar": bar?.[0] })}
+          ></div>
+          <div id="areas"></div>
+        </div>
+        ${this._tile ?? nothing}
+        <div class="over">${this._progress.render(edge)}</div>
+        ${iconBadge("attention", ready ? this._statusBadge() : undefined, this._badgeSurface())}
+        ${iconBadge("connection", ready ? this._connectionBadge() : undefined, this._badgeSurface())}
+      </div>`;
   }
 
   protected override updated(): void {
@@ -649,9 +678,10 @@ export class PrusaConnectCard extends LitElement {
 
   /** Everything placed by measuring the tile card: features, corners, door, areas and badges. */
   private _arrange(): void {
-    this._removeDividers();
+    evenColumns(this._tile);
+    disabledText(this._tile, this._look?.tone);
     this._placeFeatures();
-    this._clampCorners();
+    clampCorners(this._frame!, this._tile);
     this._drawDoor();
     this._drawAreas();
     this._placeBadges();
@@ -814,17 +844,6 @@ export class PrusaConnectCard extends LitElement {
     });
   }
 
-  /** The card's corners: the theme's, but never rounder than half the title row. */
-  private _clampCorners(): void {
-    const frame = this._frame!;
-    const row = this._titleRow();
-    frame.style.removeProperty("--ha-card-border-radius");
-    if (!row) return;
-    const themed = parseFloat(getComputedStyle(frame).borderTopLeftRadius);
-    if (Number.isFinite(themed) && themed > row.height / 2)
-      frame.style.setProperty("--ha-card-border-radius", `${row.height / 2}px`);
-  }
-
   /**
    * The areas the feature controls take, in the card's own pixels: each
    * key, field, slider and picture of this card's features on its own, so
@@ -856,18 +875,6 @@ export class PrusaConnectCard extends LitElement {
     }
     this._watchAdded(root);
     return areas;
-  }
-
-  /** No divider before a feature in a second column; the feature beside the title keeps a steady height. */
-  private _removeDividers(): void {
-    const root = this._tile?.shadowRoot;
-    if (!root) return;
-    for (const group of findAllDeep(root, "hui-card-features")) {
-      if (group.shadowRoot && !adopt(group.shadowRoot, (plainSheet ??= sheetOf(PLAIN_SHEET)))) {
-        console.warn("Prusa Connect card: could not remove the feature dividers");
-        return;
-      }
-    }
   }
 
   // Console: this card's buttons become keys. The selected keys are colored again, as the card's color for them can change

@@ -37,7 +37,7 @@
     await wait(50);
     check(
       "editor",
-      [".device-field", "#style", "#form"].every((sel) =>
+      [".device-field", "#style", "#form", "#views"].every((sel) =>
         Array.isArray(early.shadowRoot.querySelector(sel).schema),
       ),
       "every form has a schema before the configuration comes",
@@ -58,7 +58,9 @@
 
     // The shared editor parts: one Prusa Connect section with its brand icon; inner sections with neither
     const product = editor.shadowRoot.querySelector("ha-expansion-panel.product");
-    const inner = ["style-panel", "progress-panel"].map((id) => editor.shadowRoot.getElementById(id));
+    const inner = ["style-panel", "progress-panel", "views-panel"].map((id) =>
+      editor.shadowRoot.getElementById(id),
+    );
     check(
       "editor parts",
       product?.querySelector('[slot="header"]')?.textContent.trim() === "Prusa Connect" &&
@@ -69,7 +71,7 @@
       "editor parts",
       inner.every((panel) => panel && !panel.querySelector("ha-domain-icon")) &&
         inner.map((panel) => panel?.querySelector('[slot="header"]')?.textContent.trim()).join() ===
-          "Style,Progress edge",
+          "Style,Progress edge,Views",
       `inner sections without an icon or the product's name (${inner.map((panel) => panel?.querySelector('[slot="header"]')?.textContent.trim())})`,
     );
 
@@ -163,11 +165,11 @@
     // The card's own options
     const form = editor.shadowRoot.getElementById("form");
     const names = form.schema.map((s) => s.name);
-    const viewNames = form.schema.find((s) => s.name === "views")?.schema.map((s) => s.name) ?? [];
+    const viewsForm = () => editor.shadowRoot.getElementById("views");
+    const viewNames = viewsForm().schema.map((s) => s.name);
     check(
       "options",
-      names.join() === "badges,features_options,views" &&
-        viewNames.join() === "card_load,print_start,print_end",
+      names.join() === "features_options,badges" && viewNames.join() === "card_load,print_start,print_end",
       `the card's options, in groups (${names.join(", ")}; views: ${viewNames.join(", ")})`,
     );
     const groupNames = (name) =>
@@ -311,7 +313,7 @@
       progress_edge: { ...fired.progress_edge, path: undefined, visibility: undefined },
     });
     await wait(50);
-    const loadItem = form.schema.find((s) => s.name === "views").schema[0];
+    const loadItem = viewsForm().schema[0];
     check(
       "options",
       /Collapsed: shows the title row/.test(loadItem.helper) && !/Expanded:/.test(loadItem.helper),
@@ -377,10 +379,7 @@
     );
     check(
       "interactions",
-      !editor.shadowRoot
-        .getElementById("form")
-        .schema.find((s) => s.name === "views")
-        .schema.some((s) => /^card_.*_action$/.test(s.name)),
+      !viewsForm().schema.some((s) => /^card_.*_action$/.test(s.name)),
       "and the Prusa Connect section has no interaction menus",
     );
     tile.change({
@@ -448,21 +447,76 @@
     featureEditor.setConfig(after);
     await wait(50);
     check("feature editor", featureFired === undefined, "and nothing more once it is current");
-    // The compact view's switches are saved as views.compact, each left out when off
+    // The compact view's switches are in the card's editor, not in the feature's; a feature's editor keeps them
     const featureForm = featureEditor.shadowRoot.querySelector("ha-form");
-    change(featureForm, { ...featureForm.data, compact_print_start: true, compact_print_end: false });
     check(
       "feature editor",
-      JSON.stringify(featureFired?.views) === JSON.stringify({ compact: { print_start: true } }) &&
-        !("compact_print_start" in featureFired),
-      `Show when a print starts saves views.compact.print_start (${JSON.stringify(featureFired)})`,
+      !/[Cc]ompact/.test(JSON.stringify(featureForm.schema)),
+      "no compact view switches in the feature's own settings",
     );
-    change(featureForm, { ...featureForm.data, compact_print_start: false });
+    featureEditor.setConfig({ ...after, views: { compact: { print_end: true } } });
+    await wait(50);
+    change(featureForm, { ...featureForm.data, rows: 7 });
     check(
       "feature editor",
-      !("views" in featureFired),
-      `turned off, nothing is saved (${JSON.stringify(featureFired)})`,
+      JSON.stringify(featureFired?.views) === JSON.stringify({ compact: { print_end: true } }) &&
+        featureFired.rows === 7,
+      `a change there keeps the feature's compact view switches (${JSON.stringify(featureFired)})`,
     );
+
+    // Views: a list of switches for a print's start and one for its end, Home Assistant's own features included
+    editor.setConfig({ ...fired, features: [{ type: "custom:prusa-print" }, { type: "select-options" }] });
+    await wait(50);
+    const lists = () => [...editor.shadowRoot.querySelectorAll("#views-panel .feature-switches")];
+    const listNames = lists().map((list) => list.getAttribute("aria-label"));
+    check(
+      "compact switches",
+      listNames.join() ===
+        "Show in the compact view when a print starts,Show in the compact view when a print ends",
+      `a list for each moment (${listNames})`,
+    );
+    const switches = (i) => lists()[i].querySelector("ha-form");
+    check(
+      "compact switches",
+      switches(0).schema.length === 2 && switches(0).schema[0].label === "Prusa print",
+      `every feature by its name (${switches(0).schema.map((s) => s.label)})`,
+    );
+    change(switches(0), { ...switches(0).data, 0: true });
+    editor.setConfig(fired);
+    await wait(50);
+    change(switches(1), { ...switches(1).data, 0: true });
+    editor.setConfig(fired);
+    await wait(50);
+    change(switches(1), { ...switches(1).data, 1: true });
+    editor.setConfig(fired);
+    await wait(50);
+    check(
+      "compact switches",
+      JSON.stringify(fired.features) ===
+        JSON.stringify([
+          { type: "custom:prusa-print", views: { compact: { print_start: true, print_end: true } } },
+          { type: "select-options", views: { compact: { print_end: true } } },
+        ]),
+      `each is saved in its feature (${JSON.stringify(fired.features)})`,
+    );
+    change(switches(0), { ...switches(0).data, 0: false });
+    editor.setConfig(fired);
+    await wait(50);
+    change(switches(1), { 0: false, 1: false });
+    check(
+      "compact switches",
+      JSON.stringify(fired.features) ===
+        JSON.stringify([{ type: "custom:prusa-print" }, { type: "select-options" }]),
+      `turned off, nothing is left (${JSON.stringify(fired.features)})`,
+    );
+    change(viewsForm(), { ...viewsForm().data, card_load: "compact" });
+    check(
+      "options",
+      JSON.stringify(fired.views) === '{"card_load":"compact"}',
+      `the views are saved, defaults left out (${JSON.stringify(fired.views)})`,
+    );
+    featureEditor.setConfig(after);
+    await wait(50);
 
     // A feature's setting set to its default is not saved, in the feature's editor and in the card's (O-1)
     change(featureForm, { ...featureForm.data, rows: 5, full_width: false });

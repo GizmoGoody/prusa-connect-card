@@ -28,7 +28,7 @@
 <div id="cards"></div>
 <pre id="report" data-result="running">running</pre>
 <script>
-  // The checks every card takes (STD-1 to STD-12), from the shared package
+  // The checks every card takes (STD-1 to STD-17), from the shared package
   runChecks(async () => {
     await standardChecks({
       product: "Prusa Connect",
@@ -49,6 +49,7 @@
       },
       hass: makeHass(),
       // A heater in its colors of the history, a flag that is off in the quiet tone, and the words on a camera's photo
+      finishes: { dark: { style: { family: "mk" } }, light: { style: { family: "mini" } } },
       ownColors: ".heater, .dim, .shot",
       options: {
         style: ["family"],
