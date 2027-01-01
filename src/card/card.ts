@@ -72,7 +72,15 @@ import {
   sensorAttributes,
   shortState,
 } from "../printer/device";
-import { FRAME_TONES, glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
+import {
+  fieldBase,
+  FRAME_TONES,
+  glassReflections,
+  lookOf,
+  styleOptions,
+  type Door,
+  type Look,
+} from "../printer/look";
 import {
   checkFeatures,
   FEATURE_TAGS,
@@ -609,7 +617,7 @@ export class PrusaConnectCard extends LitElement {
       "--prusa-field-edge": door && "var(--prusa-edge)",
       // What a number field's text is read against: the glass, or else the style's frame (see the field's colors)
       "--prusa-field-pane": door?.pane,
-      "--prusa-field-base": door ? undefined : look?.flat,
+      "--prusa-field-base": look && !door ? fieldBase(look, this._featuresStyle()) : undefined,
       // The ring around an icon badge is the frame's color behind the icon (see iconBadgeStyles)
       "--icon-badge-ring": look?.flat,
       // The title's text on the frame, readable where it sits (see lookOf)
