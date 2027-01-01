@@ -72,7 +72,7 @@ import {
   sensorAttributes,
   shortState,
 } from "../printer/device";
-import { glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
+import { FRAME_TONES, glassReflections, lookOf, styleOptions, type Door, type Look } from "../printer/look";
 import {
   checkFeatures,
   FEATURE_TAGS,
@@ -615,6 +615,8 @@ export class PrusaConnectCard extends LitElement {
       // The title's text on the frame, readable where it sits (see lookOf)
       "--prusa-frame-text": look?.text?.primary,
       "--prusa-frame-quiet": look?.text?.secondary,
+      // The gray of a badge on the frame, in the tone of the badge's halo: the theme's gray can disappear there
+      "--prusa-badge-quiet": look && (look.text?.secondary ?? FRAME_TONES[look.tone].secondary),
     };
     // While the dashboard is edited: a compact view that can be shown, but has no feature for either moment
     const note = this._preview

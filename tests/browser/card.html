@@ -770,6 +770,34 @@
       "not connected while unavailable",
     );
 
+    // Not connected: the gray of the style, which the theme's own can disappear on; the theme's without a style
+    const grayOn = async (family) => {
+      const card = addCard(`XL, not connected, ${family}`, {}, { hass: makeHass() });
+      card.setConfig({
+        type: "custom:prusa-connect-card",
+        entity: "sensor.garage_xl_state",
+        style: { family },
+      });
+      card.hass = makeHass({ "sensor.garage_xl_state": "unavailable" });
+      await wait(100);
+      const host = badge(card, "connection");
+      return {
+        gray: getComputedStyle(host).getPropertyValue("--secondary-text-color").trim(),
+        theme: getComputedStyle(card).getPropertyValue("--secondary-text-color").trim(),
+        frame: card.shadowRoot.querySelector(".frame").style.getPropertyValue("--prusa-frame-quiet").trim(),
+      };
+    };
+    for (const family of ["mini", "mk"]) {
+      const { gray, frame } = await grayOn(family);
+      check("connection badge", gray !== "" && gray === frame, `${family}: the gray of the style (${gray})`);
+    }
+    const plainGray = await grayOn("none");
+    check(
+      "connection badge",
+      plainGray.gray === plainGray.theme,
+      `no style: the theme's gray (${plainGray.gray})`,
+    );
+
     // badges.connection: Show only when not connected, and Hide, which never shows
     const connectionWith = async (option, states) => {
       const card = addCard(`XL, connection badge ${option}`, {}, { hass: makeHass(states) });

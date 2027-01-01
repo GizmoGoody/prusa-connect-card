@@ -123,7 +123,7 @@ function readableText(text: string, backs: string[], tone: Look["tone"]): string
 }
 
 // The text in each tone, before it is made readable on the style's colors
-const FRAME_TONES = {
+export const FRAME_TONES = {
   dark: { primary: "rgba(255, 255, 255, 0.95)", secondary: "rgba(235, 235, 240, 0.7)" },
   light: { primary: "rgba(0, 0, 0, 0.85)", secondary: "rgba(40, 40, 48, 0.62)" },
 };
