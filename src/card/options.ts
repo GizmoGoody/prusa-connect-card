@@ -9,6 +9,7 @@ import {
   type ProgressOptions,
 } from "@gizmogoody/card-package";
 import {
+  cardLoadOption,
   checkInteractions,
   checkOptions,
   doesAny,
@@ -82,12 +83,7 @@ export const OWN_KEYS = ["style", "features_options", "badges", "progress_edge",
  */
 export type { View } from "@gizmogoody/card-package";
 
-// The card's views options (views:), each value's label, and the defaults: the card also loads in the compact view
-export const CARD_LOADS: [View, string][] = [
-  ["collapsed", "Collapsed"],
-  ["compact", "Compact"],
-  ["expanded", "Expanded"],
-];
+// The card's own views options (views:, after the shared card_load): each value and its label
 export const PRINT_STARTS: [string, string][] = [
   ["none", "Do nothing"],
   ["compact", "Compact"],
@@ -98,16 +94,6 @@ export const PRINT_ENDS: [string, string][] = [
   ["compact", "Compact"],
   ["collapsed", "Collapsed"],
 ];
-const VIEW_CHOICES: Record<string, [string, string][]> = {
-  card_load: CARD_LOADS,
-  print_start: PRINT_STARTS,
-  print_end: PRINT_ENDS,
-};
-export const VIEWS_DEFAULTS: Record<string, string> = {
-  card_load: "collapsed",
-  print_start: "expanded",
-  print_end: "collapsed",
-};
 
 /** The card's views options: as set, or their defaults. */
 export const viewOptions = (config?: Config): Record<string, string> =>
@@ -118,6 +104,16 @@ export type Moment = "print_start" | "print_end";
 /** Whether a feature shows in the compact view for a print's start or end. */
 export const inCompact = (feature: Config | undefined, moment: Moment): boolean =>
   feature?.views?.compact?.[moment] === true;
+/** A feature with that switch on or off; off is the default, so it is left out. */
+export function setCompact(feature: Config, moment: Moment, on: boolean): Config {
+  const compact: Config = { ...groupOf(groupOf(feature, "views"), "compact"), [moment]: true };
+  if (!on) delete compact[moment];
+  const views: Config = { ...groupOf(feature, "views"), compact };
+  if (!Object.keys(compact).length) delete views.compact;
+  const out: Config = { ...feature, views };
+  if (!Object.keys(views).length) delete out.views;
+  return out;
+}
 
 /**
  * The card's own actions for the interactions (the shared interactions):
@@ -145,6 +141,11 @@ export function viewChanges(config?: Config): boolean {
     doesAny(config, Object.keys(INTERACTIONS.actions), INTERACTIONS)
   );
 }
+
+/** Whether the card can show its compact view: when it loads, with a print, or with an interaction. */
+export const showsCompact = (config?: Config): boolean =>
+  Object.values(viewOptions(config)).includes("compact") ||
+  doesAny(config, ["view-compact", "view-cycle"], INTERACTIONS);
 
 export const DEFAULT_FEATURES_POSITION = "inline";
 // The printer's name (its device's), not the State sensor's
@@ -182,9 +183,11 @@ export function cardGroups(hass?: HomeAssistant): OptionGroups {
       status: { choices: STATUS_BADGES, list: true, default: STATUS_BADGES.map(([id]) => id) },
       connection: connectionBadgeOption,
     },
-    views: Object.fromEntries(
-      Object.entries(VIEW_CHOICES).map(([key, choices]) => [key, { choices, default: VIEWS_DEFAULTS[key] }]),
-    ),
+    views: {
+      card_load: cardLoadOption,
+      print_start: { choices: PRINT_STARTS, default: "expanded" },
+      print_end: { choices: PRINT_ENDS, default: "collapsed" },
+    },
   };
 }
 

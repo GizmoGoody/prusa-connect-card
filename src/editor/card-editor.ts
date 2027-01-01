@@ -24,6 +24,7 @@ import {
   createTileEditor,
   deviceField,
   editorStyles,
+  featureSwitches,
   innerSection,
   noteFeatures,
   productSection,
@@ -40,7 +41,6 @@ import {
 import { PREVIEW_OPEN } from "../card/card";
 import {
   badgeOptions,
-  CARD_LOADS,
   INTERACTIONS,
   cardGroups,
   DEFAULT_FEATURES_POSITION,
@@ -53,6 +53,7 @@ import {
   PROGRESS_DEFAULTS,
   PROGRESS_ITEMS,
   progressVisibility,
+  setCompact,
   STATUS_BADGES,
   tileConfig,
   viewOptions,
@@ -64,13 +65,21 @@ import { lookOf, styleOptions } from "../printer/look";
 
 /** What the compact view shows for a print's start or end, and whether any feature is in it yet. */
 function compactHelp(c: Config, moment: Moment): string {
-  const when = moment === "print_start" ? "starts" : "ends";
   const shown = (Array.isArray(c.features) ? c.features : []).some((f: Config) => inCompact(f, moment));
   return (
-    `Compact: shows the title row and the features that have "Show when a print ${when}" turned on (under Compact view, in each feature's editor).` +
-    (shown ? "" : " No feature has this turned on yet, so only the title row shows.")
+    `Compact: shows the title row and the features turned on below, under "${compactLabel(moment)}".` +
+    (shown ? "" : " No feature is turned on there yet, so only the title row shows.")
   );
 }
+
+/** The name of a print moment's list of switches, one for each feature. */
+const compactLabel = (moment: Moment): string =>
+  `Show in the compact view when a print ${moment === "print_start" ? "starts" : "ends"}`;
+const COMPACT_HELP: Record<Moment, string> = {
+  print_start:
+    "On: the compact view shows the feature while a print is under way, from when the print starts.",
+  print_end: "On: the compact view shows the feature while no print is under way, from when a print ends.",
+};
 
 /** hass with the card's entity carrying the printer's sensors as attributes, so State content can offer every one. */
 function withSensorAttributes(hass: HomeAssistant, entityId?: string): HomeAssistant {
@@ -315,8 +324,37 @@ export class PrusaConnectCardEditor extends LitElement {
             </div>
           `,
           { id: "progress-panel" },
+        )}
+        ${innerSection(
+          "Views",
+          html`
+            <ha-form
+              id="views"
+              .hass=${hass}
+              .schema=${c ? memo(this._viewsSchema(c)) : []}
+              .data=${c ? viewOptions(c) : {}}
+              .computeLabel=${label}
+              .computeHelper=${helper}
+              @value-changed=${this._viewsChanged}
+            ></ha-form>
+            ${this._compactSwitches("print_start")} ${this._compactSwitches("print_end")}
+          `,
+          { id: "views-panel" },
         )}`,
     )}`;
+  }
+
+  /** A switch for each feature: whether the compact view shows it for a print's start, or its end. */
+  private _compactSwitches(moment: Moment) {
+    return featureSwitches({
+      hass: this._hass,
+      features: this._config?.features,
+      label: compactLabel(moment),
+      help: COMPACT_HELP[moment],
+      isOn: (feature) => inCompact(feature, moment),
+      turn: (feature, on) => setCompact(feature, moment, on),
+      changed: (features) => this._update({ features }),
+    });
   }
 
   private _styleSchema(family: string): Config[] {
@@ -371,40 +409,9 @@ export class PrusaConnectCardEditor extends LitElement {
   }
 
   private _schema(c: Config, styled: boolean): Config[] {
-    const views = viewOptions(c);
     const features = featuresOptions(c);
-    const collapsedHelp =
-      features.title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
-        ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
-        : "Collapsed: shows the title row only.";
     const inline = (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline";
     return [
-      {
-        type: "expandable",
-        name: "badges",
-        title: "Badges",
-        schema: [
-          {
-            name: "status",
-            label: "Status badge",
-            helper:
-              "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
-            selector: {
-              select: {
-                multiple: true,
-                reorder: true,
-                mode: "dropdown",
-                options: STATUS_BADGES.map(([value, text]) => ({ value, label: text })),
-              },
-            },
-          },
-          connectionBadgeField(badgeOptions(c).connection, "printer", {
-            true: "Show: whether Prusa Connect reaches the printer, or Unavailable while the printer is unavailable.",
-            disconnected:
-              "Show only when not connected: only while Prusa Connect does not reach the printer, or the printer is unavailable.",
-          }),
-        ],
-      },
       {
         type: "expandable",
         name: "features_options",
@@ -440,40 +447,69 @@ export class PrusaConnectCardEditor extends LitElement {
       },
       {
         type: "expandable",
-        name: "views",
-        title: "Views",
+        name: "badges",
+        title: "Badges",
         schema: [
-          cardLoadField(views.card_load, CARD_LOADS, {
-            collapsed: collapsedHelp,
-            compact:
-              "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
-          }),
-          menuField({
-            name: "print_start",
-            label: "When a print starts",
-            choices: PRINT_STARTS,
-            chosen: views.print_start,
-            lead: "The view the card changes to when a print starts.",
-            help: {
-              none: "Do nothing: the view stays as it is.",
-              compact: compactHelp(c, "print_start"),
-              expanded: "Expanded: shows every feature.",
+          {
+            name: "status",
+            label: "Status badge",
+            helper:
+              "Shown at the top right of the card's icon. When several of the statuses chosen apply, the badge shows the first one in this list; when none applies, the badge is hidden.",
+            selector: {
+              select: {
+                multiple: true,
+                reorder: true,
+                mode: "dropdown",
+                options: STATUS_BADGES.map(([value, text]) => ({ value, label: text })),
+              },
             },
-          }),
-          menuField({
-            name: "print_end",
-            label: "When a print ends",
-            choices: PRINT_ENDS,
-            chosen: views.print_end,
-            lead: "The view the card changes to when a print ends: when it finishes or is stopped.",
-            help: {
-              none: "Do nothing: the view stays as it is.",
-              compact: compactHelp(c, "print_end"),
-              collapsed: collapsedHelp,
-            },
+          },
+          connectionBadgeField(badgeOptions(c).connection, "printer", {
+            true: "Show: whether Prusa Connect reaches the printer.",
+            disconnected:
+              "Show only when not connected: only while Prusa Connect does not reach the printer, or the printer is unavailable.",
           }),
         ],
       },
+    ];
+  }
+
+  private _viewsSchema(c: Config): Config[] {
+    const views = viewOptions(c);
+    const collapsedHelp =
+      featuresOptions(c).title_row === true && (c.features_position ?? DEFAULT_FEATURES_POSITION) === "inline"
+        ? "Collapsed: shows the title row, plus the first feature when that feature fits beside the title."
+        : "Collapsed: shows the title row only.";
+    return [
+      cardLoadField(views.card_load, undefined, {
+        collapsed: collapsedHelp,
+        compact:
+          "Compact: shows the title row and the features turned on for a print start while a print is under way, or for a print end otherwise.",
+      }),
+      menuField({
+        name: "print_start",
+        label: "When a print starts",
+        choices: PRINT_STARTS,
+        chosen: views.print_start,
+        lead: "The view the card changes to when a print starts.",
+        help: {
+          none: "Do nothing: the view stays as it is.",
+          compact: compactHelp(c, "print_start"),
+          expanded: "Expanded: shows every feature.",
+        },
+      }),
+      menuField({
+        name: "print_end",
+        label: "When a print ends",
+        choices: PRINT_ENDS,
+        chosen: views.print_end,
+        lead: "The view the card changes to when a print ends: when it finishes or is stopped.",
+        help: {
+          none: "Do nothing: the view stays as it is.",
+          compact: compactHelp(c, "print_end"),
+          collapsed: collapsedHelp,
+        },
+      }),
     ];
   }
 
@@ -481,7 +517,6 @@ export class PrusaConnectCardEditor extends LitElement {
     return {
       badges: toForm(badgeOptions(c), cardGroups().badges),
       features_options: featuresOptions(c),
-      views: viewOptions(c),
     };
   }
 
@@ -502,10 +537,12 @@ export class PrusaConnectCardEditor extends LitElement {
     this._update({
       badges: fromForm({ ...v.badges, status: v.badges?.status ?? [] }, cardGroups().badges),
       features_options: v.features_options,
-      views: Object.fromEntries(
-        ["card_load", "print_start", "print_end"].map((key) => [key, v.views?.[key]]),
-      ),
     });
+  }
+
+  private _viewsChanged(ev: CustomEvent): void {
+    ev.stopPropagation();
+    this._update({ views: ev.detail.value });
   }
 
   /**

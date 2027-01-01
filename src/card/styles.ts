@@ -31,7 +31,6 @@ export const cardStyles = css`
     position: relative;
     display: block;
     height: 100%;
-    --ha-card-feature-divider: none;
   }
 
   /* The style: the frame behind everything, the door behind the title */
@@ -115,7 +114,6 @@ export const cardStyles = css`
   .tile.dark {
     --primary-text-color: var(--prusa-frame-text, rgba(255, 255, 255, 0.95));
     --secondary-text-color: var(--prusa-frame-quiet, rgba(235, 235, 240, 0.7));
-    --disabled-text-color: rgba(255, 255, 255, 0.38);
     --prusa-text: var(--prusa-frame-text, rgba(255, 255, 255, 0.95));
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
     --prusa-feature-scrim: rgba(0, 0, 0, 0.45);
@@ -123,7 +121,6 @@ export const cardStyles = css`
   .tile.light {
     --primary-text-color: var(--prusa-frame-text, rgba(0, 0, 0, 0.85));
     --secondary-text-color: var(--prusa-frame-quiet, rgba(40, 40, 48, 0.62));
-    --disabled-text-color: rgba(0, 0, 0, 0.38);
     --prusa-text: var(--prusa-frame-text, rgba(0, 0, 0, 0.85));
     --prusa-feature-scrim: rgba(255, 255, 255, 0.45);
   }
@@ -168,8 +165,3 @@ export const STATE_SHEET = `
   @keyframes prusa-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
   @keyframes prusa-blink { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { ha-tile-icon ha-state-icon { animation: none !important; } }`;
-
-// No divider before a feature in a second column; the feature beside the title keeps a steady height
-export const PLAIN_SHEET = `
-  .divided { border-inline-start: none !important; margin-inline-start: 0 !important; padding-inline-start: 0 !important; }
-  :host([slot="features-inline"]) { --feature-height: var(--ha-space-9, 36px) !important; }`;

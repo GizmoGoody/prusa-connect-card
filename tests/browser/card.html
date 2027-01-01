@@ -238,9 +238,24 @@
     const grid = core.getGridOptions();
     check(
       "size",
-      grid.columns === 12 && grid.rows === "auto",
-      `recommended size: the full width, fit to content (${JSON.stringify(grid)})`,
+      grid.columns === 12 && grid.min_columns === 12 && grid.rows === "auto" && !("min_rows" in grid),
+      `features inline: the full width and no narrower, fit to content (${JSON.stringify(grid)})`,
     );
+    for (const changes of [{ features_position: "bottom" }, { vertical: true }]) {
+      const narrow = addCard("CORE One, narrower", {
+        ...changes,
+        features: [{ type: "custom:prusa-print" }],
+      });
+      await wait(50);
+      const own = tileOf(narrow).getGridOptions();
+      const size = narrow.getGridOptions();
+      check(
+        "size",
+        size.columns === own.columns && size.min_columns === own.min_columns && size.rows === "auto",
+        `${JSON.stringify(changes)}: the tile card's own columns (${JSON.stringify(size)})`,
+      );
+      narrow.closest("figure").remove();
+    }
 
     // A double tap shows or hides every feature below the title
     check(
@@ -386,6 +401,53 @@
       tileOf(away).config.features.length === 2,
       `back: its view again, which no interaction changed meanwhile (${typesOf(away)})`,
     );
+    // Also from the collapsed view, which shows the same while the printer is away
+    tap(away, "double_tap");
+    await wait(50);
+    for (const state of ["unavailable", "unknown"]) {
+      away.hass = makeHass({ "sensor.office_core_one_state": state });
+      await wait(50);
+      tap(away, "double_tap");
+      await wait(50);
+      away.hass = makeHass({ "sensor.office_core_one_state": "idle" });
+      await wait(50);
+      check(
+        "unavailable",
+        tileOf(away).config.features.length === 1,
+        `collapsed before, a double tap while ${state} does not expand it later (${typesOf(away)})`,
+      );
+    }
+
+    // While the dashboard is edited: a note on a card that can show its compact view, with no feature turned on for it
+    const noteOf = (card) => card.shadowRoot.querySelector("ha-alert")?.textContent.trim() ?? "";
+    const noted = addDefaultCard("CORE One, edited, nothing in the compact view", {
+      features: [{ type: "custom:prusa-print" }],
+    });
+    await wait(50);
+    check("compact note", noteOf(noted) === "", "none outside editing");
+    noted.preview = true;
+    await wait(50);
+    check(
+      "compact note",
+      /open Views under Prusa Connect/.test(noteOf(noted)) && noted.hasAttribute("noted"),
+      `shown while the dashboard is edited (${noteOf(noted)})`,
+    );
+    for (const moment of ["print_start", "print_end"]) {
+      noted.setConfig({
+        ...noted.config,
+        features: [{ type: "custom:prusa-print", views: { compact: { [moment]: true } } }],
+      });
+      await wait(50);
+      check("compact note", noteOf(noted) === "", `none with a feature turned on for ${moment}`);
+    }
+    noted.setConfig({
+      ...noted.config,
+      features: [{ type: "custom:prusa-print" }],
+      tap_action: { action: "none" },
+    });
+    await wait(50);
+    check("compact note", noteOf(noted) === "", "none when nothing shows the compact view");
+    noted.closest("figure").remove();
     try {
       localStorage.removeItem("prusa-connect-card:sensor.office_core_one_state");
     } catch (err) {
@@ -696,12 +758,17 @@
     await wait(50);
     check(
       "connection badge",
-      badgeTitle(xl, "connection") === "Printer disconnected from Prusa Connect",
+      badgeTitle(xl, "connection") === "Not connected" &&
+        badge(xl, "connection").querySelector("ha-icon")?.icon === "mdi:link-variant-off",
       `disconnected (${badgeTitle(xl, "connection")})`,
     );
     xl.hass = makeHass({ "sensor.garage_xl_state": "unavailable" });
     await wait(50);
-    check("connection badge", badgeTitle(xl, "connection") === "Unavailable", "unavailable");
+    check(
+      "connection badge",
+      badgeTitle(xl, "connection") === "Not connected",
+      "not connected while unavailable",
+    );
 
     // badges.connection: Show only when not connected, and Hide, which never shows
     const connectionWith = async (option, states) => {
@@ -723,14 +790,14 @@
     badgeShown = await connectionWith("disconnected", { "binary_sensor.garage_xl_connectivity": "off" });
     check(
       "connection badge",
-      badgeShown === "Printer disconnected from Prusa Connect",
+      badgeShown === "Not connected",
       `Show only when not connected: badgeShown while disconnected (${badgeShown})`,
     );
     badgeShown = await connectionWith("disconnected", { "sensor.garage_xl_state": "unavailable" });
     check(
       "connection badge",
-      badgeShown === "Unavailable",
-      `Show only when not connected: Unavailable (${badgeShown})`,
+      badgeShown === "Not connected",
+      `Show only when not connected: also while unavailable (${badgeShown})`,
     );
     badgeShown = await connectionWith(false, { "sensor.garage_xl_state": "unavailable" });
     check(

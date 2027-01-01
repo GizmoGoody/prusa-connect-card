@@ -56,6 +56,50 @@
     expect("card_tap_action" in formOf(tile).data, "Tap behavior is not in the tile card's form");
   });
 
+  test("L-4 columns: 12 px and no line between them, the feature beside the title over the second, 36 px high", async () => {
+    localStorage.clear();
+    const four = {
+      ...config,
+      features_options: { title_row: true },
+      features: [
+        { type: "custom:prusa-print" },
+        { type: "custom:prusa-temperatures" },
+        { type: "custom:prusa-movement" },
+      ],
+      views: { card_load: "expanded" },
+    };
+    // grid: as in a dashboard section
+    for (const layout of [undefined, "grid"]) {
+      const card = await show(four);
+      if (layout) card.layout = layout;
+      card.setConfig({ type: "custom:prusa-connect-card", ...four });
+      await until(() => featuresShown(card).length === 3, "the features");
+      const measure = () => {
+        const [beside, left, right] = featuresShown(card).map((el) => el.getBoundingClientRect());
+        return {
+          gap: right.left - left.right,
+          start: beside.left - right.left,
+          end: beside.right - right.right,
+          height: beside.height - 36,
+        };
+      };
+      await until(
+        () => {
+          const { gap, ...off } = measure();
+          return [gap - 12, ...Object.values(off)].every((px) => Math.abs(px) < 0.6);
+        },
+        `the columns (${layout ?? "no layout"})`,
+      ).catch((err) => {
+        throw new Error(`${err.message}: ${JSON.stringify(measure())}`);
+      });
+      const lines = featuresShown(card).filter(
+        (el) => parseFloat(getComputedStyle(el).borderInlineStartWidth) > 0,
+      );
+      expect(!lines.length, `${lines.length} lines between the columns`);
+    }
+    localStorage.clear();
+  });
+
   const textOf = (el) => el?.textContent.replace(/\s+/g, " ").trim() ?? "";
 
   const cameras = {
@@ -89,6 +133,23 @@
     );
   });
 
+  // The printer as it is while Home Assistant cannot reach it
+  const gone = (entity) => {
+    const states = { ...window.cardUi.hass().states };
+    states[entity] = { ...states[entity], state: "unavailable" };
+    return states;
+  };
+  const titleRow = {
+    features_options: { title_row: true },
+    features: [
+      { type: "custom:prusa-print" },
+      { type: "custom:prusa-temperatures" },
+      { type: "custom:prusa-movement" },
+    ],
+  };
+  const mk = "sensor.workshop_mk4s_state";
+  const xl = "sensor.garage_xl_state";
+
   // A picture of each style, printing, and of an idle printer
   gallery(() => [
     { name: "theme", config: { ...config, style: { family: "none" } } },
@@ -99,5 +160,14 @@
     { name: "theme, cameras", config: { ...cameras, style: { family: "none" } } },
     { name: "XL, cameras", config: { ...cameras, style: { family: "xl" } } },
     { name: "MINI, cameras", config: { ...cameras, style: { family: "mini" } } },
+    // The feature beside the title over the second column, and an unavailable printer, on a dark and a light style
+    { name: "MK, title row", config: { ...titleRow, entity: mk, style: { family: "mk" } } },
+    { name: "MINI, title row", config: { ...titleRow, entity: xl, style: { family: "mini" } } },
+    { name: "MK, unavailable", config: { ...config, entity: mk, style: { family: "mk" } }, states: gone(mk) },
+    {
+      name: "MINI, unavailable",
+      config: { ...config, entity: xl, style: { family: "mini" } },
+      states: gone(xl),
+    },
   ]);
 })();

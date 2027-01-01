@@ -7,6 +7,8 @@ import {
   minimal,
   progressOf,
   progressVisibility,
+  setCompact,
+  showsCompact,
   viewChanges,
   viewOptions,
 } from "../../src/card/options";
@@ -147,6 +149,21 @@ describe("interactions (K-11)", () => {
         hold_action: { action: "view-cycle" },
       }),
     ).toEqual({ entity: "sensor.a", hold_action: { action: "view-cycle" } });
+  });
+  it("a feature's switch for a moment is saved in the feature, and leaves nothing when off (K-8)", () => {
+    const own = { type: "custom:prusa-print", views: { compact: { print_end: true } } };
+    const both = setCompact(own, "print_start", true);
+    expect(both.views).toEqual({ compact: { print_start: true, print_end: true } });
+    expect(setCompact(both, "print_start", false)).toEqual(own);
+    expect(setCompact(own, "print_end", false)).toEqual({ type: "custom:prusa-print" });
+    expect(own.views).toEqual({ compact: { print_end: true } });
+  });
+  it("the card can show its compact view through a view option or an interaction (K-8)", () => {
+    const none = { entity: "sensor.a", tap_action: { action: "none" } };
+    expect(showsCompact({ entity: "sensor.a" })).toBe(true);
+    expect(showsCompact(none)).toBe(false);
+    expect(showsCompact({ ...none, views: { print_end: "compact" } })).toBe(true);
+    expect(showsCompact({ ...none, hold_action: { action: "view-cycle" } })).toBe(true);
   });
   it("the card changes views only when something can change them", () => {
     expect(viewChanges({})).toBe(true);
