@@ -134,17 +134,23 @@
   });
 
   // The printer as it is while Home Assistant cannot reach it
-  const gone = (entity) => {
+  const gone = (...entities) => {
     const states = { ...window.cardUi.hass().states };
-    states[entity] = { ...states[entity], state: "unavailable" };
+    for (const entity of entities) states[entity] = { ...states[entity], state: "unavailable" };
     return states;
   };
+  // Every camera unavailable: disabled keys, and the Crop menu (Home Assistant's) disabled
+  const noCamera = {
+    entity: "sensor.garage_xl_state",
+    features: [{ type: "custom:prusa-cameras", controls: ["camera_buttons", "crop"], show: "both" }],
+  };
+  const camerasGone = () => gone("camera.garage_xl_camera_front", "camera.garage_xl_camera_top");
   const titleRow = {
     features_options: { title_row: true },
     features: [
       { type: "custom:prusa-print" },
-      { type: "custom:prusa-temperatures" },
       { type: "custom:prusa-movement" },
+      { type: "custom:prusa-nozzles" },
     ],
   };
   const mk = "sensor.workshop_mk4s_state";
@@ -169,5 +175,7 @@
       config: { ...config, entity: xl, style: { family: "mini" } },
       states: gone(xl),
     },
+    { name: "MK, no camera", config: { ...noCamera, style: { family: "mk" } }, states: camerasGone() },
+    { name: "MINI, no camera", config: { ...noCamera, style: { family: "mini" } }, states: camerasGone() },
   ]);
 })();
