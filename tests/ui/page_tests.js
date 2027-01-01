@@ -149,33 +149,60 @@
     features_options: { title_row: true },
     features: [
       { type: "custom:prusa-print" },
+      { type: "custom:prusa-temperatures" },
       { type: "custom:prusa-movement" },
-      { type: "custom:prusa-nozzles" },
     ],
   };
   const mk = "sensor.workshop_mk4s_state";
   const xl = "sensor.garage_xl_state";
 
+  // A card on a dashboard being edited, with no feature in its compact view: a note above it. The gallery has no
+  // edit mode, so it is turned on for these cards, by their name, once they are there
+  const EDITED = "Edited dashboard";
+  const edited = { entity: mk, name: EDITED, features: [{ type: "custom:prusa-movement" }] };
+  const editCards = (count) =>
+    until(
+      () => {
+        const cards = [...window.cardUi.stage().children].filter((card) => card.config?.name === EDITED);
+        for (const card of cards) card.preview = true;
+        return cards.length === count;
+      },
+      "the edited cards",
+      60000,
+    );
+
   // A picture of each style, printing, and of an idle printer
-  gallery(() => [
-    { name: "theme", config: { ...config, style: { family: "none" } } },
-    { name: "CORE", config: { ...config, style: { family: "core" } } },
-    { name: "MK", config: { ...config, entity: "sensor.workshop_mk4s_state", style: { family: "mk" } } },
-    { name: "XL, paused", config: { ...config, entity: "sensor.garage_xl_state", style: { family: "xl" } } },
-    // A selected camera button, and read-outs
-    { name: "theme, cameras", config: { ...cameras, style: { family: "none" } } },
-    { name: "XL, cameras", config: { ...cameras, style: { family: "xl" } } },
-    { name: "MINI, cameras", config: { ...cameras, style: { family: "mini" } } },
-    // The feature beside the title over the second column, and an unavailable printer, on a dark and a light style
-    { name: "MK, title row", config: { ...titleRow, entity: mk, style: { family: "mk" } } },
-    { name: "MINI, title row", config: { ...titleRow, entity: xl, style: { family: "mini" } } },
-    { name: "MK, unavailable", config: { ...config, entity: mk, style: { family: "mk" } }, states: gone(mk) },
-    {
-      name: "MINI, unavailable",
-      config: { ...config, entity: xl, style: { family: "mini" } },
-      states: gone(xl),
-    },
-    { name: "MK, no camera", config: { ...noCamera, style: { family: "mk" } }, states: camerasGone() },
-    { name: "MINI, no camera", config: { ...noCamera, style: { family: "mini" } }, states: camerasGone() },
-  ]);
+  gallery(() => {
+    void editCards(2);
+    return [
+      { name: "theme", config: { ...config, style: { family: "none" } } },
+      { name: "CORE", config: { ...config, style: { family: "core" } } },
+      { name: "MK", config: { ...config, entity: "sensor.workshop_mk4s_state", style: { family: "mk" } } },
+      {
+        name: "XL, paused",
+        config: { ...config, entity: "sensor.garage_xl_state", style: { family: "xl" } },
+      },
+      // A selected camera button, and read-outs
+      { name: "theme, cameras", config: { ...cameras, style: { family: "none" } } },
+      { name: "XL, cameras", config: { ...cameras, style: { family: "xl" } } },
+      { name: "MINI, cameras", config: { ...cameras, style: { family: "mini" } } },
+      // The feature beside the title over the second column, and an unavailable printer, on a dark and a light style
+      { name: "MK, title row", config: { ...titleRow, entity: mk, style: { family: "mk" } } },
+      { name: "MINI, title row", config: { ...titleRow, entity: xl, style: { family: "mini" } } },
+      {
+        name: "MK, unavailable",
+        config: { ...config, entity: mk, style: { family: "mk" } },
+        states: gone(mk),
+      },
+      {
+        name: "MINI, unavailable",
+        config: { ...config, entity: xl, style: { family: "mini" } },
+        states: gone(xl),
+      },
+      { name: "MK, no camera", config: { ...noCamera, style: { family: "mk" } }, states: camerasGone() },
+      { name: "MINI, no camera", config: { ...noCamera, style: { family: "mini" } }, states: camerasGone() },
+      { name: "MK, edited", config: { ...edited, style: { family: "mk" } } },
+      { name: "MINI, edited", config: { ...edited, style: { family: "mini" } } },
+    ];
+  });
 })();
